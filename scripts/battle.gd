@@ -12,6 +12,10 @@ const STYLES := {
 	"squire": {"stat": "STR", "range": 1.3, "splash": 0.0},
 	"apprentice": {"stat": "INT", "range": 3.5, "splash": 1.8},
 	"scout": {"stat": "DEX", "range": 4.5, "splash": 0.0},
+	"acolyte": {"stat": "INT", "range": 3.0, "splash": 0.0},
+	"thief": {"stat": "DEX", "range": 1.3, "splash": 0.0},
+	"fighter": {"stat": "STR", "range": 1.3, "splash": 0.0},
+	"summoner": {"stat": "INT", "range": 4.0, "splash": 0.0},
 }
 
 var save := ConfigFile.new()
@@ -36,6 +40,9 @@ var sp_bar: ProgressBar
 var tapped: Unit
 var move_to := Vector3.INF
 var marker: MeshInstance3D
+var spirit: Node3D  # tawag ng Summoner
+var spirit_time := 0.0
+var spirit_wait := 0.0
 var title: Label
 var hp_bar: ProgressBar
 var xp_bar: ProgressBar
@@ -244,7 +251,7 @@ func _process(delta: float) -> void:
 		down_timer -= delta
 		if down_timer <= 0:
 			_apply_stats()
-			hero.model.rotation.x = 0.0
+			hero.revive()
 			hero.position = Vector3(-4, 0, 0)
 			_refresh()
 		return
@@ -255,6 +262,7 @@ func _process(delta: float) -> void:
 		_spawn()
 
 	_hero_turn(delta)
+	_spirit_turn(delta)
 	for mob in mobs:
 		if not mob.angry:
 			continue
@@ -313,7 +321,7 @@ func _hero_turn(delta: float) -> void:
 		return
 	hero.cooldown = 1.3 - HeroData.HEROES[id].stats.AGI * 0.07
 	hero.face(target.position)
-	if id == "squire":
+	if style.range < 2.0:  # melee
 		hero.lunge(0.7)
 		_strike(target.position, target)
 		return
@@ -323,6 +331,10 @@ func _hero_turn(delta: float) -> void:
 	shot.position = hero.position + Vector3(0, 1.0, 0)
 	if id == "apprentice":
 		Unit.Models.part(shot, Unit.Models.ball(0.22), Color("ff8a2a"), Vector3.ZERO)
+	elif id == "acolyte":
+		Unit.Models.part(shot, Unit.Models.ball(0.18), Color("fff1a8"), Vector3.ZERO)
+	elif id == "summoner":
+		Unit.Models.part(shot, Unit.Models.ball(0.18), Color("b58cff"), Vector3.ZERO)
 	else:
 		Unit.Models.part(shot, Unit.Models.box(Vector3(0.07, 0.07, 0.7)), Color("fff1c4"), Vector3.ZERO)
 		shot.look_at(target.position + Vector3(0, 0.5, 0))
@@ -337,19 +349,64 @@ func _walk(to: Vector3, delta: float) -> void:
 	hero.position.x = clampf(hero.position.x, -22.0, 22.0)
 	hero.position.z = clampf(hero.position.z, -16.0, 16.0)
 	clock += delta
-	hero.model.position.y = absf(sin(clock * 12.0)) * 0.15  # hakbang
+	if not hero.anim:
+		hero.model.position.y = absf(sin(clock * 12.0)) * 0.15  # hakbang
 
 
 # Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown.
 func _skill() -> void:
-	var radius := 2.5 if id == "squire" else 5.0
+	var radius := 2.5 if STYLES[id].range < 2.0 else 5.0
 	controls.skill_wait = 6.0
 	sp -= 30
-	hero.flinch()
+	hero.cast()
+	if id == "acolyte":  # heal sa halip na atake
+		var heal := minf(hero.max_hp * 0.4, hero.max_hp - hero.hp)
+		hero.hurt(-heal)
+		hero.hp = minf(hero.hp, hero.max_hp)
+		_popup(hero.position, "+%d" % int(heal), Color("7dff8a"))
+		_refresh()
+		return
+	if id == "summoner":
+		_summon()
+		return
 	_blast(hero.position, radius)
 	for mob in mobs.duplicate():
 		if hero.position.distance_to(mob.position) < radius:
 			_hit(mob, 2.5)
+
+
+# Espiritu na sumusunod at umaatake nang 10 segundo.
+func _summon() -> void:
+	if not spirit:
+		spirit = Node3D.new()
+		Unit.Models.part(spirit, Unit.Models.ball(0.3), Color("b58cff"), Vector3.ZERO)
+		Unit.Models.eyes(spirit, 0.05, 0.27)
+		add_child(spirit)
+		spirit.position = hero.position + Vector3(1, 1, 0)
+	spirit_time = 10.0
+
+
+func _spirit_turn(delta: float) -> void:
+	if not spirit:
+		return
+	spirit_time -= delta
+	if spirit_time <= 0:
+		spirit.queue_free()
+		spirit = null
+		return
+	var goal := hero.position + Vector3(1, 1, 0)
+	var prey: Unit
+	for mob in mobs:
+		if hero.position.distance_to(mob.position) < 6.0 and (not prey or spirit.position.distance_to(mob.position) < spirit.position.distance_to(prey.position)):
+			prey = mob
+	if prey:
+		goal = prey.position + Vector3(0, 0.8, 0)
+		spirit.rotation.y = atan2(goal.x - spirit.position.x, goal.z - spirit.position.z)
+	spirit.position = spirit.position.move_toward(goal, 6.0 * delta)
+	spirit_wait -= delta
+	if prey and spirit_wait <= 0 and spirit.position.distance_to(goal) < 0.8:
+		spirit_wait = 1.0
+		_hit(prey, 0.6)
 
 
 func _blast(center: Vector3, radius: float) -> void:
@@ -408,7 +465,7 @@ func _hit(mob: Unit, power := 1.0) -> void:
 
 func _fall() -> void:
 	down_timer = 3.0
-	hero.model.rotation.x = -PI / 2  # nakahiga
+	hero.fall()
 	move_to = Vector3.INF
 	target = null
 	for mob in mobs:

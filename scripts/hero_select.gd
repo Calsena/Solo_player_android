@@ -21,9 +21,11 @@ func _ready() -> void:
 
 	root.add_child(_label("Pumili ng Hero", 48))
 
-	var row := HBoxContainer.new()
+	var row := GridContainer.new()
+	row.columns = 4
 	row.size_flags_vertical = SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("h_separation", 24)
+	row.add_theme_constant_override("v_separation", 12)
 	root.add_child(row)
 
 	var group := ButtonGroup.new()
@@ -32,13 +34,14 @@ func _ready() -> void:
 		var card := Button.new()
 		card.text = "%s\n%s" % [hero.name, hero.role]
 		card.icon = hero.sprite
-		card.add_theme_constant_override("icon_max_width", 130)
-		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		card.add_theme_constant_override("icon_max_width", 72)
+		card.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		card.toggle_mode = true
 		card.button_group = group
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
-		card.add_theme_font_size_override("font_size", 36)
+		card.size_flags_vertical = SIZE_EXPAND_FILL
+		card.add_theme_font_size_override("font_size", 26)
 		card.add_theme_color_override("font_color", hero.color)
 		card.pressed.connect(_select.bind(id))
 		row.add_child(card)
