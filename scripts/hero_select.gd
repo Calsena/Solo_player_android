@@ -15,7 +15,7 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 24)
+	root.add_theme_constant_override("separation", 16)
 	add_child(root)
 	root.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 48)
 
@@ -31,6 +31,10 @@ func _ready() -> void:
 		var hero: Dictionary = HeroData.HEROES[id]
 		var card := Button.new()
 		card.text = "%s\n%s" % [hero.name, hero.role]
+		card.icon = hero.sprite
+		card.add_theme_constant_override("icon_max_width", 130)
+		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		card.toggle_mode = true
 		card.button_group = group
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -41,7 +45,7 @@ func _ready() -> void:
 		cards[id] = card
 
 	info = _label("I-tap ang hero para makita ang stats.", 28)
-	info.custom_minimum_size.y = 120
+	info.custom_minimum_size.y = 80
 	root.add_child(info)
 
 	confirm = Button.new()
@@ -54,6 +58,14 @@ func _ready() -> void:
 	root.add_child(confirm)
 
 	_load()
+	# Pagbukas ng app, diretso sa laban kung may naka-save na.
+	var root_node := get_tree().root
+	if not root_node.has_meta("booted"):
+		root_node.set_meta("booted", true)
+		var save := ConfigFile.new()
+		save.load(SAVE_PATH)
+		if save.has_section_key("player", "name"):
+			get_tree().change_scene_to_file.call_deferred("res://scenes/battle.tscn")
 
 
 func _label(text: String, font_size: int) -> Label:
@@ -76,9 +88,10 @@ func _select(id: String) -> void:
 
 func _confirm() -> void:
 	var save := ConfigFile.new()
+	save.load(SAVE_PATH)  # para hindi mabura ang pangalan
 	save.set_value("player", "hero", selected)
 	if save.save(SAVE_PATH) == OK:
-		info.text = "Na-save: %s" % HeroData.HEROES[selected].name
+		get_tree().change_scene_to_file("res://scenes/name_entry.tscn")
 	else:
 		info.text = "Hindi na-save. Subukan ulit."
 

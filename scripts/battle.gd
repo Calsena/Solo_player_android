@@ -1,0 +1,423 @@
+extends Node3D
+
+const HeroSelect := preload("res://scripts/hero_select.gd")
+const Unit := preload("res://scripts/unit.gd")
+const Minimap := preload("res://scripts/minimap.gd")
+const CAM := Vector3(0, 6.5, 9)
+const Controls := preload("res://scripts/controls.gd")
+const MobData := preload("res://scripts/mob_data.gd")
+
+# range = abot ng atake, splash = radius ng AoE
+const STYLES := {
+	"squire": {"stat": "STR", "range": 1.3, "splash": 0.0},
+	"apprentice": {"stat": "INT", "range": 3.5, "splash": 1.8},
+	"scout": {"stat": "DEX", "range": 4.5, "splash": 0.0},
+}
+
+var save := ConfigFile.new()
+var id := ""
+var hero_name := ""
+var level := 1
+var xp := 0
+var hero: Unit
+var target: Unit
+var mobs: Array[Unit] = []
+var auto := true
+var spawn_timer := 0.0
+var down_timer := 0.0
+var save_timer := 0.0
+var clock := 0.0
+var camera: Camera3D
+var ui := CanvasLayer.new()
+var controls := Controls.new()
+var saved: Label
+var sp := 100.0
+var sp_bar: ProgressBar
+var tapped: Unit
+var move_to := Vector3.INF
+var marker: MeshInstance3D
+var title: Label
+var hp_bar: ProgressBar
+var xp_bar: ProgressBar
+
+
+func _ready() -> void:
+	save.load(HeroSelect.SAVE_PATH)
+	id = save.get_value("player", "hero", "squire")
+	hero_name = save.get_value("player", "name", "Hero")
+	level = save.get_value(id, "level", 1)
+	xp = save.get_value(id, "xp", 0)
+
+	camera = Camera3D.new()
+	camera.fov = 45
+	add_child(camera)
+	camera.look_at_from_position(Vector3(0, 6.5, 10.5), Vector3(0, 0.3, 0))
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	sun.shadow_enabled = true
+	sun.light_energy = 0.7
+	add_child(sun)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("9fc9e8")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_energy = 0.25
+	add_child(env)
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(64, 48)
+	Unit.Models.part(self, ground, Color("5e8c4a"), Vector3.ZERO)
+	for size in [Vector3(44, 0.02, 2.5), Vector3(2.5, 0.03, 32)]:
+		Unit.Models.part(self, Unit.Models.box(size), Color("c2a675"), Vector3.ZERO)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7  # pareho ang map tuwing bubuksan
+	for i in 170:
+		var spot := Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-22, 22))
+		if absf(spot.x) < 23 and spot.z > -17 and spot.z < 17:
+			var tint: Color = [Color("ffe066"), Color("ff9ecb"), Color.WHITE][i % 3]
+			Unit.Models.part(self, Unit.Models.ball(0.09), tint, spot + Vector3(0, 0.08, 0))
+		else:
+			Unit.Models.part(self, Unit.Models.tube(0.15, 0.2, 1.0), Color("7a4a21"), spot + Vector3(0, 0.5, 0))
+			Unit.Models.part(self, Unit.Models.tube(0.0, 0.9, 1.8), Color("2f6b3a"), spot + Vector3(0, 1.8, 0))
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.3
+	ring.outer_radius = 0.42
+	marker = Unit.Models.part(self, ring, Color("ffd84a"), Vector3.ZERO)
+	marker.visible = false
+	add_child(ui)
+
+	hero = Unit.new()
+	hero.setup(id, 1, 1, save.get_value("player", "look", {}))
+	hero.position = Vector3(-4, 0, 0)
+	_add_unit(hero)
+	_tag(hero, hero_name, Color("8fe0ff"))
+	_apply_stats()
+
+	_build_ui()
+	for i in 8:
+		_spawn()
+
+
+func _build_ui() -> void:
+	var box := VBoxContainer.new()
+	box.position = Vector2(24, 16)
+	box.custom_minimum_size.x = 420
+	ui.add_child(box)
+	title = Label.new()
+	title.add_theme_font_size_override("font_size", 32)
+	box.add_child(title)
+	hp_bar = _bar(box, Color("c0504d"))
+	xp_bar = _bar(box, Color("e0b341"))
+	sp_bar = _bar(box, Color("4f81bd"))
+	saved = Label.new()
+	box.add_child(saved)
+
+	var toggle := _button(ui, "Auto: ON", Vector2(808, 120))
+	toggle.pressed.connect(func():
+		auto = not auto
+		toggle.text = "Auto: ON" if auto else "Auto: OFF")
+	_button(ui, "Umalis", Vector2(808, 24)).pressed.connect(func():
+		_store()
+		get_tree().change_scene_to_file("res://scenes/hero_select.tscn"))
+	var minimap := Minimap.new()
+	minimap.battle = self
+	minimap.position = Vector2(1056, 24)
+	ui.add_child(minimap)
+	ui.add_child(controls)
+	_refresh()
+
+
+func _bar(parent: Control, color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 18
+	bar.modulate = color.lightened(0.4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	bar.add_theme_stylebox_override("fill", fill)
+	parent.add_child(bar)
+	return bar
+
+
+func _button(parent: Node, text: String, pos: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = pos
+	button.size = Vector2(224, 84)
+	button.add_theme_font_size_override("font_size", 30)
+	parent.add_child(button)
+	return button
+
+
+func _need_xp() -> int:
+	return 40 + (level - 1) * 30
+
+
+func _apply_stats() -> void:
+	var stats: Dictionary = HeroData.HEROES[id].stats
+	hero.max_hp = 80 + stats.VIT * 12 + level * 15
+	hero.hp = hero.max_hp
+	hero.atk = 6 + stats[STYLES[id].stat] * 1.5 + level * 2
+	hero.bar.max_value = hero.max_hp
+	hero.bar.value = hero.hp
+
+
+func _refresh() -> void:
+	title.text = "%s   Lv %d %s" % [hero_name, level, HeroData.HEROES[id].name]
+	hp_bar.max_value = hero.max_hp
+	hp_bar.value = hero.hp
+	xp_bar.max_value = _need_xp()
+	xp_bar.value = xp
+
+
+func _spawn() -> void:
+	# Mas malakas na mob ang lumalabas habang tumataas ang level.
+	var data: Dictionary = MobData.MOBS[randi() % clampi(1 + int(level / 3.0), 1, MobData.MOBS.size())]
+	var mob := Unit.new()
+	mob.setup(data.name, data.hp, data.atk)
+	mob.exp_reward = data.exp
+	for attempt in 10:
+		mob.position = Vector3(randf_range(-20, 20), 0, randf_range(-14, 14))
+		var gap := mob.position.distance_to(hero.position)
+		if gap > 4 and gap < 14:
+			break
+	_add_unit(mob)
+	mob.face(hero.position)
+	_tag(mob, data.name, Color("ffd0c8"))
+	mobs.append(mob)
+
+
+func _add_unit(unit: Unit) -> void:
+	add_child(unit)
+	ui.add_child(unit.bar)
+
+
+func _tag(unit: Unit, text: String, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.modulate = color
+	label.font_size = 48
+	label.outline_size = 16
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position.y = -0.15
+	label.no_depth_test = true
+	unit.add_child(label)
+
+
+# Tap sa mob = atakihin. Tap sa lupa = lakad papunta doon.
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed) or controls.covers(event.position):
+		return
+	for mob in mobs:
+		if event.position.distance_to(camera.unproject_position(mob.position + Vector3(0, 0.5, 0))) < 60:
+			target = mob
+			tapped = mob
+			move_to = Vector3.INF
+			return
+	var point: Variant = Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(event.position), camera.project_ray_normal(event.position))
+	if point != null:
+		move_to = point.clamp(Vector3(-22, 0, -16), Vector3(22, 0, 16))
+		target = null
+
+
+# Auto save din kapag na-minimize, sinara, o pinindot ang back ng phone.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_EXIT_TREE]:
+		if id:
+			_store()
+
+
+func _process(delta: float) -> void:
+	camera.position = camera.position.lerp(hero.position + CAM, minf(delta * 6.0, 1.0))
+	marker.visible = move_to != Vector3.INF
+	if marker.visible:
+		marker.position = move_to + Vector3(0, 0.1, 0)
+	sp = minf(sp + delta * 4.0, 100.0)
+	sp_bar.value = sp
+	for unit in mobs + [hero]:
+		unit.bar.position = camera.unproject_position(unit.position + Vector3(0, 2.3, 0)) - Vector2(45, 0)
+	save_timer += delta
+	if save_timer > 10.0:
+		_store()
+	if down_timer > 0:
+		down_timer -= delta
+		if down_timer <= 0:
+			_apply_stats()
+			hero.model.rotation.x = 0.0
+			hero.position = Vector3(-4, 0, 0)
+			_refresh()
+		return
+
+	spawn_timer += delta
+	if mobs.size() < 8 and spawn_timer > 2.0:
+		spawn_timer = 0.0
+		_spawn()
+
+	_hero_turn(delta)
+	for mob in mobs:
+		if not mob.angry:
+			continue
+		mob.face(hero.position)
+		if mob.position.distance_to(hero.position) > 1.1:
+			mob.position = mob.position.move_toward(hero.position, 1.2 * delta)
+			continue
+		mob.cooldown -= delta
+		if mob.cooldown <= 0:
+			mob.cooldown = 1.5
+			hero.hurt(mob.atk)
+			mob.lunge(0.5)
+			hero.flinch()
+			_popup(hero.position, str(int(mob.atk)), Color("ff6b5e"))
+			_refresh()
+			if hero.hp <= 0:
+				_fall()
+				return
+
+
+func _hero_turn(delta: float) -> void:
+	hero.cooldown -= delta
+	if controls.skill_pressed:
+		controls.skill_pressed = false
+		if controls.skill_wait <= 0 and sp >= 30:
+			_skill()
+	var stick := controls.direction
+	if stick != Vector2.ZERO:
+		var step := Vector3(stick.x, 0, stick.y)
+		move_to = Vector3.INF
+		hero.face(hero.position + step)
+		_walk(hero.position + step, delta * stick.length())
+		if not controls.attacking:
+			return
+	elif move_to != Vector3.INF and not controls.attacking:
+		hero.face(move_to)
+		_walk(move_to, delta)
+		if hero.position.distance_to(move_to) < 0.1:
+			move_to = Vector3.INF
+		return
+	if not is_instance_valid(target) or target.hp <= 0:
+		target = null
+		if auto or controls.attacking:
+			for mob in mobs:
+				if not target or hero.position.distance_to(mob.position) < hero.position.distance_to(target.position):
+					target = mob
+	if not target or not (auto or controls.attacking or is_same(target, tapped)):
+		return
+	var style: Dictionary = STYLES[id]
+	if hero.position.distance_to(target.position) > style.range:
+		if stick == Vector2.ZERO:
+			hero.face(target.position)
+			_walk(target.position, delta)
+		return
+	if hero.cooldown > 0:
+		return
+	hero.cooldown = 1.3 - HeroData.HEROES[id].stats.AGI * 0.07
+	hero.face(target.position)
+	if id == "squire":
+		hero.lunge(0.7)
+		_strike(target.position, target)
+		return
+	hero.lunge(-0.2)
+	var shot := Node3D.new()
+	add_child(shot)
+	shot.position = hero.position + Vector3(0, 1.0, 0)
+	if id == "apprentice":
+		Unit.Models.part(shot, Unit.Models.ball(0.22), Color("ff8a2a"), Vector3.ZERO)
+	else:
+		Unit.Models.part(shot, Unit.Models.box(Vector3(0.07, 0.07, 0.7)), Color("fff1c4"), Vector3.ZERO)
+		shot.look_at(target.position + Vector3(0, 0.5, 0))
+	var tween := shot.create_tween()
+	tween.tween_property(shot, "position", target.position + Vector3(0, 0.5, 0), 0.25)
+	tween.tween_callback(_strike.bind(target.position, target))
+	tween.tween_callback(shot.queue_free)
+
+
+func _walk(to: Vector3, delta: float) -> void:
+	hero.position = hero.position.move_toward(to, 3.0 * delta)
+	hero.position.x = clampf(hero.position.x, -22.0, 22.0)
+	hero.position.z = clampf(hero.position.z, -16.0, 16.0)
+	clock += delta
+	hero.model.position.y = absf(sin(clock * 12.0)) * 0.15  # hakbang
+
+
+# Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown.
+func _skill() -> void:
+	var radius := 2.5 if id == "squire" else 5.0
+	controls.skill_wait = 6.0
+	sp -= 30
+	hero.flinch()
+	_blast(hero.position, radius)
+	for mob in mobs.duplicate():
+		if hero.position.distance_to(mob.position) < radius:
+			_hit(mob, 2.5)
+
+
+func _blast(center: Vector3, radius: float) -> void:
+	var blast := Unit.Models.part(self, Unit.Models.ball(radius, 0.4), Color("ffb13b"), center + Vector3(0, 0.2, 0))
+	blast.scale = Vector3(0.1, 1, 0.1)
+	var tween := blast.create_tween()
+	tween.tween_property(blast, "scale", Vector3.ONE, 0.2)
+	tween.tween_callback(blast.queue_free)
+
+
+func _strike(center: Vector3, aimed: Variant) -> void:
+	var radius: float = STYLES[id].splash
+	if radius > 0:
+		_blast(center, radius)
+	for mob in mobs.duplicate():
+		if is_same(mob, aimed) or center.distance_to(mob.position) < radius:
+			_hit(mob)
+
+
+func _popup(at: Vector3, text: String, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.modulate = color
+	label.font_size = 96
+	label.outline_size = 24
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = at + Vector3(randf_range(-0.3, 0.3), 1.6, 0)
+	add_child(label)
+	var tween := label.create_tween()
+	tween.tween_property(label, "position:y", label.position.y + 1.2, 0.7)
+	tween.tween_callback(label.queue_free)
+
+
+func _hit(mob: Unit, power := 1.0) -> void:
+	mob.angry = true
+	mob.hurt(hero.atk * power)
+	mob.flinch()
+	_popup(mob.position, str(int(hero.atk * power)), Color.WHITE)
+	if mob.hp > 0:
+		return
+	mobs.erase(mob)
+	mob.bar.queue_free()
+	var tween := mob.create_tween()
+	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
+	tween.tween_callback(mob.queue_free)
+	xp += mob.exp_reward
+	while xp >= _need_xp():
+		xp -= _need_xp()
+		level += 1
+		_apply_stats()
+		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!", Color("ffd84a"))
+	_store()
+	_refresh()
+
+
+func _fall() -> void:
+	down_timer = 3.0
+	hero.model.rotation.x = -PI / 2  # nakahiga
+	move_to = Vector3.INF
+	target = null
+	for mob in mobs:
+		mob.angry = false
+
+
+func _store() -> void:
+	save.set_value(id, "level", level)
+	save.set_value(id, "xp", xp)
+	save_timer = 0.0
+	if save.save(HeroSelect.SAVE_PATH) == OK and saved:
+		saved.text = "Auto-saved " + Time.get_time_string_from_system()
