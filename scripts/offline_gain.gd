@@ -1,13 +1,14 @@
 # FILE: offline_gain.gd
 # PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
 # DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd, loot.gd
-# VERSION: v4 | 2026-12-30 | listahan ng loot sa reward popup
+# VERSION: v5 | 2026-12-30 | stats sa kaliwa, loot sa kanan
 extends RefCounted
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Loot := preload("res://scripts/loot.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
 const MobData := preload("res://scripts/mob_data.gd")
+const StatData := preload("res://scripts/stat_data.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 
@@ -49,7 +50,7 @@ static func _mob_here(battle: Node) -> Dictionary:
 		info = MobRoster.area(battle.continent, zone / 3)[zone % 3]
 		level = WorldData.area_levels(battle.continent, zone / 3)[zone % 3]
 	var mob := Mob.stats(info, level, power)
-	mob.merge({"cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE), "boss": info.get("boss", false)})
+	mob.merge({"magic": Mob.is_magic(info), "cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE), "boss": info.get("boss", false)})
 	return mob
 
 
@@ -59,9 +60,14 @@ static func apply(battle: Node, walked := 0) -> void:
 	var away: int = now - int(battle.save.get_value(battle.id, "seen", now)) - walked
 	if not battle.auto or away < MIN_SECONDS:
 		return
-	var interval: float = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
 	var mob := _mob_here(battle)
-	var gain := result(away, mob, battle.hero.atk, battle.hero.max_hp, interval)
+	# Kasama ang depensa at pen, gaya sa totoong laban.
+	var magic: bool = battle.STYLES[battle.id].stat == "INT"
+	var hit := StatData.damage(battle.hero.atk, mob.mdef if magic else mob.pdef, battle.derived.mpen if magic else battle.derived.ppen)
+	hit *= 1.0 + (battle.derived.mcrit if magic else battle.derived.pcrit) * (StatData.CRIT_POWER - 1.0)  # average na crit
+	var foe: Dictionary = mob.duplicate()
+	foe.atk = StatData.damage(mob.atk, battle.derived.mdef if mob.magic else battle.derived.pdef)
+	var gain := result(away, foe, hit, battle.hero.max_hp, battle.derived.interval)
 	var before: int = battle.level
 	if before >= WorldData.MAX_LEVEL:
 		gain.xp = 0  # Gold na lang sa max level
@@ -125,11 +131,21 @@ static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: D
 	line.add_theme_stylebox_override("separator", rule)
 	column.add_child(line)
 
+	# Dalawang hati: stats sa kaliwa, loot sa kanan.
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 28)
+	column.add_child(body)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 504
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 14)
+	body.add_child(left)
+
 	# Icon at pangalan ng mob na na-farm.
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
-	column.add_child(row)
+	left.add_child(row)
 	var icon := TextureRect.new()
 	icon.texture = mob.sprite
 	icon.modulate = mob.tint
@@ -143,13 +159,13 @@ static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: D
 	if gain.kills > 0:
 		var tiles := HBoxContainer.new()
 		tiles.add_theme_constant_override("separation", 14)
-		column.add_child(tiles)
+		left.add_child(tiles)
 		counts.append([_tile(tiles, "MOBS DEFEATED", Color("ff8a7a")), gain.kills, ""])
 		counts.append([_tile(tiles, "XP GAINED", Color("8fe0ff")), gain.xp, "+"])
 		counts.append([_tile(tiles, "GOLD", Color("ffd84a")), gain.gold, "+"])
 		var leveled: bool = battle.level > before
 		var text := "LEVEL UP!  %d > %d" % [before, battle.level] if leveled else "Level %d" % battle.level
-		_label(column, text, 30 if leveled else 24, Color("7dff8a") if leveled else Color.WHITE)
+		_label(left, text, 30 if leveled else 24, Color("7dff8a") if leveled else Color.WHITE)
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.custom_minimum_size.y = 16
@@ -158,12 +174,16 @@ static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: D
 		var maxed: bool = battle.level >= WorldData.MAX_LEVEL
 		bar.max_value = 1 if maxed else battle._need_xp()
 		bar.value = 1 if maxed else battle.xp
-		column.add_child(bar)
+		left.add_child(bar)
 	else:
-		_label(column, "Move to an easier zone to earn rewards.", 22, MUTED)
+		_label(left, "Move to an easier zone to earn rewards.", 22, MUTED)
 
 	if gain.kills > 0 and (gain.items or gain.lost):
-		_loot_list(column, gain.items, gain.lost)
+		var right := VBoxContainer.new()
+		right.custom_minimum_size.x = 400
+		right.add_theme_constant_override("separation", 10)
+		body.add_child(right)
+		_loot_list(right, gain.items, gain.lost)
 
 	var ok := Button.new()
 	ok.text = "COLLECT" if gain.kills > 0 else "OK"
@@ -187,6 +207,7 @@ static func _loot_list(parent: Control, items: Dictionary, lost: int) -> void:
 	_label(parent, "LOOT", 20, GOLD)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 80 if lost else 120  # kasya pa rin kapag may babala
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL  # kasing-taas ng kaliwang hati
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -213,6 +234,17 @@ static func _loot_list(parent: Control, items: Dictionary, lost: int) -> void:
 		swatch.mouse_filter = Control.MOUSE_FILTER_PASS
 		swatch.add_theme_stylebox_override("panel", _box(Color(entry[2]), INK, 0, 6))
 		row.add_child(swatch)
+		var path: String = Loot.ITEM_DIR + String(entry[0]).to_snake_case() + ".png"
+		if ResourceLoader.exists(path):  # image ng item kapalit ng kulay
+			var image := TextureRect.new()
+			image.texture = load(path)
+			image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			image.custom_minimum_size = Vector2(28, 28)
+			image.mouse_filter = Control.MOUSE_FILTER_PASS
+			row.add_child(image)
+			row.move_child(image, 0)
+			swatch.free()
 		var title := _label(row, entry[0], 20, Color.WHITE)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

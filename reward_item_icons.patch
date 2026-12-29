@@ -1,0 +1,43 @@
+From f47ccc684b237517789567d10f192780297e5509 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 23:01:29 +0000
+Subject: [PATCH] rewards popup: image ng item sa loot list
+
+---
+ scripts/offline_gain.gd | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/offline_gain.gd b/scripts/offline_gain.gd
+index a5a17e0..7675bad 100644
+--- a/scripts/offline_gain.gd
++++ b/scripts/offline_gain.gd
+@@ -1,7 +1,7 @@
+ # FILE: offline_gain.gd
+ # PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
+ # DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd, loot.gd
+-# VERSION: v4 | 2026-12-30 | listahan ng loot sa reward popup
++# VERSION: v5 | 2026-12-30 | image ng item sa listahan ng loot
+ extends RefCounted
+ 
+ const HudStyle := preload("res://scripts/hud_style.gd")
+@@ -213,6 +213,17 @@ static func _loot_list(parent: Control, items: Dictionary, lost: int) -> void:
+ 		swatch.mouse_filter = Control.MOUSE_FILTER_PASS
+ 		swatch.add_theme_stylebox_override("panel", _box(Color(entry[2]), INK, 0, 6))
+ 		row.add_child(swatch)
++		var path: String = Loot.ITEM_DIR + String(entry[0]).to_snake_case() + ".png"
++		if ResourceLoader.exists(path):  # image ng item kapalit ng kulay
++			var image := TextureRect.new()
++			image.texture = load(path)
++			image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
++			image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
++			image.custom_minimum_size = Vector2(28, 28)
++			image.mouse_filter = Control.MOUSE_FILTER_PASS
++			row.add_child(image)
++			row.move_child(image, 0)
++			swatch.free()
+ 		var title := _label(row, entry[0], 20, Color.WHITE)
+ 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+ 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+-- 
+2.43.0
+

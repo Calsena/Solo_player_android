@@ -6,10 +6,14 @@ const ItemData := preload("res://scripts/item_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const HudPortrait := preload("res://scripts/hud_portrait.gd")
 const Loot := preload("res://scripts/loot.gd")
+const StatData := preload("res://scripts/stat_data.gd")
 
 const BOARD := Vector2(1280, 720)
 const SLOT_COLOR := Color("2b3045")
 const WORN_COLOR := Color("7a5a2a")
+const ITEM_DIR := "res://assets/items/"  # dito ilalagay ang mga image galing Meshy
+const ICON_SIZE := 32.0
+const BOB := 4.0  # taas ng pag-angat-baba (px)
 # tab -> [slot sa kaliwa, slot sa kanan]
 const TABS := {
 	"Gear": [["crown", "helmet", "facemask", "weapon_r", "gloves", "leggings"], ["cape", "breastplate", "weapon_l", "belt", "shorts", "shoes"]],
@@ -18,6 +22,7 @@ const TABS := {
 	"Tattoo": [["tattoo_head", "tattoo_r"], ["tattoo_l"]],
 	"Elemental": [["elemental_1", "elemental_2"], ["elemental_3", "elemental_4"]],
 	"Others": [["guardian", "wing", "pet"], ["aura", "title", "music"]],
+	"Stats": [[], []],  # walang slot; tingnan ang _fill_stats
 }
 
 var battle: Node
@@ -90,15 +95,57 @@ func _fill() -> void:
 			button.disabled = item.is_empty()
 			button.pressed.connect(_unequip.bind(ids[row]))
 
+	if tab == "Stats":
+		_fill_stats()
+
 	var i := 0
 	for key in TABS:
-		var button := _button(content, key, Rect2(150 + i * 166, 524, 150, 56), Color("3f6fa8") if key == tab else SLOT_COLOR)
+		var button := _button(content, key, Rect2(150 + i * 142, 524, 132, 56), Color("3f6fa8") if key == tab else SLOT_COLOR)
 		button.pressed.connect(func():
 			tab = key
 			_fill())
 		i += 1
 
 	_fill_bag()
+
+
+# Kaliwa: stat points at Auto Add. Kanan: mga hinangong stat.
+func _fill_stats() -> void:
+	var left: int = StatData.points_left(battle.level, battle.added)
+	_text(content, "Points: %d" % left, Vector2(150, 92), 24, Color("ffd84a") if left else Color("9fb0c8"))
+	var toggle := _button(content, "Auto Add: %s" % ("ON" if battle.auto_stats else "OFF"), Rect2(280, 80, 160, 54), Color("2f8a4a") if battle.auto_stats else Color("5a6072"))
+	toggle.add_theme_font_size_override("font_size", 18)
+	toggle.pressed.connect(func():
+		battle.set_auto_stats(not battle.auto_stats)
+		_fill())
+
+	var stats: Dictionary = StatData.totals(battle.id, battle.added)
+	var row := 0
+	for key in stats:
+		var y := 142 + row * 52
+		var bonus: int = battle.added.get(key, 0)
+		_text(content, "%s   %d%s" % [StatData.LABELS.get(key, key), stats[key], "  (+%d)" % bonus if bonus else ""], Vector2(160, y + 8), 22, Color.WHITE)
+		if key in StatData.ADDABLE:
+			var plus := _button(content, "+", Rect2(360, y, 80, 46), Color("3f6fa8") if left else SLOT_COLOR)
+			plus.disabled = left <= 0
+			plus.pressed.connect(func():
+				battle.add_point(key)
+				_fill())
+		row += 1
+
+	var d: Dictionary = battle.derived
+	var lines := [
+		["Attack", "%d" % battle.hero.atk], ["Max HP", "%d" % battle.hero.max_hp],
+		["Physical Pen", "%.1f" % d.ppen], ["Magical Pen", "%.1f" % d.mpen],
+		["Physical Def", "%.1f" % d.pdef], ["Magical Def", "%.1f" % d.mdef],
+		["Physical Crit", "%.1f%%" % (d.pcrit * 100)], ["Magic Crit", "%.1f%%" % (d.mcrit * 100)],
+		["Attack Speed", "%.2f / s" % (1.0 / d.interval)], ["Walk Speed", "%.2f m/s" % d.walk],
+		["Skill Cooldown", "%.1f s  (-%d%%)" % [6.0 * (1.0 - d.cdr), roundi(d.cdr * 100)]],
+	]
+	for n in lines.size():
+		var y := 84 + n * 40
+		_text(content, lines[n][0], Vector2(850, y), 21, Color("9fb0c8"))
+		_text(content, lines[n][1], Vector2(1030, y), 21, Color.WHITE)
 
 
 # Apat na uri ng bag sa baba; pindot = bubukas ang window ng laman.
@@ -108,7 +155,8 @@ func _fill_bag() -> void:
 		var used: int = battle.bag_used(type)
 		var capacity: int = battle.bag_capacity(type)
 		var card := _button(content, "%s Bag\n%d / %d slots" % [ItemData.BAG_TYPES[type].label, used, capacity], Rect2(150 + column * 248, 600, 236, 96), WORN_COLOR)
-		card.add_theme_font_size_override("font_size", 22)
+		card.add_theme_font_size_override("font_size", 19)
+		_bag_icon(card, type, Rect2(12, 18, 52, 52))
 		if used >= capacity:
 			card.add_theme_color_override("font_color", Color("ff6b5e"))
 		card.pressed.connect(func():
@@ -151,6 +199,7 @@ func _bag_window() -> void:
 		var slot := _button(window, "Bag %d\n%s" % [n + 1, size if size else "empty"], Rect2(32 + n * 94, 104, 88, 56), WORN_COLOR if size else SLOT_COLOR)
 		slot.add_theme_font_size_override("font_size", 15)
 		slot.disabled = true  # pang-display muna: wala pang ibang bag na makukuha
+		_bag_icon(slot, open_bag if size else "empty", Rect2(4, 12, 28, 28))  # X kapag walang bag
 
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(32, 180)
@@ -164,14 +213,14 @@ func _bag_window() -> void:
 	scroll.add_child(grid)
 	if open_bag == "gear":
 		for entry in battle.bag:
-			_cell(grid, ItemData.label(entry.name), Color("d9c08a")).pressed.connect(_wear.bind(entry))
+			_cell(grid, entry.name, ItemData.label(entry.name), Color("d9c08a")).pressed.connect(_wear.bind(entry))
 	else:
 		for item in Loot.ITEMS:
 			if ItemData.bag_of(item[0]) != open_bag:
 				continue
 			var left: int = battle.loot.get(item[0], 0)
 			while left > 0:
-				_cell(grid, "%s\nx%d" % [item[0], mini(left, ItemData.STACK)], Color(item[2]))
+				_cell(grid, item[0], "%s\nx%d" % [item[0], mini(left, ItemData.STACK)], Color(item[2]))
 				left -= ItemData.STACK
 	# Mga bakanteng puwesto, para kita ang kabuuan.
 	for n in range(grid.get_child_count(), capacity):
@@ -197,19 +246,57 @@ func _text(parent: Control, text: String, at: Vector2, font_size: int, tint: Col
 	parent.add_child(label)
 
 
-# Isang puwestong may laman, may guhit na kulay ng item sa itaas.
-func _cell(grid: Control, text: String, tint: Color) -> Button:
+# Isang puwestong may laman: image ng item sa itaas (nag-aangat-baba), text sa ibaba.
+func _cell(grid: Control, item: String, text: String, tint: Color) -> Button:
 	var button := _button(grid, text, Rect2(0, 0, 126, 90), SLOT_COLOR)
 	button.custom_minimum_size = Vector2(126, 90)
-	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_font_size_override("font_size", 15)
 	button.mouse_filter = Control.MOUSE_FILTER_PASS  # para ma-swipe
-	var stripe := ColorRect.new()
-	stripe.color = tint
-	stripe.position = Vector2(14, 8)
-	stripe.size = Vector2(98, 6)
-	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(stripe)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		style.content_margin_top = 40  # puwang para sa image
+		style.content_margin_bottom = 8
+		button.add_theme_stylebox_override(state, style)
+	_image(button, item, tint, Rect2((126 - ICON_SIZE) / 2, 8, ICON_SIZE, ICON_SIZE))
 	return button
+
+
+# PNG ng bag sa kaliwa ng button (bag_gem, bag_gear, bag_potion, bag_other, bag_empty); umuusog pakanan ang text.
+func _bag_icon(button: Button, type: String, rect: Rect2) -> TextureRect:
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		style.content_margin_left = rect.end.x
+		button.add_theme_stylebox_override(state, style)
+	return _image(button, "bag_" + type, Color("d9c08a"), rect)
+
+
+# Kapag wala pang PNG, bilog na kakulay muna.
+func _image(parent: Control, item: String, tint: Color, rect: Rect2) -> TextureRect:
+	var image := TextureRect.new()
+	var path := ITEM_DIR + item.to_snake_case() + ".png"
+	if ResourceLoader.exists(path):
+		image.texture = load(path)
+	else:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.85, 1.0])
+		gradient.colors = PackedColorArray([tint.lightened(0.5), tint, Color(tint, 0.0)])
+		var orb := GradientTexture2D.new()
+		orb.gradient = gradient
+		orb.fill = GradientTexture2D.FILL_RADIAL
+		orb.fill_from = Vector2(0.5, 0.5)
+		orb.fill_to = Vector2(1.0, 0.5)
+		image.texture = orb
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.position = rect.position
+	image.size = rect.size
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(image)
+	# Gumagalaw kahit naka-pause ang laro, dahil PROCESS_MODE_ALWAYS ang screen.
+	var tween := image.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	tween.tween_property(image, "position:y", rect.position.y - BOB, 0.7)
+	tween.tween_property(image, "position:y", rect.position.y, 0.7)
+	return image
 
 
 func _unequip(slot: String) -> void:

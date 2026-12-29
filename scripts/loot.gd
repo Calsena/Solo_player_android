@@ -2,7 +2,7 @@
 # PURPOSE: Drop ng napatay na mob: blue orbs (XP), chest (potions/materials), at bag ng pera (Gold).
 #          Nasa lupa nang 2 segundo, tapos lilipad bilang particles papunta sa hero.
 # DEPENDS: battle.gd, unit.gd (Models)
-# VERSION: v2 | 2026-12-30 | animation ng bag ng pera
+# VERSION: v3 | 2026-12-30 | image ng item ang lumalabas sa chest
 extends Node3D
 
 const Models := preload("res://scripts/models.gd")
@@ -21,6 +21,8 @@ const ITEMS := [  # [pangalan, bigat ng tsansa, kulay]
 const DIR := "res://assets/models/loot/"
 const CHEST_YAW := 0.0  # degrees; palitan (90, 180, -90) kung hindi nakaharap sa camera
 const CASH_YAW := 0.0
+const ITEM_DIR := "res://assets/items/"  # image ng item (kapareho ng nasa bag)
+const ITEM_WIDTH := 0.34  # laki ng image na lumalabas sa chest
 
 var battle: Node
 var xp := 0
@@ -156,11 +158,26 @@ func _chest() -> void:
 	tween.tween_interval(0.45)
 	tween.tween_property(lid, "rotation:x", deg_to_rad(-110), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	for n in items.size():
-		var gem := _glow(chest, 0.1, Color(ITEMS[items[n]][2]))
+		var gem := _item_node(chest, items[n])
 		gem.position = Vector3(0, 0.15, 0)
 		var out := gem.create_tween()
 		out.tween_interval(0.75 + n * 0.12)
-		out.tween_property(gem, "position", Vector3((n - (items.size() - 1) / 2.0) * 0.26, height + 0.45, 0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		out.tween_property(gem, "position", Vector3((n - (items.size() - 1) / 2.0) * 0.36, height + 0.45, 0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# Image ng item na laging nakaharap sa camera; orb kapag wala pang image.
+func _item_node(parent: Node3D, index: int) -> Node3D:
+	var path := ITEM_DIR + String(ITEMS[index][0]).to_snake_case() + ".png"
+	if not ResourceLoader.exists(path):
+		return _glow(parent, 0.1, Color(ITEMS[index][2]))
+	var sprite := Sprite3D.new()
+	sprite.texture = load(path)
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.pixel_size = ITEM_WIDTH / maxf(sprite.texture.get_width(), sprite.texture.get_height())
+	sprite.visible = false  # lalabas lang pagbukas ng takip
+	parent.add_child(sprite)
+	sprite.create_tween().tween_callback(sprite.show).set_delay(0.75)
+	return sprite
 
 
 # Nilalagay ang GLB na nakasentro, nakapatong sa lupa, at "width" metro ang lapad kahit ano ang laki galing Meshy.

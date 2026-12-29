@@ -1,0 +1,117 @@
+From 5fb3c74cc767db5c70b23112da3e5776a33056f7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 22:23:47 +0000
+Subject: [PATCH] bag items: palitan ang color bar ng image na umaakyat-baba
+ (assets/items para sa Meshy)
+
+---
+ assets/items/README.txt |  6 +++++
+ scripts/equipment.gd    | 53 ++++++++++++++++++++++++++++++++---------
+ 2 files changed, 48 insertions(+), 11 deletions(-)
+ create mode 100644 assets/items/README.txt
+
+diff --git a/assets/items/README.txt b/assets/items/README.txt
+new file mode 100644
+index 0000000..72e1ae4
+--- /dev/null
++++ b/assets/items/README.txt
+@@ -0,0 +1,6 @@
++Images ng items sa bag (galing Meshy). PNG, transparent background, square (hal. 256x256).
++Filename = pangalan ng item sa snake_case:
++  hp_potion.png, sp_potion.png, iron_ore.png, leather.png, magic_crystal.png
++  gear: espada.png (Sword), pana.png (Bow), palaso.png (Arrows), shield.png, dagger.png, ...
++Kapag wala pang file, bilog na kakulay ng item ang lalabas.
++Pagkalagay ng file, buksan ang Godot editor para ma-import bago mag-export.
+diff --git a/scripts/equipment.gd b/scripts/equipment.gd
+index bbf7305..fc3fc5b 100644
+--- a/scripts/equipment.gd
++++ b/scripts/equipment.gd
+@@ -10,6 +10,9 @@ const Loot := preload("res://scripts/loot.gd")
+ const BOARD := Vector2(1280, 720)
+ const SLOT_COLOR := Color("2b3045")
+ const WORN_COLOR := Color("7a5a2a")
++const ITEM_DIR := "res://assets/items/"  # dito ilalagay ang mga image galing Meshy
++const ICON_SIZE := 32.0
++const BOB := 4.0  # taas ng pag-angat-baba (px)
+ # tab -> [slot sa kaliwa, slot sa kanan]
+ const TABS := {
+ 	"Gear": [["crown", "helmet", "facemask", "weapon_r", "gloves", "leggings"], ["cape", "breastplate", "weapon_l", "belt", "shorts", "shoes"]],
+@@ -164,14 +167,14 @@ func _bag_window() -> void:
+ 	scroll.add_child(grid)
+ 	if open_bag == "gear":
+ 		for entry in battle.bag:
+-			_cell(grid, ItemData.label(entry.name), Color("d9c08a")).pressed.connect(_wear.bind(entry))
++			_cell(grid, entry.name, ItemData.label(entry.name), Color("d9c08a")).pressed.connect(_wear.bind(entry))
+ 	else:
+ 		for item in Loot.ITEMS:
+ 			if ItemData.bag_of(item[0]) != open_bag:
+ 				continue
+ 			var left: int = battle.loot.get(item[0], 0)
+ 			while left > 0:
+-				_cell(grid, "%s\nx%d" % [item[0], mini(left, ItemData.STACK)], Color(item[2]))
++				_cell(grid, item[0], "%s\nx%d" % [item[0], mini(left, ItemData.STACK)], Color(item[2]))
+ 				left -= ItemData.STACK
+ 	# Mga bakanteng puwesto, para kita ang kabuuan.
+ 	for n in range(grid.get_child_count(), capacity):
+@@ -197,21 +200,49 @@ func _text(parent: Control, text: String, at: Vector2, font_size: int, tint: Col
+ 	parent.add_child(label)
+ 
+ 
+-# Isang puwestong may laman, may guhit na kulay ng item sa itaas.
+-func _cell(grid: Control, text: String, tint: Color) -> Button:
++# Isang puwestong may laman: image ng item sa itaas (nag-aangat-baba), text sa ibaba.
++func _cell(grid: Control, item: String, text: String, tint: Color) -> Button:
+ 	var button := _button(grid, text, Rect2(0, 0, 126, 90), SLOT_COLOR)
+ 	button.custom_minimum_size = Vector2(126, 90)
+-	button.add_theme_font_size_override("font_size", 17)
++	button.add_theme_font_size_override("font_size", 15)
+ 	button.mouse_filter = Control.MOUSE_FILTER_PASS  # para ma-swipe
+-	var stripe := ColorRect.new()
+-	stripe.color = tint
+-	stripe.position = Vector2(14, 8)
+-	stripe.size = Vector2(98, 6)
+-	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	button.add_child(stripe)
++	for state in ["normal", "hover", "pressed", "disabled"]:
++		var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
++		style.content_margin_top = 40  # puwang para sa image
++		style.content_margin_bottom = 8
++		button.add_theme_stylebox_override(state, style)
++	_item_image(button, item, tint)
+ 	return button
+ 
+ 
++# Kapag wala pang image ang item, bilog na kakulay nito muna.
++func _item_image(parent: Control, item: String, tint: Color) -> void:
++	var image := TextureRect.new()
++	var path := ITEM_DIR + item.to_snake_case() + ".png"
++	if ResourceLoader.exists(path):
++		image.texture = load(path)
++	else:
++		var gradient := Gradient.new()
++		gradient.offsets = PackedFloat32Array([0.0, 0.85, 1.0])
++		gradient.colors = PackedColorArray([tint.lightened(0.5), tint, Color(tint, 0.0)])
++		var orb := GradientTexture2D.new()
++		orb.gradient = gradient
++		orb.fill = GradientTexture2D.FILL_RADIAL
++		orb.fill_from = Vector2(0.5, 0.5)
++		orb.fill_to = Vector2(1.0, 0.5)
++		image.texture = orb
++	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
++	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
++	image.position = Vector2((126 - ICON_SIZE) / 2, 8)
++	image.size = Vector2(ICON_SIZE, ICON_SIZE)
++	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	parent.add_child(image)
++	# Gumagalaw kahit naka-pause ang laro, dahil PROCESS_MODE_ALWAYS ang screen.
++	var tween := image.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
++	tween.tween_property(image, "position:y", 8.0 - BOB, 0.7)
++	tween.tween_property(image, "position:y", 8.0, 0.7)
++
++
+ func _unequip(slot: String) -> void:
+ 	if battle.bag_used("gear") >= battle.bag_capacity("gear"):  # puno na: hindi mahuhubad
+ 		return
+-- 
+2.43.0
+

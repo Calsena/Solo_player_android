@@ -1,0 +1,92 @@
+From c71d55ddfd898a4a1eb05695d3d14c78801f759f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 22:51:16 +0000
+Subject: [PATCH] bags: PNG icon sa bag cards at Bag 1-5
+
+---
+ assets/items/README.txt |  1 +
+ scripts/equipment.gd    | 29 +++++++++++++++++++++--------
+ 2 files changed, 22 insertions(+), 8 deletions(-)
+
+diff --git a/assets/items/README.txt b/assets/items/README.txt
+index 72e1ae4..02b48a8 100644
+--- a/assets/items/README.txt
++++ b/assets/items/README.txt
+@@ -2,5 +2,6 @@ Images ng items sa bag (galing Meshy). PNG, transparent background, square (hal.
+ Filename = pangalan ng item sa snake_case:
+   hp_potion.png, sp_potion.png, iron_ore.png, leather.png, magic_crystal.png
+   gear: espada.png (Sword), pana.png (Bow), palaso.png (Arrows), shield.png, dagger.png, ...
++  bags: bag_gem.png, bag_gear.png, bag_potion.png, bag_other.png
+ Kapag wala pang file, bilog na kakulay ng item ang lalabas.
+ Pagkalagay ng file, buksan ang Godot editor para ma-import bago mag-export.
+diff --git a/scripts/equipment.gd b/scripts/equipment.gd
+index fc3fc5b..8b87e54 100644
+--- a/scripts/equipment.gd
++++ b/scripts/equipment.gd
+@@ -111,7 +111,8 @@ func _fill_bag() -> void:
+ 		var used: int = battle.bag_used(type)
+ 		var capacity: int = battle.bag_capacity(type)
+ 		var card := _button(content, "%s Bag\n%d / %d slots" % [ItemData.BAG_TYPES[type].label, used, capacity], Rect2(150 + column * 248, 600, 236, 96), WORN_COLOR)
+-		card.add_theme_font_size_override("font_size", 22)
++		card.add_theme_font_size_override("font_size", 19)
++		_bag_icon(card, type, Rect2(12, 18, 52, 52))
+ 		if used >= capacity:
+ 			card.add_theme_color_override("font_color", Color("ff6b5e"))
+ 		card.pressed.connect(func():
+@@ -154,6 +155,8 @@ func _bag_window() -> void:
+ 		var slot := _button(window, "Bag %d\n%s" % [n + 1, size if size else "empty"], Rect2(32 + n * 94, 104, 88, 56), WORN_COLOR if size else SLOT_COLOR)
+ 		slot.add_theme_font_size_override("font_size", 15)
+ 		slot.disabled = true  # pang-display muna: wala pang ibang bag na makukuha
++		var icon := _bag_icon(slot, open_bag, Rect2(4, 12, 28, 28))
++		icon.modulate.a = 1.0 if size else 0.35  # malabo kapag walang bag
+ 
+ 	var scroll := ScrollContainer.new()
+ 	scroll.position = Vector2(32, 180)
+@@ -211,12 +214,21 @@ func _cell(grid: Control, item: String, text: String, tint: Color) -> Button:
+ 		style.content_margin_top = 40  # puwang para sa image
+ 		style.content_margin_bottom = 8
+ 		button.add_theme_stylebox_override(state, style)
+-	_item_image(button, item, tint)
++	_image(button, item, tint, Rect2((126 - ICON_SIZE) / 2, 8, ICON_SIZE, ICON_SIZE))
+ 	return button
+ 
+ 
+-# Kapag wala pang image ang item, bilog na kakulay nito muna.
+-func _item_image(parent: Control, item: String, tint: Color) -> void:
++# PNG ng bag sa kaliwa ng button (bag_gem, bag_gear, bag_potion, bag_other); umuusog pakanan ang text.
++func _bag_icon(button: Button, type: String, rect: Rect2) -> TextureRect:
++	for state in ["normal", "hover", "pressed", "disabled"]:
++		var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
++		style.content_margin_left = rect.end.x
++		button.add_theme_stylebox_override(state, style)
++	return _image(button, "bag_" + type, Color("d9c08a"), rect)
++
++
++# Kapag wala pang PNG, bilog na kakulay muna.
++func _image(parent: Control, item: String, tint: Color, rect: Rect2) -> TextureRect:
+ 	var image := TextureRect.new()
+ 	var path := ITEM_DIR + item.to_snake_case() + ".png"
+ 	if ResourceLoader.exists(path):
+@@ -233,14 +245,15 @@ func _item_image(parent: Control, item: String, tint: Color) -> void:
+ 		image.texture = orb
+ 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+-	image.position = Vector2((126 - ICON_SIZE) / 2, 8)
+-	image.size = Vector2(ICON_SIZE, ICON_SIZE)
++	image.position = rect.position
++	image.size = rect.size
+ 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 	parent.add_child(image)
+ 	# Gumagalaw kahit naka-pause ang laro, dahil PROCESS_MODE_ALWAYS ang screen.
+ 	var tween := image.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+-	tween.tween_property(image, "position:y", 8.0 - BOB, 0.7)
+-	tween.tween_property(image, "position:y", 8.0, 0.7)
++	tween.tween_property(image, "position:y", rect.position.y - BOB, 0.7)
++	tween.tween_property(image, "position:y", rect.position.y, 0.7)
++	return image
+ 
+ 
+ func _unequip(slot: String) -> void:
+-- 
+2.43.0
+

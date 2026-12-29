@@ -5,7 +5,7 @@
 extends RefCounted
 
 const Unit := preload("res://scripts/unit.gd")
-const HeroData := preload("res://scripts/hero_data.gd")
+const StatData := preload("res://scripts/stat_data.gd")
 
 var battle: Node
 var spirit: Node3D  # tawag ng Summoner
@@ -42,7 +42,7 @@ func turn(delta: float, stick: Vector2) -> void:
 		return
 	if battle.hero.cooldown > 0:
 		return
-	battle.hero.cooldown = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
+	battle.hero.cooldown = battle.derived.interval
 	battle.hero.face(battle.target.position)
 	if style.range < 2.0:  # melee
 		battle.hero.lunge(0.7)
@@ -67,10 +67,10 @@ func turn(delta: float, stick: Vector2) -> void:
 	tween.tween_callback(shot.queue_free)
 
 
-# Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown.
+# Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown, bawas ng CDR.
 func skill() -> void:
 	var radius := 2.5 if battle.STYLES[battle.id].range < 2.0 else 5.0
-	battle.controls.skill_wait = 6.0
+	battle.controls.skill_wait = 6.0 * (1.0 - battle.derived.cdr)
 	battle.sp -= 30
 	battle.hero.cast()
 	if battle.id == "acolyte":  # heal sa halip na atake
@@ -142,9 +142,14 @@ func _strike(center: Vector3, aimed: Variant) -> void:
 
 func _hit(mob: Unit, power := 1.0) -> void:
 	mob.angry = true
-	mob.hurt(battle.hero.atk * power)
+	var magic: bool = battle.STYLES[battle.id].stat == "INT"
+	var dealt := StatData.damage(battle.hero.atk * power, mob.mdef if magic else mob.pdef, battle.derived.mpen if magic else battle.derived.ppen)
+	var crit: bool = randf() < (battle.derived.mcrit if magic else battle.derived.pcrit)
+	if crit:
+		dealt *= StatData.CRIT_POWER
+	mob.hurt(dealt)
 	mob.flinch()
-	battle._popup(mob.position, str(int(battle.hero.atk * power)), Color.WHITE)
+	battle._popup(mob.position, str(int(dealt)) + ("!" if crit else ""), Color("ffd84a") if crit else Color.WHITE)
 	if mob.hp > 0:
 		return
 	battle._reward(mob)

@@ -4,18 +4,29 @@
 # VERSION: v3 | 2026-12-30 | stats, aggro, at atake galing sa script ng bawat mob
 extends "res://scripts/unit.gd"
 
+const StatData := preload("res://scripts/stat_data.gd")
+
 var data := {}  # DATA ng mismong mob script
 
 
 # HP, atake, EXP, at Gold ayon sa level. hp/atk/exp/gold/mult = galing sa script ng mob, power = lakas ng mundo.
 static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
 	var strength: float = info.mult * power
+	var guard: float = (level - 1) * 0.8 * strength  # pdef at mdef ng mob
 	return {
+		"pdef": info.get("pdef", guard),
+		"mdef": info.get("mdef", guard),
 		"hp": info.hp * (1.0 + 0.12 * (level - 1)) * strength,
 		"atk": info.atk * (1.0 + 0.10 * (level - 1)) * strength,
 		"exp": roundi(roundi((40 + (level - 1) * 30) / 20.0 * strength) * info.exp),
 		"gold": roundi(roundi((1.0 + level * 0.5) * strength) * info.gold),
 	}
+
+
+# Magic ang atake ng mga shroom at wraith; puwede ring lagyan ng "magic" sa DATA ng mob.
+static func is_magic(info: Dictionary) -> bool:
+	var title: String = info.name.to_lower()
+	return info.get("magic", title.contains("shroom") or title.contains("wraith"))
 
 
 # Data ng Slime/Mushroom/Wolf kapag nasa ibang mundo: dating model at lakas.
@@ -50,6 +61,8 @@ func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
 	var title := "%s Lv %d" % [data.name, level]
 	setup(data.name, values.hp, values.atk, data)
 	exp_reward = values.exp
+	pdef = values.pdef
+	mdef = values.mdef
 	set_meta("title", title)
 	set_meta("gold", values.gold)
 	set_meta("sprite", data.sprite)
@@ -99,8 +112,10 @@ func attack_hero(battle: Node) -> void:
 
 # Karaniwang suntok; tinatawag ng mga mob script.
 func basic_attack(battle: Node) -> void:
-	battle.hero.hurt(atk)
+	var magic := is_magic(data)
+	var dealt := StatData.damage(atk, battle.derived.mdef if magic else battle.derived.pdef)
+	battle.hero.hurt(dealt)
 	lunge(0.5)
 	battle.hero.flinch()
-	battle._popup(battle.hero.position, str(int(atk)), Color("ff6b5e"))
+	battle._popup(battle.hero.position, str(int(dealt)), Color("ff6b5e"))
 	battle._refresh()

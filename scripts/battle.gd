@@ -31,7 +31,7 @@ const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
 const OfflineGain := preload("res://scripts/offline_gain.gd")
 const Loot := preload("res://scripts/loot.gd")
-const WALK_SPEED := 3.0  # metro kada segundo
+const StatData := preload("res://scripts/stat_data.gd")
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -61,6 +61,9 @@ var loot := {}  # potions at materials mula sa chest: pangalan -> bilang
 var bags := {}  # uri ng bag -> capacity ng bawat slot
 var pending_loot: Array = []  # drop na hindi pa nakukuha
 var xp := 0
+var added := {}  # stat points na nailagay: "STR" -> bilang
+var auto_stats := false  # Auto Add ng points
+var derived := {}  # pen, def, bilis, CDR (stat_data.gd)
 var gold := 0
 var diamonds := 0  # palabas lang muna: sa server ito manggagaling, hindi sa save file
 var gold_text: Label
@@ -107,6 +110,11 @@ func _ready() -> void:
 	level = mini(level, WorldData.MAX_LEVEL)
 	if level == WorldData.MAX_LEVEL:
 		xp = 0
+	added = save.get_value(id, "added", {}).duplicate()
+	auto_stats = save.get_value(id, "auto_stats", false)
+	if auto_stats:
+		StatData.auto_add(id, level, added)
+	derived = StatData.derive(id, added)
 	if not WorldData.is_open(world):  # tapos na ang event habang wala ang player
 		world = 0
 		save.set_value("player", "world", world)
@@ -219,16 +227,10 @@ func _build_ui() -> void:
 	box.add_child(title)
 	hp_bar = _bar(box, Color("c0504d"), 18)
 	sp_bar = _bar(box, Color("4f81bd"), 18)
-	xp_bar = _bar(box, Color("e0b341"), 6)
+	xp_bar = _bar(box, Color("e0b341"), 18)
 	_bar_text(hp_bar, func(): return "%d / %d" % [ceili(hp_bar.value), int(hp_bar.max_value)])
 	_bar_text(sp_bar, func(): return "%d / %d" % [int(sp_bar.value), int(sp_bar.max_value)])
-	var xp_text := Label.new()
-	xp_text.add_theme_font_size_override("font_size", 13)
-	_outline(xp_text)
-	box.add_child(xp_text)
-	var show_xp := func(): xp_text.text = "XP %d%%" % int(xp_bar.ratio * 100)
-	xp_bar.changed.connect(show_xp)
-	xp_bar.value_changed.connect(func(_value): show_xp.call())
+	_bar_text(xp_bar, func(): return "XP %d%%" % int(xp_bar.ratio * 100))
 	var wallet := HBoxContainer.new()
 	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wallet.add_theme_constant_override("separation", 6)
@@ -521,7 +523,7 @@ func _resume_walk() -> int:
 	var now := int(Time.get_unix_time_from_system())
 	var away := maxi(now - int(walk[3]), 0)
 	move_to = _bounded(walk[2])
-	var left := away * WALK_SPEED  # metro na kayang lakarin
+	var left := away * float(derived.walk)  # metro na kayang lakarin
 	for turn in 16:  # bawat liko sa kastilyo
 		if left <= 0 or hero.position.distance_to(move_to) < 0.1:
 			break
@@ -531,7 +533,7 @@ func _resume_walk() -> int:
 			break
 		hero.position = _bounded(hero.position.move_toward(next, step))
 		left -= step
-	var used := away - int(left / WALK_SPEED)
+	var used := away - int(left / float(derived.walk))
 	if hero.position.distance_to(move_to) < 0.1:
 		move_to = Vector3.INF  # nakarating na: hinto
 	# Para hindi mabilang ulit ang parehong oras.
@@ -630,16 +632,43 @@ func _button(parent: Node, text: String, pos: Vector2) -> Button:
 
 
 func _need_xp() -> int:
-	return (40 + (level - 1) * 30) << ((level - 1) / 100)  # x2 kada 100 levels
+	return 40 << mini(level - 1, 56)  # x2 kada level; may hangganan sa Lv 57 para hindi umapaw ang int
 
 
 func _apply_stats() -> void:
-	var stats: Dictionary = HeroData.HEROES[id].stats
+	var stats := StatData.totals(id, added)
+	derived = StatData.derive(id, added)
 	hero.max_hp = 80 + stats.VIT * 12 + level * 15
 	hero.hp = hero.max_hp
 	hero.atk = 6 + stats[STYLES[id].stat] * 1.5 + level * 2
 	hero.bar.max_value = hero.max_hp
 	hero.bar.value = hero.hp
+
+
+# Isang point sa isang stat, galing sa Stats tab.
+func add_point(stat: String) -> void:
+	if StatData.points_left(level, added) <= 0:
+		return
+	added[stat] = added.get(stat, 0) + 1
+	_stats_changed()
+
+
+func set_auto_stats(on: bool) -> void:
+	auto_stats = on
+	if on:
+		StatData.auto_add(id, level, added)
+	_stats_changed()
+
+
+# Bagong kuwenta nang hindi ginagamot ang hero.
+func _stats_changed() -> void:
+	var lost := hero.max_hp - hero.hp
+	var fallen := hero.hp <= 0
+	_apply_stats()
+	hero.hp = 0.0 if fallen else maxf(hero.max_hp - lost, 1.0)
+	hero.bar.value = hero.hp
+	_store()
+	_refresh()
 
 
 func _refresh() -> void:
@@ -856,7 +885,7 @@ func _hero_turn(delta: float) -> void:
 
 
 func _walk(to: Vector3, delta: float) -> void:
-	hero.position = hero.position.move_toward(_around(hero.position, to), WALK_SPEED * delta)
+	hero.position = hero.position.move_toward(_around(hero.position, to), derived.walk * delta)
 	hero.position = _bounded(hero.position)
 	clock += delta
 	if not hero.anim:
@@ -965,8 +994,10 @@ func _gain_xp(amount: int) -> void:
 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
 		xp -= _need_xp()
 		level += 1
+		if auto_stats:
+			StatData.auto_add(id, level, added)
 		_apply_stats()
-		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!", Color("ffd84a"))
+		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!  +%d stat points" % StatData.POINTS_PER_LEVEL, Color("ffd84a"))
 		if level == WorldData.MAX_LEVEL:
 			xp = 0
 
@@ -984,6 +1015,8 @@ func _store() -> void:
 	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
 	save.set_value(id, "level", level)
 	save.set_value(id, "xp", xp)
+	save.set_value(id, "added", added)
+	save.set_value(id, "auto_stats", auto_stats)
 	save.set_value("player", "gold", gold)
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "bag", bag)
