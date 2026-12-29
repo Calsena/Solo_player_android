@@ -54,8 +54,9 @@ static func hair(m: Node3D, style: int, color: Color) -> void:
 
 
 const MALE := preload("res://assets/models/hero_male.glb")
+const FEMALE_PATH := "res://assets/models/hero_female.glb"  # basic shapes muna kung wala pa
 const CLIPS := {
-	"apprentice": ["cast", "spell"], "acolyte": ["cast", "spell"], "summoner": ["cast", "spell"],
+	"apprentice": ["cast", "spell"], "acolyte": ["cast", "spell"], "summoner": ["cast_1", "spell"],
 	"fighter": ["punch"], "scout": ["bow", "archery"],
 }
 
@@ -110,10 +111,10 @@ static func attach(skeleton: Skeleton3D, bone: String, from: Vector3, to: Vector
 	return holder
 
 
-# Lalaki: mesh na may animation. Kalbo ang mesh kaya hiwalay pa rin ang buhok.
-static func male(id: String, look: Dictionary) -> Node3D:
+# Mesh na may animation. Kalbo ang mesh kaya hiwalay pa rin ang buhok.
+static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 	var m := Node3D.new()
-	var body := MALE.instantiate()
+	var body := scene.instantiate()
 	m.add_child(body)
 	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
 	var head := attach(skeleton, "mixamorig_Head", Vector3(0, 1.33, 0), Vector3(0, 1.43, 0), 0.75)
@@ -164,8 +165,11 @@ static func male(id: String, look: Dictionary) -> Node3D:
 
 # look = {"female": bool, "style": int, "color": int}
 static func make(id: String, look := {}) -> Node3D:
-	if HeroData.HEROES.has(id) and not look.get("female"):
-		return male(id, look)
+	if HeroData.HEROES.has(id):
+		if not look.get("female"):
+			return rigged(MALE, id, look)
+		if ResourceLoader.exists(FEMALE_PATH):
+			return rigged(load(FEMALE_PATH), id, look)
 	var m := Node3D.new()
 	if HeroData.HEROES.has(id):
 		var main: Color = HeroData.HEROES[id].color
