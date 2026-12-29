@@ -15,6 +15,11 @@ const SMALL_HALF := Vector2(33, 24)  # ibang kontinente
 const GROUND_VIEW := 200.0  # kalahati ng lupang iginuguhit sa malaking mapa
 const CHUNK := 40.0  # laki ng bawat piraso ng palamuti sa malaking mapa
 const CAM := Vector3(0, 13.65, 18.9)  # naka-zoom out para mas malawak ang tanaw
+const ZOOM_MIN := 70  # porsiyento; mas mababa = mas malayo ang camera
+const ZOOM_MAX := 160
+const ZOOM_STEP := 10
+const PAN_LIMIT := 15.0  # metro na puwedeng ilayo ng camera sa hero
+const DRAG_START := 16.0  # pixel bago ituring na drag ang pindot
 const Controls := preload("res://scripts/controls.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const WorldData := preload("res://scripts/world_data.gd")
@@ -60,6 +65,11 @@ var save_timer := 0.0
 var last_saved := ""  # laman ng huling isinulat na save
 var clock := 0.0
 var camera: Camera3D
+var zoom := 100
+var pan := Vector3.ZERO  # layo ng camera sa hero dahil sa drag
+var press_at := Vector2.INF  # simula ng pindot sa mapa
+var dragging := false
+var enemy_frame: TargetFrame
 var ui := CanvasLayer.new()
 var controls := Controls.new()
 var saved: Label
@@ -88,6 +98,7 @@ func _ready() -> void:
 		save.set_value("player", "world", world)
 	var place := WorldData.place(world, continent)
 	auto = save.get_value("settings", "auto", true)
+	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
 	# Tinanggal na ang Golden Aura; nililinis ito sa mga lumang save.
@@ -148,7 +159,7 @@ func _ready() -> void:
 	hero = Unit.new()
 	hero.setup(id, 1, 1, _look())
 	hero.position = _saved_position()
-	camera.position = hero.position + CAM  # walang habol ng camera mula sa gitna
+	camera.position = _camera_goal()  # walang habol ng camera mula sa gitna
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
 	_apply_stats()
@@ -222,8 +233,9 @@ func _build_ui() -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_map_menu())
 	_pin(minimap, 24)
-	var enemy_frame := TargetFrame.new()
+	enemy_frame = TargetFrame.new()
 	enemy_frame.battle = self
+	enemy_frame.apply(save.get_value("settings", "enemy_frame", 0))
 	ui.add_child(enemy_frame)
 	ui.add_child(controls)
 	_refresh()
@@ -580,20 +592,82 @@ func _tag(unit: Unit, text: String, color: Color) -> void:
 	unit.add_child(label)
 
 
-# Tap sa mob = atakihin. Tap sa lupa = lakad papunta doon.
+# Tap sa mob = atakihin. Tap sa lupa = lakad papunta doon. Drag = igalaw ang camera.
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed) or controls.covers(event.position):
-		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			dragging = false
+			press_at = Vector2.INF if controls.covers(event.position) else event.position
+		elif press_at != Vector2.INF:
+			if not dragging:  # sa pagbitaw ang tap para hindi mapagkamalang lakad ang drag
+				_tap(press_at)
+			press_at = Vector2.INF
+	elif event is InputEventMouseMotion and press_at != Vector2.INF:
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			press_at = Vector2.INF
+		elif dragging:
+			_drag_camera(event.position - event.relative, event.position)
+		elif event.position.distance_to(press_at) > DRAG_START:
+			dragging = true
+			_drag_camera(press_at, event.position)
+
+
+func _tap(at: Vector2) -> void:
 	for mob in mobs:
-		if event.position.distance_to(camera.unproject_position(mob.position + Vector3(0, 0.5, 0))) < 60:
+		if at.distance_to(camera.unproject_position(mob.position + Vector3(0, 0.5, 0))) < 60:
 			target = mob
 			tapped = mob
 			move_to = Vector3.INF
+			pan = Vector3.ZERO
 			return
-	var point: Variant = Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(event.position), camera.project_ray_normal(event.position))
+	var point: Variant = _ground(at)
 	if point != null:
 		move_to = _bounded(point)
 		target = null
+		pan = Vector3.ZERO  # babalik ang camera sa hero habang naglalakad
+
+
+# Puntong nasa lupa sa ilalim ng daliri; null kung sa langit nakaturo.
+func _ground(at: Vector2) -> Variant:
+	return Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(at), camera.project_ray_normal(at))
+
+
+# Sumusunod ang lupa sa daliri.
+func _drag_camera(from: Vector2, to: Vector2) -> void:
+	var a: Variant = _ground(from)
+	var b: Variant = _ground(to)
+	if a == null or b == null:
+		return
+	var moved: Vector3 = pan + a - b
+	moved.x = clampf(moved.x, -PAN_LIMIT, PAN_LIMIT)
+	moved.z = clampf(moved.z, -PAN_LIMIT, PAN_LIMIT)
+	camera.position += moved - pan
+	pan = moved
+
+
+func _camera_goal() -> Vector3:
+	return hero.position + CAM * (100.0 / zoom) + pan
+
+
+# Mula sa Settings; agad na inililipat ang camera kahit naka-pause.
+func set_zoom(value: int) -> void:
+	zoom = clampi(value, ZOOM_MIN, ZOOM_MAX)
+	camera.position = _camera_goal()
+	for unit in mobs + [hero]:
+		_place_bar(unit)
+	_store()
+
+
+func set_enemy_frame(value: int) -> void:
+	enemy_frame.apply(value)
+	_store()
+
+
+# Nakatago ang HP bar kapag nasa likod ng camera ang unit (puwede na dahil sa zoom at drag).
+func _place_bar(unit: Unit) -> void:
+	var head := unit.position + Vector3(0, 2.3, 0)
+	unit.bar.visible = not camera.is_position_behind(head)
+	unit.bar.position = camera.unproject_position(head) - Vector2(45, 0)
 
 
 # Auto save din kapag na-minimize, sinara, o pinindot ang back ng phone.
@@ -604,14 +678,14 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
-	camera.position = camera.position.lerp(hero.position + CAM, minf(delta * 6.0, 1.0))
+	camera.position = camera.position.lerp(_camera_goal(), minf(delta * 6.0, 1.0))
 	marker.visible = move_to != Vector3.INF
 	if marker.visible:
 		marker.position = move_to + Vector3(0, 0.1, 0)
 	sp = minf(sp + delta * 4.0, 100.0)
 	sp_bar.value = sp
 	for unit in mobs + [hero]:
-		unit.bar.position = camera.unproject_position(unit.position + Vector3(0, 2.3, 0)) - Vector2(45, 0)
+		_place_bar(unit)
 	save_timer += delta
 	if save_timer >= 1.0:
 		_store()
@@ -659,6 +733,7 @@ func _hero_turn(delta: float) -> void:
 			player_attack.skill()
 	var stick := controls.direction
 	if stick != Vector2.ZERO:
+		pan = Vector3.ZERO
 		var step := Vector3(stick.x, 0, stick.y)
 		move_to = Vector3.INF
 		hero.face(hero.position + step)
@@ -729,6 +804,8 @@ func _store() -> void:
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "bag", bag)
 	save.set_value("settings", "auto", auto)
+	save.set_value("settings", "zoom", zoom)
+	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))
 	save_timer = 0.0
 	# Sa .tmp muna isinusulat para hindi masira ang save kapag namatay ang app habang nagsusulat.
 	var path := HeroSelect.save_path()
