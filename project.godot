@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Idle RPG"
-run/main_scene="res://scenes/hero_select.tscn"
+run/main_scene="res://scenes/slot_select.tscn"
 config/features=PackedStringArray("4.8")
 
 [display]

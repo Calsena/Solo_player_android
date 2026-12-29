@@ -1,6 +1,13 @@
 extends Control
 
-const SAVE_PATH := "user://save.cfg"
+const SLOTS := 3
+
+static var slot := 0  # slot na nilalaro ngayon
+
+
+# Slot 1 ang dating save.cfg, kaya hindi mawawala ang lumang character.
+static func save_path(i := slot) -> String:
+	return "user://save.cfg" if i == 0 else "user://save%d.cfg" % (i + 1)
 
 var selected := ""
 var cards := {}
@@ -60,15 +67,15 @@ func _ready() -> void:
 	confirm.pressed.connect(_confirm)
 	root.add_child(confirm)
 
+	var back := Button.new()
+	back.text = "Bumalik"
+	back.position = Vector2(24, 24)
+	back.size = Vector2(180, 72)
+	back.add_theme_font_size_override("font_size", 30)
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
+	add_child(back)
+
 	_load()
-	# Pagbukas ng app, diretso sa laban kung may naka-save na.
-	var root_node := get_tree().root
-	if not root_node.has_meta("booted"):
-		root_node.set_meta("booted", true)
-		var save := ConfigFile.new()
-		save.load(SAVE_PATH)
-		if save.has_section_key("player", "name"):
-			get_tree().change_scene_to_file.call_deferred("res://scenes/battle.tscn")
 
 
 func _label(text: String, font_size: int) -> Label:
@@ -91,9 +98,9 @@ func _select(id: String) -> void:
 
 func _confirm() -> void:
 	var save := ConfigFile.new()
-	save.load(SAVE_PATH)  # para hindi mabura ang pangalan
+	save.load(save_path())  # para hindi mabura ang pangalan
 	save.set_value("player", "hero", selected)
-	if save.save(SAVE_PATH) == OK:
+	if save.save(save_path()) == OK:
 		get_tree().change_scene_to_file("res://scenes/name_entry.tscn")
 	else:
 		info.text = "Hindi na-save. Subukan ulit."
@@ -101,7 +108,7 @@ func _confirm() -> void:
 
 func _load() -> void:
 	var save := ConfigFile.new()
-	if save.load(SAVE_PATH) != OK:
+	if save.load(save_path()) != OK:
 		return
 	var id: String = save.get_value("player", "hero", "")
 	if cards.has(id):

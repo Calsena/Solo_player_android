@@ -13,7 +13,7 @@ var model: Node3D
 
 
 func _ready() -> void:
-	save.load(HeroSelect.SAVE_PATH)
+	save.load(HeroSelect.save_path())
 	id = save.get_value("player", "hero", "squire")
 	var hero: Dictionary = HeroData.HEROES[id]
 	look.merge(save.get_value("player", "look", {}), true)
@@ -142,7 +142,7 @@ func _confirm() -> void:
 		return
 	save.set_value("player", "name", hero_name)
 	save.set_value("player", "look", look)
-	if save.save(HeroSelect.SAVE_PATH) == OK:
+	if save.save(HeroSelect.save_path()) == OK:
 		get_tree().change_scene_to_file("res://scenes/battle.tscn")
 	else:
 		info.text = "Hindi na-save. Subukan ulit."

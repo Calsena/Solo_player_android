@@ -6,6 +6,9 @@ const Minimap := preload("res://scripts/minimap.gd")
 const CAM := Vector3(0, 6.5, 9)
 const Controls := preload("res://scripts/controls.gd")
 const MobData := preload("res://scripts/mob_data.gd")
+const WorldData := preload("res://scripts/world_data.gd")
+const ItemData := preload("res://scripts/item_data.gd")
+const Equipment := preload("res://scripts/equipment.gd")
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -22,6 +25,9 @@ var save := ConfigFile.new()
 var id := ""
 var hero_name := ""
 var level := 1
+var world := 0
+var equip := {}  # slot -> pangalan ng gamit
+var bag := []
 var xp := 0
 var hero: Unit
 var target: Unit
@@ -49,11 +55,15 @@ var xp_bar: ProgressBar
 
 
 func _ready() -> void:
-	save.load(HeroSelect.SAVE_PATH)
+	save.load(HeroSelect.save_path())
 	id = save.get_value("player", "hero", "squire")
 	hero_name = save.get_value("player", "name", "Hero")
 	level = save.get_value(id, "level", 1)
 	xp = save.get_value(id, "xp", 0)
+	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
+	var place: Dictionary = WorldData.WORLDS[world]
+	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
+	bag = save.get_value(id, "bag", []).duplicate(true)
 
 	camera = Camera3D.new()
 	camera.fov = 45
@@ -67,16 +77,16 @@ func _ready() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("9fc9e8")
+	env.environment.background_color = Color(place.sky)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color.WHITE
 	env.environment.ambient_light_energy = 0.25
 	add_child(env)
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(64, 48)
-	Unit.Models.part(self, ground, Color("5e8c4a"), Vector3.ZERO)
+	Unit.Models.part(self, ground, Color(place.ground), Vector3.ZERO)
 	for size in [Vector3(44, 0.02, 2.5), Vector3(2.5, 0.03, 32)]:
-		Unit.Models.part(self, Unit.Models.box(size), Color("c2a675"), Vector3.ZERO)
+		Unit.Models.part(self, Unit.Models.box(size), Color(place.path), Vector3.ZERO)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7  # pareho ang map tuwing bubuksan
 	for i in 170:
@@ -85,8 +95,7 @@ func _ready() -> void:
 			var tint: Color = [Color("ffe066"), Color("ff9ecb"), Color.WHITE][i % 3]
 			Unit.Models.part(self, Unit.Models.ball(0.09), tint, spot + Vector3(0, 0.08, 0))
 		else:
-			Unit.Models.part(self, Unit.Models.tube(0.15, 0.2, 1.0), Color("7a4a21"), spot + Vector3(0, 0.5, 0))
-			Unit.Models.part(self, Unit.Models.tube(0.0, 0.9, 1.8), Color("2f6b3a"), spot + Vector3(0, 1.8, 0))
+			_prop(place.prop, Color(place.leaf), spot)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.3
 	ring.outer_radius = 0.42
@@ -95,7 +104,7 @@ func _ready() -> void:
 	add_child(ui)
 
 	hero = Unit.new()
-	hero.setup(id, 1, 1, save.get_value("player", "look", {}))
+	hero.setup(id, 1, 1, _look())
 	hero.position = Vector3(-4, 0, 0)
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
@@ -113,6 +122,8 @@ func _build_ui() -> void:
 	ui.add_child(box)
 	title = Label.new()
 	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_constant_override("outline_size", 8)  # mabasa kahit sa niyebe at langit
+	title.add_theme_color_override("font_outline_color", Color.BLACK)
 	box.add_child(title)
 	hp_bar = _bar(box, Color("c0504d"))
 	xp_bar = _bar(box, Color("e0b341"))
@@ -126,13 +137,89 @@ func _build_ui() -> void:
 		toggle.text = "Auto: ON" if auto else "Auto: OFF")
 	_button(ui, "Umalis", Vector2(808, 24)).pressed.connect(func():
 		_store()
-		get_tree().change_scene_to_file("res://scenes/hero_select.tscn"))
+		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
+	_button(ui, "Mundo %d" % (world + 1), Vector2(808, 216)).pressed.connect(_world_menu)
+	_button(ui, "Gamit", Vector2(808, 312)).pressed.connect(func():
+		var screen := Equipment.new()
+		screen.battle = self
+		ui.add_child(screen))
 	var minimap := Minimap.new()
 	minimap.battle = self
 	minimap.position = Vector2(1056, 24)
 	ui.add_child(minimap)
 	ui.add_child(controls)
 	_refresh()
+
+
+# Palamuti sa gilid ng map, depende sa mundo.
+func _prop(kind: String, color: Color, spot: Vector3) -> void:
+	var models := Unit.Models
+	if kind == "cactus":
+		models.part(self, models.tube(0.2, 0.22, 1.8), color, spot + Vector3(0, 0.9, 0))
+		for x in [-0.4, 0.4]:
+			models.part(self, models.tube(0.12, 0.12, 0.6), color, spot + Vector3(x, 1.2 + x * 0.4, 0))
+	elif kind == "dead":
+		models.part(self, models.tube(0.08, 0.22, 2.0), color, spot + Vector3(0, 1.0, 0))
+		models.part(self, models.tube(0.04, 0.08, 0.9), color, spot + Vector3(0.3, 1.5, 0), Vector3(0, 0, -50))
+	elif kind == "rock":
+		models.part(self, models.ball(0.8, 1.1), color, spot + Vector3(0, 0.3, 0))
+	elif kind == "cloud":
+		for x in [-0.6, 0.0, 0.6]:
+			models.part(self, models.ball(0.6 if x == 0.0 else 0.4), color, spot + Vector3(x, 0.5, 0))
+	else:
+		models.part(self, models.tube(0.15, 0.2, 1.0), Color("7a4a21"), spot + Vector3(0, 0.5, 0))
+		models.part(self, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
+
+
+# Listahan ng 7 mundo. Naka-lock ang hindi pa abot ng level.
+func _world_menu() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.8)
+	ui.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	shade.add_child(list)
+	list.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	list.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	list.grow_vertical = Control.GROW_DIRECTION_BOTH
+	for i in WorldData.WORLDS.size():
+		var place: Dictionary = WorldData.WORLDS[i]
+		var open: bool = level >= place.level
+		var button := Button.new()
+		button.text = "%d. %s" % [i + 1, place.name] + ("" if open else "  (Lv %d)" % place.level)
+		button.disabled = not open or i == world
+		button.custom_minimum_size = Vector2(520, 72)
+		button.add_theme_font_size_override("font_size", 30)
+		button.pressed.connect(func():
+			save.set_value("player", "world", i)
+			_store()
+			get_tree().reload_current_scene())
+		list.add_child(button)
+	var close := Button.new()
+	close.text = "Isara"
+	close.custom_minimum_size = Vector2(520, 72)
+	close.add_theme_font_size_override("font_size", 30)
+	close.pressed.connect(shade.queue_free)
+	list.add_child(close)
+
+
+func _look() -> Dictionary:
+	var look: Dictionary = save.get_value("player", "look", {}).duplicate()
+	look.equip = equip
+	return look
+
+
+# Palitan ang model pagkatapos magsuot o maghubad, tapos i-save.
+func refresh_gear() -> void:
+	var angle := hero.model.rotation.y
+	hero.model.free()
+	hero.model = Unit.Models.make(id, _look())
+	hero.model.rotation.y = angle
+	hero.add_child(hero.model)
+	hero.anim = hero.model.get_meta("anim", null)
+	hero.last = Vector3.INF
+	_store()
 
 
 func _bar(parent: Control, color: Color) -> ProgressBar:
@@ -182,8 +269,9 @@ func _spawn() -> void:
 	# Mas malakas na mob ang lumalabas habang tumataas ang level.
 	var data: Dictionary = MobData.MOBS[randi() % clampi(1 + int(level / 3.0), 1, MobData.MOBS.size())]
 	var mob := Unit.new()
-	mob.setup(data.name, data.hp, data.atk)
-	mob.exp_reward = data.exp
+	var power: float = WorldData.WORLDS[world].power
+	mob.setup(data.name, data.hp * power, data.atk * power)
+	mob.exp_reward = roundi(data.exp * power)
 	for attempt in 10:
 		mob.position = Vector3(randf_range(-20, 20), 0, randf_range(-14, 14))
 		var gap := mob.position.distance_to(hero.position)
@@ -475,6 +563,8 @@ func _fall() -> void:
 func _store() -> void:
 	save.set_value(id, "level", level)
 	save.set_value(id, "xp", xp)
+	save.set_value(id, "equip", equip)
+	save.set_value(id, "bag", bag)
 	save_timer = 0.0
-	if save.save(HeroSelect.SAVE_PATH) == OK and saved:
+	if save.save(HeroSelect.save_path()) == OK and saved:
 		saved.text = "Auto-saved " + Time.get_time_string_from_system()

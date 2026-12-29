@@ -53,6 +53,7 @@ static func hair(m: Node3D, style: int, color: Color) -> void:
 		part(m, tube(0.12, 0.03, 0.55), color, Vector3(0, 1.1, -0.56))
 
 
+const ItemData := preload("res://scripts/item_data.gd")
 const MALE := preload("res://assets/models/hero_male.glb")
 const FEMALE_PATH := "res://assets/models/hero_female.glb"  # basic shapes muna kung wala pa
 const CLIPS := {
@@ -137,9 +138,22 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 	var right := attach(skeleton, "mixamorig_RightHand", right_from, hand_r, 0.75, turn)
 	var left := attach(skeleton, "mixamorig_LeftHand", left_from, hand_l, 0.75, left_turn)
 	var back := attach(skeleton, "mixamorig_Spine2", Vector3(0, 1.0, -0.35), Vector3(0, 0.95, -0.22), 0.75)
-	gear(id, HeroData.HEROES[id].color, head, right, left, back)
+	# Weapon lang ang suot sa panimula. Walang sumbrero hangga't walang helmet.
+	var worn: Dictionary = look.get("equip", ItemData.STARTING[id])
+	var none := Node3D.new()  # saluhan ng mga pirasong hindi suot
+	var held := right if worn.has("weapon_r") else none
+	var off := left if worn.has("weapon_l") else none
+	var quiver := back if worn.has("weapon_r") else none
+	gear(id, HeroData.HEROES[id].color, none, held, off, quiver)
+	none.free()
 
 	var anim: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
+	# Kung walang "cast" ang mesh, hiramin sa lalaki (pareho ang mga buto).
+	if not anim.has_animation("cast"):
+		var donor := MALE.instantiate()
+		var source: AnimationPlayer = donor.find_children("*", "AnimationPlayer", true, false)[0]
+		anim.get_animation_library("").add_animation("cast", source.get_animation("cast").duplicate())
+		donor.free()
 	for n in ["Idle_4", "Running"]:
 		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	# Unang animation na may ganitong salita sa pangalan; kung wala, saksak.
