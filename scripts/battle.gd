@@ -30,6 +30,8 @@ const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
 const OfflineGain := preload("res://scripts/offline_gain.gd")
+const Loot := preload("res://scripts/loot.gd")
+const WALK_SPEED := 3.0  # metro kada segundo
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -55,6 +57,8 @@ var chunk_at := Vector2i.MAX
 var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
 var equip := {}  # slot -> pangalan ng gamit
 var bag := []
+var loot := {}  # potions at materials mula sa chest: pangalan -> bilang
+var pending_loot: Array = []  # drop na hindi pa nakukuha
 var xp := 0
 var gold := 0
 var diamonds := 0  # palabas lang muna: sa server ito manggagaling, hindi sa save file
@@ -110,6 +114,7 @@ func _ready() -> void:
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
+	loot = save.get_value(id, "loot", {}).duplicate()
 	# Tinanggal na ang Golden Aura; nililinis ito sa mga lumang save.
 	equip.erase("aura")
 	bag = bag.filter(func(entry): return entry.slot != "aura")
@@ -171,13 +176,14 @@ func _ready() -> void:
 	hero = Unit.new()
 	hero.setup(id, 1, 1, _look())
 	hero.position = _saved_position()
+	var walked := _resume_walk()
 	camera.position = _camera_goal()  # walang habol ng camera mula sa gitna
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
 	_apply_stats()
 
 	_build_ui()
-	OfflineGain.apply(self)
+	OfflineGain.apply(self, walked)
 	for i in 8:
 		_spawn()
 
@@ -505,6 +511,33 @@ func _walk_to(at: Vector3) -> void:
 	tapped = null
 
 
+# Tinutuloy ang lakad na naiwan noong sarado o naka-minimize ang app. Ibinabalik ang segundong nilakad.
+func _resume_walk() -> int:
+	var walk: Array = save.get_value("player", "walk", [])
+	if walk.size() != 4 or walk[0] != world or walk[1] != continent:
+		return 0
+	var now := int(Time.get_unix_time_from_system())
+	var away := maxi(now - int(walk[3]), 0)
+	move_to = _bounded(walk[2])
+	var left := away * WALK_SPEED  # metro na kayang lakarin
+	for turn in 16:  # bawat liko sa kastilyo
+		if left <= 0 or hero.position.distance_to(move_to) < 0.1:
+			break
+		var next := _around(hero.position, move_to)
+		var step := minf(left, hero.position.distance_to(next))
+		if step < 0.001:
+			break
+		hero.position = _bounded(hero.position.move_toward(next, step))
+		left -= step
+	var used := away - int(left / WALK_SPEED)
+	if hero.position.distance_to(move_to) < 0.1:
+		move_to = Vector3.INF  # nakarating na: hinto
+	# Para hindi mabilang ulit ang parehong oras.
+	save.set_value("player", "pos", [world, continent, hero.position])
+	save.set_value("player", "walk", null if move_to == Vector3.INF else [world, continent, move_to, now])
+	return used
+
+
 func _area_of(at: Vector3) -> int:
 	return MobData.area_of(Vector2(at.x, at.z) / half)
 
@@ -525,6 +558,7 @@ func _free_slot() -> void:
 
 
 func _travel(to_world: int, to_continent: int) -> void:
+	_flush_loot()
 	save.set_value("player", "world", to_world)
 	save.set_value("player", "continent", to_continent)
 	_store()
@@ -736,9 +770,13 @@ func _place_bar(unit: Unit) -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_EXIT_TREE]:
 		if id:
+			if what != NOTIFICATION_EXIT_TREE:
+				_flush_loot()
 			_store()
 	elif what == NOTIFICATION_APPLICATION_RESUMED and hero:  # bumalik mula sa background
-		OfflineGain.apply(self)
+		var walked := _resume_walk()
+		camera.position = _camera_goal()
+		OfflineGain.apply(self, walked)
 
 
 func _process(delta: float) -> void:
@@ -816,7 +854,7 @@ func _hero_turn(delta: float) -> void:
 
 
 func _walk(to: Vector3, delta: float) -> void:
-	hero.position = hero.position.move_toward(_around(hero.position, to), 3.0 * delta)
+	hero.position = hero.position.move_toward(_around(hero.position, to), WALK_SPEED * delta)
 	hero.position = _bounded(hero.position)
 	clock += delta
 	if not hero.anim:
@@ -844,11 +882,43 @@ func _reward(mob: Unit) -> void:
 	var tween := mob.create_tween()
 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.tween_callback(mob.queue_free)
-	_gain_xp(mob.exp_reward)
-	gold += mob.get_meta("gold")
-	_popup(mob.position + Vector3(0, -0.5, 0), "+%dg" % mob.get_meta("gold"), Color("ffd84a"))
+	_drop_loot(mob)
+
+
+# Nasa lupa muna ang XP, Gold, at chest; makukuha pagkalipas ng 2 segundo.
+func _drop_loot(mob: Unit) -> void:
+	var drop := Loot.new()
+	drop.battle = self
+	drop.xp = mob.exp_reward
+	drop.gold = mob.get_meta("gold")
+	drop.items = Loot.roll(mob.get_meta("boss"))
+	drop.position = Vector3(mob.position.x, 0, mob.position.z)
+	pending_loot.append(drop)
+	add_child(drop)
+
+
+func collect(drop: Loot) -> void:
+	pending_loot.erase(drop)
+	gold += drop.gold
+	_popup(hero.position, "+%dg  +%d XP" % [drop.gold, drop.xp], Color("ffd84a"))
+	var found := {}
+	for i in drop.items:
+		var item: String = Loot.ITEMS[i][0]
+		found[item] = found.get(item, 0) + 1
+		loot[item] = loot.get(item, 0) + 1
+	var line := 0
+	for item in found:
+		line += 1
+		_popup(hero.position + Vector3(0, line * 0.5, 0), "+%d %s" % [found[item], item], Color("8fe0ff"))
+	_gain_xp(drop.xp)
 	_store()
 	_refresh()
+
+
+# Kunin agad ang mga drop bago umalis o ma-minimize, para walang mawala.
+func _flush_loot() -> void:
+	for drop in pending_loot.duplicate():
+		drop.collect()
 
 
 func _gain_xp(amount: int) -> void:
@@ -879,6 +949,10 @@ func _store() -> void:
 	save.set_value("player", "gold", gold)
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "bag", bag)
+	save.set_value(id, "loot", loot)
+	# Kung naglalakad pa, itala ang pupuntahan at oras para matuloy kahit isara ang app.
+	var walking := hero != null and not new_area and move_to != Vector3.INF
+	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)
 	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
 	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
 	save.set_value("settings", "auto", auto)

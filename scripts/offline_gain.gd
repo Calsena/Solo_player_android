@@ -1,7 +1,7 @@
 # FILE: offline_gain.gd
 # PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
 # DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd
-# VERSION: v2 | 2026-12-30 | bagong itsura ng reward popup
+# VERSION: v3 | 2026-12-30 | hindi binibilang ang oras ng paglalakad
 extends RefCounted
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -52,9 +52,10 @@ static func _mob_here(battle: Node) -> Dictionary:
 	return mob
 
 
-static func apply(battle: Node) -> void:
+# "walked" = segundong naglakad habang wala; hindi binibilang na pakikipaglaban.
+static func apply(battle: Node, walked := 0) -> void:
 	var now := int(Time.get_unix_time_from_system())
-	var away: int = now - int(battle.save.get_value(battle.id, "seen", now))
+	var away: int = now - int(battle.save.get_value(battle.id, "seen", now)) - walked
 	if not battle.auto or away < MIN_SECONDS:
 		return
 	var interval: float = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07

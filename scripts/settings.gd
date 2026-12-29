@@ -43,6 +43,7 @@ func _ready() -> void:
 		battle.set_enemy_frame((battle.enemy_frame.style + 1) % battle.enemy_frame.NAMES.size())
 		show_frame.call())
 	_button(box, "Leave", Color("a8473f")).pressed.connect(func():
+		battle._flush_loot()
 		battle._store()
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
