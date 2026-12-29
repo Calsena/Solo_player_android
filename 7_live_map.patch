@@ -1,0 +1,93 @@
+From accb9af4901047646f38918cceb9c2e0a4930355 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 20:58:06 +0800
+Subject: [PATCH] parang ang lag dito. sa tactical map img 2, sa img 1 kapag
+ nag click kaht saan na close yung tactical map
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WbgpRNWbGCAJbpHmeFaRTA
+---
+ scripts/tactical_map.gd | 39 ++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 36 insertions(+), 3 deletions(-)
+
+diff --git a/scripts/tactical_map.gd b/scripts/tactical_map.gd
+index d99a556..831d569 100644
+--- a/scripts/tactical_map.gd
++++ b/scripts/tactical_map.gd
+@@ -34,6 +34,10 @@ func _ready() -> void:
+ 	theme = HudStyle.theme()
+ 	super()
+ 	color = INK
++	# Live ang laro habang bukas ang map para makita ang lakad.
++	add_to_group("tactical_map")
++	get_tree().paused = false
++	_cover(true)
+ 	var rng := RandomNumberGenerator.new()
+ 	rng.seed = 7  # pareho ang itsura tuwing bubuksan
+ 	for i in 260:
+@@ -48,6 +52,26 @@ func _ready() -> void:
+ 			button.text = "Full map" if zoomed else "Zoom")
+ 
+ 
++func _exit_tree() -> void:
++	# Kapag lumipat lang ng kontinente, may bagong map na kaya huwag munang ibalik.
++	for screen in get_tree().get_nodes_in_group("tactical_map"):
++		if screen != self and not screen.is_queued_for_deletion():
++			return
++	_cover(false)
++
++
++# Habang natatakpan ang laro: huwag i-render ang 3D (para iwas lag) at patayin ang joystick at Attack.
++func _cover(on: bool) -> void:
++	get_viewport().disable_3d = on
++	var pad: Control = battle.controls
++	pad.process_mode = PROCESS_MODE_DISABLED if on else PROCESS_MODE_INHERIT
++	pad.stick_finger = -1
++	pad.attack_finger = -1
++	pad.direction = Vector2.ZERO
++	pad.knob = Vector2.ZERO
++	pad.attacking = false
++
++
+ # Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
+ func _clear(at: Vector2) -> bool:
+ 	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (continent == 0 and at.distance_to(Vector2(0, -0.17)) < 0.14):
+@@ -115,6 +139,7 @@ func _draw_board() -> void:
+ 		_draw_zoom()
+ 		_draw_compass()
+ 		_draw_panels()
++		_draw_status()
+ 		return
+ 	_draw_land()
+ 	for item in scenery:
+@@ -128,6 +153,16 @@ func _draw_board() -> void:
+ 	_draw_names()
+ 	_draw_compass()
+ 	_draw_panels()
++	_draw_status()
++
++
++# Tumatakbo ang laban sa likod ng map, kaya ipakita ang HP.
++func _draw_status() -> void:
++	if not _here():
++		return
++	var low: bool = battle.hero.hp < battle.hero.max_hp * 0.35
++	var text := "HP %d / %d" % [ceili(battle.hero.hp), roundi(battle.hero.max_hp)]
++	_write(Vector2(640, 660), "You are down" if battle.hero.hp <= 0 else text, 22, Color("ff6b5e") if low else Color.WHITE)
+ 
+ 
+ func _hero_at() -> Vector2:
+@@ -382,9 +417,7 @@ func _on_input(event: InputEvent) -> void:
+ 			point = ((_hero_at() + point * REACH) / half).clamp(-Vector2.ONE, Vector2.ONE)
+ 		area = MobData.area_of(point)
+ 		at = point
+-	get_tree().paused = false
+ 	if _here():
+-		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))
+-		queue_free()
++		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))  # bukas pa rin; X ang pangsara
+ 	else:
+ 		battle._enter(continent, area)
+-- 
+2.43.0
+

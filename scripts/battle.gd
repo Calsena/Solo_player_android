@@ -16,7 +16,6 @@ const Controls := preload("res://scripts/controls.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
-const AreaMap := preload("res://scripts/area_map.gd")
 const TacticalMap := preload("res://scripts/tactical_map.gd")
 const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
@@ -422,7 +421,7 @@ func _open_screen(screen: Control) -> void:
 
 # Buong tanaw ng isang kontinente.
 func _area_menu(to_continent: int) -> void:
-	var screen: Control = (TacticalMap if to_continent == 0 else AreaMap).new()  # Continent 1: isometric
+	var screen := TacticalMap.new()
 	screen.continent = to_continent
 	_open_screen(screen)
 

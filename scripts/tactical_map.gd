@@ -1,6 +1,6 @@
 extends "res://scripts/area_map.gd"
-# Isometric na tactical map ng Continent 1: hunting areas at quest zone.
-# Kapag nasa Continent 1 na, lalakad ang hero sa tinap na punto; kung galing sa iba, diretso sa area.
+# Isometric na tactical map ng mga kontinente ng Earth: hunting areas at quest zone.
+# Kapag nasa kontinenteng iyon na, lalakad ang hero sa tinap na punto; kung galing sa iba, diretso sa area.
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 
@@ -34,6 +34,10 @@ func _ready() -> void:
 	theme = HudStyle.theme()
 	super()
 	color = INK
+	# Live ang laro habang bukas ang map para makita ang lakad.
+	add_to_group("tactical_map")
+	get_tree().paused = false
+	_cover(true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7  # pareho ang itsura tuwing bubuksan
 	for i in 260:
@@ -48,9 +52,29 @@ func _ready() -> void:
 			button.text = "Full map" if zoomed else "Zoom")
 
 
+func _exit_tree() -> void:
+	# Kapag lumipat lang ng kontinente, may bagong map na kaya huwag munang ibalik.
+	for screen in get_tree().get_nodes_in_group("tactical_map"):
+		if screen != self and not screen.is_queued_for_deletion():
+			return
+	_cover(false)
+
+
+# Habang natatakpan ang laro: huwag i-render ang 3D (para iwas lag) at patayin ang joystick at Attack.
+func _cover(on: bool) -> void:
+	get_viewport().disable_3d = on
+	var pad: Control = battle.controls
+	pad.process_mode = PROCESS_MODE_DISABLED if on else PROCESS_MODE_INHERIT
+	pad.stick_finger = -1
+	pad.attack_finger = -1
+	pad.direction = Vector2.ZERO
+	pad.knob = Vector2.ZERO
+	pad.attacking = false
+
+
 # Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
 func _clear(at: Vector2) -> bool:
-	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or at.distance_to(Vector2(0, -0.17)) < 0.14:
+	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (continent == 0 and at.distance_to(Vector2(0, -0.17)) < 0.14):
 		return false
 	if at.distance_to(QUEST.at) < 0.16:
 		return false
@@ -83,8 +107,8 @@ func _write(at: Vector2, text: String, font_size: int, tint := Color.WHITE, widt
 	var font := theme.default_font
 	var align := HORIZONTAL_ALIGNMENT_LEFT
 	if width == 0.0:  # walang lapad = nakagitna sa "at"
-		width = 320.0
-		at.x -= 160
+		width = 520.0  # kasya ang "Continent 33  Tactical Map"
+		at.x -= 260
 		align = HORIZONTAL_ALIGNMENT_CENTER
 	board.draw_string_outline(font, at, text, align, width, font_size, 6, INK)
 	board.draw_string(font, at, text, align, width, font_size, tint)
@@ -101,16 +125,27 @@ func _panel(rect: Rect2, edge: Color) -> void:
 	board.draw_style_box(style, rect)
 
 
+# Kulay ng gitna at daan: ang Continent 1 ay dati, ang iba ay ayon sa tema nila sa laro.
+func _ground(i: int) -> Color:
+	return Color(WorldData.place(0, continent).ground) if i == 0 and continent > 0 else GROUND[i]
+
+
+func _road() -> Color:
+	return Color(WorldData.place(0, continent).path) if continent > 0 else Color("c2a675")
+
+
 func _draw_board() -> void:
 	if zoomed:
 		_draw_zoom()
 		_draw_compass()
 		_draw_panels()
+		_draw_status()
 		return
 	_draw_land()
 	for item in scenery:
 		_draw_scenery(item[0], item[1])
-	_draw_castle()
+	if continent == 0:  # Continent 1 lang ang may kastilyo
+		_draw_castle()
 	_draw_quest_zone()
 	_draw_packs()
 	_draw_route()
@@ -118,6 +153,16 @@ func _draw_board() -> void:
 	_draw_names()
 	_draw_compass()
 	_draw_panels()
+	_draw_status()
+
+
+# Tumatakbo ang laban sa likod ng map, kaya ipakita ang HP.
+func _draw_status() -> void:
+	if not _here():
+		return
+	var low: bool = battle.hero.hp < battle.hero.max_hp * 0.35
+	var text := "HP %d / %d" % [ceili(battle.hero.hp), roundi(battle.hero.max_hp)]
+	_write(Vector2(640, 660), "You are down" if battle.hero.hp <= 0 else text, 22, Color("ff6b5e") if low else Color.WHITE)
 
 
 func _hero_at() -> Vector2:
@@ -145,9 +190,9 @@ func _draw_zoom() -> void:
 	var core: Vector2 = half * MobData.CORE
 	_patch(Rect2(-half.x, -half.y, half.x, half.y * 2), GROUND[1])
 	_patch(Rect2(0, -half.y, half.x, half.y * 2), GROUND[2])
-	_patch(Rect2(-core, core * 2), GROUND[0])
-	_patch(Rect2(-half.x, -1.25, half.x * 2, 2.5), Color("c2a675"))
-	_patch(Rect2(-1.25, -half.y, 2.5, half.y * 2), Color("c2a675"))
+	_patch(Rect2(-core, core * 2), _ground(0))
+	_patch(Rect2(-half.x, -1.25, half.x * 2, 2.5), _road())
+	_patch(Rect2(-1.25, -half.y, 2.5, half.y * 2), _road())
 	for i in range(-3, 4):  # guhit kada 10 m, sumasabay sa lakad
 		var x := (snappedf(here.x, 10) + i * 10 - here.x) / REACH
 		var z := (snappedf(here.y, 10) + i * 10 - here.y) / REACH
@@ -197,13 +242,13 @@ func _draw_land() -> void:
 	var core := MobData.CORE
 	board.draw_colored_polygon(_tile(Vector2(-1, -1), Vector2(0, 1)), GROUND[1])
 	board.draw_colored_polygon(_tile(Vector2(0, -1), Vector2(1, 1)), GROUND[2])
-	board.draw_colored_polygon(_tile(Vector2(-core, -core), Vector2(core, core)), GROUND[0])
+	board.draw_colored_polygon(_tile(Vector2(-core, -core), Vector2(core, core)), _ground(0))
 	for i in range(-4, 5):  # tactical grid
 		var t := i / 5.0
 		board.draw_line(_iso(Vector2(t, -1)), _iso(Vector2(t, 1)), Color(1, 1, 1, 0.1), 1, true)
 		board.draw_line(_iso(Vector2(-1, t)), _iso(Vector2(1, t)), Color(1, 1, 1, 0.1), 1, true)
 	for road in [[Vector2(-1, 0), Vector2(1, 0)], [Vector2(0, -1), Vector2(0, 1)]]:
-		board.draw_line(_iso(road[0]), _iso(road[1]), Color("c2a675"), 7, true)
+		board.draw_line(_iso(road[0]), _iso(road[1]), _road(), 7, true)
 	var safe := _tile(Vector2(-core, -core), Vector2(core, core))
 	safe.append(safe[0])
 	board.draw_polyline(safe, Color.WHITE, 2, true)
@@ -316,15 +361,15 @@ func _draw_compass() -> void:
 func _draw_panels() -> void:
 	_panel(Rect2(370, 10, 540, 70), GOLD)
 	_write(Vector2(640, 42), "Continent %d  Tactical Map" % [continent + 1], 28, GOLD)
-	_write(Vector2(640, 68), "%.0f x %.0f km  |  Tap map or card to %s" % [half.x / 500, half.y / 500, "walk" if _here() else "travel"], 16, MUTED)
+	_write(Vector2(640, 68), "%s  |  Tap map or card to %s" % ["%.0f x %.0f km" % [half.x / 500, half.y / 500] if continent == 0 else "%.0f x %.0f m" % [half.x * 2, half.y * 2], "walk" if _here() else "travel"], 16, MUTED)
 
 	var hero_area: int = battle._area_of(battle.hero.position) if _here() else -1
 	for i in cards.size():
 		var card := cards[i]
 		var data: Dictionary = MobData.MOBS[i]
-		_panel(card, Color("8fe0ff") if i == hero_area else GROUND[i].lightened(0.2))
+		_panel(card, Color("8fe0ff") if i == hero_area else _ground(i).lightened(0.2))
 		var at := card.position
-		board.draw_rect(Rect2(at + Vector2(10, 10), Vector2(6, 22)), GROUND[i])
+		board.draw_rect(Rect2(at + Vector2(10, 10), Vector2(6, 22)), _ground(i))
 		_write(at + Vector2(24, 29), ZONES[i], 20, Color.WHITE, 210)
 		board.draw_texture_rect(data.sprite, Rect2(at + Vector2(10, 46), Vector2(56, 56)), false)
 		var power: float = WorldData.place(0, continent).power
@@ -344,7 +389,7 @@ func _draw_panels() -> void:
 
 	_panel(Rect2(16, 516, 240, 188), GOLD)
 	_write(Vector2(30, 544), "LEGEND", 16, GOLD, 200)
-	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", Color("c2a675")], ["Slime area border", Color.WHITE]]
+	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", _road()], ["Slime area border", Color.WHITE]]
 	for i in rows.size():
 		var y := 570.0 + i * 28
 		board.draw_circle(Vector2(40, y - 6), 7, rows[i][1])
@@ -372,9 +417,7 @@ func _on_input(event: InputEvent) -> void:
 			point = ((_hero_at() + point * REACH) / half).clamp(-Vector2.ONE, Vector2.ONE)
 		area = MobData.area_of(point)
 		at = point
-	get_tree().paused = false
 	if _here():
-		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))
-		queue_free()
+		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))  # bukas pa rin; X ang pangsara
 	else:
 		battle._enter(continent, area)
