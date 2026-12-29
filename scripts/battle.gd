@@ -7,6 +7,8 @@ const CAM := Vector3(0, 6.5, 9)
 const Controls := preload("res://scripts/controls.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const WorldData := preload("res://scripts/world_data.gd")
+const WorldMap := preload("res://scripts/world_map.gd")
+const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
 
@@ -26,6 +28,7 @@ var id := ""
 var hero_name := ""
 var level := 1
 var world := 0
+var continent := 0  # sa Earth lang
 var equip := {}  # slot -> pangalan ng gamit
 var bag := []
 var xp := 0
@@ -61,7 +64,8 @@ func _ready() -> void:
 	level = save.get_value(id, "level", 1)
 	xp = save.get_value(id, "xp", 0)
 	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
-	var place: Dictionary = WorldData.WORLDS[world]
+	continent = clampi(save.get_value("player", "continent", 0), 0, WorldData.CONTINENTS - 1)
+	var place := WorldData.place(world, continent)
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
 
@@ -138,7 +142,7 @@ func _build_ui() -> void:
 	_button(ui, "Umalis", Vector2(808, 24)).pressed.connect(func():
 		_store()
 		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
-	_button(ui, "Mundo %d" % (world + 1), Vector2(808, 216)).pressed.connect(_world_menu)
+	_button(ui, "Kont. %d" % (continent + 1) if world == 0 else "Mundo %d" % (world + 1), Vector2(808, 216)).pressed.connect(_world_menu)
 	_button(ui, "Gamit", Vector2(808, 312)).pressed.connect(func():
 		var screen := Equipment.new()
 		screen.battle = self
@@ -171,37 +175,31 @@ func _prop(kind: String, color: Color, spot: Vector3) -> void:
 		models.part(self, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
 
 
-# Listahan ng 7 mundo. Naka-lock ang hindi pa abot ng level.
+# Screen ng 7 mundo.
 func _world_menu() -> void:
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.8)
-	ui.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 8)
-	shade.add_child(list)
-	list.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	list.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	list.grow_vertical = Control.GROW_DIRECTION_BOTH
-	for i in WorldData.WORLDS.size():
-		var place: Dictionary = WorldData.WORLDS[i]
-		var open: bool = level >= place.level
-		var button := Button.new()
-		button.text = "%d. %s" % [i + 1, place.name] + ("" if open else "  (Lv %d)" % place.level)
-		button.disabled = not open or i == world
-		button.custom_minimum_size = Vector2(520, 72)
-		button.add_theme_font_size_override("font_size", 30)
-		button.pressed.connect(func():
-			save.set_value("player", "world", i)
-			_store()
-			get_tree().reload_current_scene())
-		list.add_child(button)
-	var close := Button.new()
-	close.text = "Isara"
-	close.custom_minimum_size = Vector2(520, 72)
-	close.add_theme_font_size_override("font_size", 30)
-	close.pressed.connect(shade.queue_free)
-	list.add_child(close)
+	_open_screen(WorldSelect.new())
+
+
+# Mapa ng Earth.
+func _continent_menu() -> void:
+	_open_screen(WorldMap.new())
+
+
+# Sariling layer para nasa ibabaw ng HUD at HP bar ng mobs.
+func _open_screen(screen: Control) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	screen.battle = self
+	screen.tree_exited.connect(layer.queue_free)
+	layer.add_child(screen)
+
+
+func _travel(to_world: int, to_continent: int) -> void:
+	save.set_value("player", "world", to_world)
+	save.set_value("player", "continent", to_continent)
+	_store()
+	get_tree().reload_current_scene()
 
 
 func _look() -> Dictionary:
@@ -269,7 +267,7 @@ func _spawn() -> void:
 	# Mas malakas na mob ang lumalabas habang tumataas ang level.
 	var data: Dictionary = MobData.MOBS[randi() % clampi(1 + int(level / 3.0), 1, MobData.MOBS.size())]
 	var mob := Unit.new()
-	var power: float = WorldData.WORLDS[world].power
+	var power: float = WorldData.place(world, continent).power
 	mob.setup(data.name, data.hp * power, data.atk * power)
 	mob.exp_reward = roundi(data.exp * power)
 	for attempt in 10:

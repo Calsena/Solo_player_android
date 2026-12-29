@@ -99,6 +99,73 @@ static func gear(id: String, main: Color, head: Node3D, right: Node3D, left: Nod
 		part(back, box(Vector3(0.2, 0.6, 0.2)), Color("8a5a2b"), Vector3(0, 1.0, -0.35), Vector3(0, 0, 30))
 
 
+# Meshy models: ilagay sa assets/weapons/. Kung wala pa ang file, basic shapes ang gamit.
+# pangalan ng gamit -> [file, haba sa laro, hawakan (0 = dulo sa baba, 1 = dulo sa taas)]
+const WEAPONS := {
+	"Espada": ["sword", 0.9, 0.15], "Shield": ["shield", 0.6, 0.5], "Staff": ["staff", 1.4, 0.4],
+	"Pana": ["bow", 1.1, 0.5], "Palaso": ["arrow", 0.7, 0.5], "Rod": ["rod", 0.75, 0.25],
+	"Dagger": ["dagger", 0.45, 0.2], "Knuckle": ["knuckle", 0.35, 0.5], "Orb": ["orb", 0.3, 0.5],
+	"Grimoire": ["grimoire", 0.4, 0.5],
+}
+
+
+# Kabuuang sukat ng lahat ng mesh sa loob ng node.
+static func bounds(node: Node, xform := Transform3D()) -> AABB:
+	var out := AABB()
+	if node is MeshInstance3D:
+		out = xform * node.get_aabb()
+	for child in node.get_children():
+		var inner := bounds(child, xform * child.transform if child is Node3D else xform)
+		if inner.has_surface():
+			out = out.merge(inner) if out.has_surface() else inner
+	return out
+
+
+# Ilagay ang GLB sa puntong "grip". false kung wala pang file.
+static func glb(parent: Node3D, item: String, grip: Vector3) -> bool:
+	if not WEAPONS.has(item):
+		return false
+	var info: Array = WEAPONS[item]
+	var path := "res://assets/weapons/%s.glb" % info[0]
+	if not ResourceLoader.exists(path):
+		return false
+	var mesh: Node3D = load(path).instantiate()
+	var area := bounds(mesh, mesh.transform)
+	var size: float = info[1] / maxf(area.get_longest_axis_size(), 0.001)
+	var hold := area.get_center() + Vector3(0, (info[2] - 0.5) * area.size.y, 0)
+	var holder := Node3D.new()
+	holder.scale = Vector3.ONE * size
+	holder.position = grip - hold * size
+	holder.add_child(mesh)
+	parent.add_child(holder)
+	return true
+
+
+# Weapon set ng class nang walang katawan, nakagitna at sinukat para sa display.
+static func display(id: String) -> Node3D:
+	var set_node := Node3D.new()
+	var none := Node3D.new()
+	var right := set_node
+	var left := set_node
+	var back := set_node
+	var items: Dictionary = ItemData.STARTING[id]
+	if glb(set_node, items.get("weapon_r", ""), Vector3(0.3, 0.9, 0)):
+		right = none
+		if id == "scout":
+			back = none
+	if glb(set_node, items.get("weapon_l", ""), Vector3(-0.3, 0.9, 0)):
+		left = none
+	gear(id, HeroData.HEROES[id].color, none, right, left, back)
+	none.free()
+	var area := bounds(set_node)
+	var size := minf(1.3 / maxf(area.size.y, 0.001), 1.1 / maxf(maxf(area.size.x, area.size.z), 0.001))
+	set_node.scale = Vector3.ONE * size
+	set_node.position = -area.get_center() * size
+	var pivot := Node3D.new()
+	pivot.add_child(set_node)
+	return pivot
+
+
 # Holder na nakadikit sa buto. Ang puntong "from" (sukat ng lumang model) ay
 # mapupunta sa "to" (sukat ng mesh), tapos susunod na sa galaw ng buto.
 static func attach(skeleton: Skeleton3D, bone: String, from: Vector3, to: Vector3, size: float, turn := Basis()) -> Node3D:
@@ -144,6 +211,15 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 	var held := right if worn.has("weapon_r") else none
 	var off := left if worn.has("weapon_l") else none
 	var quiver := back if worn.has("weapon_r") else none
+	# Kapag may Meshy model na, iyon ang hawak imbes na basic shape.
+	if held != none:
+		if id == "scout":
+			if glb(back, worn.weapon_r, Vector3(0, 1.0, -0.35)):
+				quiver = none
+		elif glb(right, worn.weapon_r, right_from):
+			held = none
+	if off != none and glb(left, worn.weapon_l, left_from):
+		off = none
 	gear(id, HeroData.HEROES[id].color, none, held, off, quiver)
 	none.free()
 

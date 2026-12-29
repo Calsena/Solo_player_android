@@ -56,6 +56,7 @@ func _fill() -> void:
 	for slot in ItemData.SLOTS:
 		var item: String = battle.equip.get(slot[0], "")
 		var button := _button(grid, "%s\n%s" % [slot[1], item if item else "-"], 196)
+		button.custom_minimum_size.y = 64  # 7 hanay na, para kumasya
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.disabled = item.is_empty()
 		button.pressed.connect(_unequip.bind(slot[0]))

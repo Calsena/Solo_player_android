@@ -2,6 +2,8 @@ extends Control
 # Unang screen: 3 character slot. Isang save file bawat slot.
 
 const HeroSelect := preload("res://scripts/hero_select.gd")
+const Models := preload("res://scripts/models.gd")
+const ItemData := preload("res://scripts/item_data.gd")
 
 
 func _ready() -> void:
@@ -74,12 +76,9 @@ func _slot(row: Control, i: int) -> void:
 	if taken:
 		var id: String = save.get_value("player", "hero", "squire")
 		var look: Dictionary = save.get_value("player", "look", {})
-		card.text = "%s\n%s  Lv %d\n%s" % [save.get_value("player", "name"), HeroData.HEROES[id].name,
-			save.get_value(id, "level", 1), "Babae" if look.get("female") else "Lalaki"]
-		card.icon = HeroData.HEROES[id].sprite
-		card.add_theme_constant_override("icon_max_width", 120)
-		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		look.equip = save.get_value(id, "equip", ItemData.STARTING[id])
+		_dress_up(card, id, look, "%s\n%s  Lv %d\n%s" % [save.get_value("player", "name"), HeroData.HEROES[id].name,
+			save.get_value(id, "level", 1), "Babae" if look.get("female") else "Lalaki"])
 	else:
 		card.text = "+\nBagong Character"
 		erase.disabled = true
@@ -95,3 +94,33 @@ func _slot(row: Control, i: int) -> void:
 			return
 		DirAccess.remove_absolute(HeroSelect.save_path(i))
 		get_tree().reload_current_scene())
+
+
+# Ang mismong character (kasarian, buhok, at suot na weapon) sa loob ng card.
+func _dress_up(card: Button, id: String, look: Dictionary, text: String) -> void:
+	var box := VBoxContainer.new()
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	card.add_child(box)
+	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+	var view := SubViewportContainer.new()
+	view.stretch = true
+	view.mouse_filter = MOUSE_FILTER_IGNORE
+	view.size_flags_vertical = SIZE_EXPAND_FILL
+	box.add_child(view)
+	var stage := SubViewport.new()
+	stage.own_world_3d = true
+	stage.transparent_bg = true
+	view.add_child(stage)
+	var camera := Camera3D.new()
+	camera.fov = 35
+	stage.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 1.3, 3.1), Vector3(0, 0.95, 0))
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 25, 0)
+	stage.add_child(sun)
+	stage.add_child(Models.make(id, look))
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 28)
+	box.add_child(label)
