@@ -1,0 +1,32 @@
+# FILE: king_slime.gd
+# PURPOSE: Lahat tungkol sa King Slime (Greenvale, zone 9 (mini boss)): stats, aggro, atake.
+# DEPENDS: mob.gd
+# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
+extends "res://scripts/mobs/mob.gd"
+
+const DATA := {
+	"name": "King Slime", "shape": "slime", "boss": true,
+	"color": Color("4fc8a0"), "tint": Color("4fc8a0"),
+	"sprite": preload("res://assets/mobs/slime.svg"),
+	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+	# Kilos
+	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+	"speed": 1.2,  # metro bawat segundo
+	"reach": 1.1,  # abot ng atake, metro
+	"cooldown": 1.5,  # segundo sa pagitan ng atake
+}
+
+
+func _init() -> void:
+	data = DATA
+
+
+# Kailan siya kusang lulusob.
+func wants_aggro(battle: Node) -> bool:
+	return near(battle, data.aggro)
+
+
+# Atake niya. Dito ilagay ang sariling skill.
+func attack_hero(battle: Node) -> void:
+	basic_attack(battle)

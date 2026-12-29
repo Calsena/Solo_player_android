@@ -29,6 +29,7 @@ const TacticalMap := preload("res://scripts/tactical_map.gd")
 const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
+const OfflineGain := preload("res://scripts/offline_gain.gd")
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -55,6 +56,10 @@ var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
 var equip := {}  # slot -> pangalan ng gamit
 var bag := []
 var xp := 0
+var gold := 0
+var diamonds := 0  # palabas lang muna: sa server ito manggagaling, hindi sa save file
+var gold_text: Label
+var diamond_text: Label
 var hero: Unit
 var player_attack := PlayerAttack.new(self)
 var target: Unit
@@ -91,6 +96,7 @@ func _ready() -> void:
 	hero_name = save.get_value("player", "name", "Hero")
 	level = save.get_value(id, "level", 1)
 	xp = save.get_value(id, "xp", 0)
+	gold = save.get_value("player", "gold", 0)
 	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
 	continent = clampi(save.get_value("player", "continent", 0), 0, WorldData.CONTINENTS - 1)
 	level = mini(level, WorldData.MAX_LEVEL)
@@ -171,6 +177,7 @@ func _ready() -> void:
 	_apply_stats()
 
 	_build_ui()
+	OfflineGain.apply(self)
 	for i in 8:
 		_spawn()
 
@@ -214,6 +221,12 @@ func _build_ui() -> void:
 	var show_xp := func(): xp_text.text = "XP %d%%" % int(xp_bar.ratio * 100)
 	xp_bar.changed.connect(show_xp)
 	xp_bar.value_changed.connect(func(_value): show_xp.call())
+	var wallet := HBoxContainer.new()
+	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wallet.add_theme_constant_override("separation", 6)
+	box.add_child(wallet)
+	gold_text = _money(wallet, "gold", Color("ffd84a"))
+	diamond_text = _money(wallet, "diamond", Color("8fe0ff"))
 
 	var settings := _button(ui, "Settings", Vector2.ZERO)
 	_pin(settings, 224)
@@ -241,6 +254,24 @@ func _build_ui() -> void:
 	ui.add_child(enemy_frame)
 	ui.add_child(controls)
 	_refresh()
+
+
+# Icon at bilang ng isang currency.
+func _money(parent: Control, icon: String, tint: Color) -> Label:
+	var picture := TextureRect.new()
+	picture.texture = HudStyle.icon(icon)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.custom_minimum_size = Vector2(20, 20)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(picture)
+	var label := Label.new()
+	label.custom_minimum_size.x = 90
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", tint)
+	_outline(label)
+	parent.add_child(label)
+	return label
 
 
 # Nakadikit sa kanang itaas; "right" = layo ng kanang gilid ng control.
@@ -577,6 +608,8 @@ func _apply_stats() -> void:
 
 func _refresh() -> void:
 	title.text = "%s   Lv %d %s" % [hero_name, level, HeroData.HEROES[id].name]
+	gold_text.text = str(gold)
+	diamond_text.text = str(diamonds)
 	hp_bar.max_value = hero.max_hp
 	hp_bar.value = hero.hp
 	var maxed := level >= WorldData.MAX_LEVEL  # puno ang bar sa max level
@@ -595,11 +628,11 @@ func _spawn() -> void:
 		if info.boss and mobs.any(func(mob): return mob.get_meta("boss")):  # isang mini boss lang sabay
 			return
 		mob_level = WorldData.area_levels(continent, area)[slot]
-		picked = Mob.new()
-		picked.data = info
+		picked = MobRoster.script_of(continent, area, slot).new()  # sariling script ng mob
 	else:  # ibang mundo: tatlong dating mob, kasing-level ng hero
 		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, world, area, level))
 		picked = allowed.pick_random().new()
+		picked.data = Mob.other_world(picked.data)
 	picked.spawn(self, at, mob_level, WorldData.place(world, continent).power)
 
 
@@ -704,6 +737,8 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_EXIT_TREE]:
 		if id:
 			_store()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and hero:  # bumalik mula sa background
+		OfflineGain.apply(self)
 
 
 func _process(delta: float) -> void:
@@ -809,8 +844,16 @@ func _reward(mob: Unit) -> void:
 	var tween := mob.create_tween()
 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.tween_callback(mob.queue_free)
+	_gain_xp(mob.exp_reward)
+	gold += mob.get_meta("gold")
+	_popup(mob.position + Vector3(0, -0.5, 0), "+%dg" % mob.get_meta("gold"), Color("ffd84a"))
+	_store()
+	_refresh()
+
+
+func _gain_xp(amount: int) -> void:
 	if level < WorldData.MAX_LEVEL:
-		xp += mob.exp_reward
+		xp += amount
 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
 		xp -= _need_xp()
 		level += 1
@@ -818,8 +861,6 @@ func _reward(mob: Unit) -> void:
 		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!", Color("ffd84a"))
 		if level == WorldData.MAX_LEVEL:
 			xp = 0
-	_store()
-	_refresh()
 
 
 func _fall() -> void:
@@ -835,8 +876,11 @@ func _store() -> void:
 	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
 	save.set_value(id, "level", level)
 	save.set_value(id, "xp", xp)
+	save.set_value("player", "gold", gold)
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "bag", bag)
+	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
+	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
 	save.set_value("settings", "auto", auto)
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))

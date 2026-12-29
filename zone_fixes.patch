@@ -1,0 +1,76 @@
+From a9484b692adb9d286ae6e39e800729ca378d8302 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 04:30:02 +0800
+Subject: [PATCH] fix: mob icons, auto battle zone, spawn sa tamang zone
+
+- cache mob icons para hindi maging solid na kahon sa tactical map
+- Auto Battle: mob lang sa zone ng hero (o umaatake) ang target
+- dagdag na spawn attempts para sa makikitid na zone
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TJtVSDVtGrxBTcqFi894MT
+---
+ scripts/mob_roster.gd    | 12 +++++++++++-
+ scripts/mobs/mob.gd      |  2 +-
+ scripts/player_attack.gd |  3 +++
+ 3 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/scripts/mob_roster.gd b/scripts/mob_roster.gd
+index eb3ae48..e33a11e 100644
+--- a/scripts/mob_roster.gd
++++ b/scripts/mob_roster.gd
+@@ -19,6 +19,16 @@ const ICONS := {"slime": "slime", "shroom": "shroom", "wolf": "wolf", "rat": "be
+ 	"tree": "tree", "cactus": "tree", "hydra": "beast"}
+ 
+ 
++# Itinatago ang icon: kung hindi, nabubura bago pa ma-render ang mapa (nagiging solid na kahon).
++static var sprites := {}
++
++
++static func _sprite(icon: String) -> Texture2D:
++	if not sprites.has(icon):
++		sprites[icon] = load("res://assets/mobs/%s.svg" % icon)
++	return sprites[icon]
++
++
+ static func area(continent: int, at: int) -> Array:
+ 	var all: PackedStringArray = LIST[continent % LIST.size()].split(",")
+ 	var found := []
+@@ -26,6 +36,6 @@ static func area(continent: int, at: int) -> Array:
+ 		var part := all[i].split(":")
+ 		var original := continent % LIST.size() == 0 and i in [0, 2, 4]
+ 		found.append({"name": part[0], "shape": part[1], "color": Color(part[2]), "mult": MULTS[i], "boss": i == 8,
+-			"sprite": load("res://assets/mobs/%s.svg" % ICONS[part[1]]),
++			"sprite": _sprite(ICONS[part[1]]),
+ 			"tint": Color.WHITE if original else Color(part[2])})
+ 	return found
+diff --git a/scripts/mobs/mob.gd b/scripts/mobs/mob.gd
+index 4b76ef6..aae8c8d 100644
+--- a/scripts/mobs/mob.gd
++++ b/scripts/mobs/mob.gd
+@@ -23,7 +23,7 @@ static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
+ static func spawn_point(battle: Node) -> Vector3:
+ 	var hero: Node3D = battle.hero
+ 	var at := Vector3.ZERO
+-	for attempt in 30:
++	for attempt in 200:  # makitid ang mga zone, kaya maraming subok
+ 		at = battle._bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
+ 		var gap := at.distance_to(hero.position)
+ 		if gap > 4 and gap < 14 and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
+diff --git a/scripts/player_attack.gd b/scripts/player_attack.gd
+index 3033152..9941041 100644
+--- a/scripts/player_attack.gd
++++ b/scripts/player_attack.gd
+@@ -23,6 +23,9 @@ func turn(delta: float, stick: Vector2) -> void:
+ 		battle.target = null
+ 		if battle.auto or battle.controls.attacking:
+ 			for mob in battle.mobs:
++				# Auto sa Earth: sa zone lang ng hero (o mob na umaatake) para hindi lumipat ng zone.
++				if battle.world == 0 and not battle.controls.attacking and not mob.angry and battle._zone_of(mob.position) != battle._zone_of(battle.hero.position):
++					continue
+ 				if not battle.target or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(battle.target.position):
+ 					battle.target = mob
+ 	if not battle.target or not (battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
+-- 
+2.43.0
+

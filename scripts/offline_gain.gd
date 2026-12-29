@@ -1,0 +1,207 @@
+# FILE: offline_gain.gd
+# PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
+# DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd
+# VERSION: v2 | 2026-12-30 | bagong itsura ng reward popup
+extends RefCounted
+
+const HudStyle := preload("res://scripts/hud_style.gd")
+const Mob := preload("res://scripts/mobs/mob.gd")
+const MobData := preload("res://scripts/mob_data.gd")
+const MobRoster := preload("res://scripts/mob_roster.gd")
+const WorldData := preload("res://scripts/world_data.gd")
+
+# Kapareho ng kulay ng tactical map.
+const INK := Color("101a2b")
+const PANEL := Color("18263d")
+const GOLD := Color("d9c08a")
+const MUTED := Color("9fb0c8")
+
+# Pang-balance: dito baguhin.
+const RATE := 0.5  # bahagi ng bilis kumpara sa naglalaro
+const MAX_SECONDS := 8 * 3600  # hanggang 8 oras lang ang binibilang
+const MIN_SECONDS := 60  # mas maikli dito ay walang reward
+const WALK_SECONDS := 2.0  # paghanap at paglapit sa susunod na mob
+
+
+# Ilang mob, XP, at Gold sa loob ng "away" na segundo. Zero kung hindi kayang talunin ang mob.
+static func result(away: int, mob: Dictionary, hero_atk: float, hero_hp: float, interval: float) -> Dictionary:
+	var none := {"kills": 0, "xp": 0, "gold": 0}
+	if away < MIN_SECONDS:
+		return none
+	var fight := ceilf(mob.hp / hero_atk) * interval
+	if mob.atk * fight / mob.get("cooldown", 1.5) >= hero_hp:  # dami ng tama habang nilalabanan
+		return none
+	var kills := int(mini(away, MAX_SECONDS) / (fight + WALK_SECONDS) * RATE)
+	return {"kills": kills, "xp": kills * int(mob.exp), "gold": kills * int(mob.get("gold", 0))}
+
+
+# Stats, pangalan, at icon ng mob sa kinalalagyan ng hero.
+static func _mob_here(battle: Node) -> Dictionary:
+	var power: float = WorldData.place(battle.world, battle.continent).power
+	var info: Dictionary
+	var level: int = battle.level
+	if battle.world != 0:
+		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, battle.world, 0, level))
+		info = Mob.other_world(allowed[0].DATA)
+	else:
+		var zone: int = battle._zone_of(battle.hero.position)
+		info = MobRoster.area(battle.continent, zone / 3)[zone % 3]
+		level = WorldData.area_levels(battle.continent, zone / 3)[zone % 3]
+	var mob := Mob.stats(info, level, power)
+	mob.merge({"cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE)})
+	return mob
+
+
+static func apply(battle: Node) -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var away: int = now - int(battle.save.get_value(battle.id, "seen", now))
+	if not battle.auto or away < MIN_SECONDS:
+		return
+	var interval: float = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
+	var mob := _mob_here(battle)
+	var gain := result(away, mob, battle.hero.atk, battle.hero.max_hp, interval)
+	var before: int = battle.level
+	if before >= WorldData.MAX_LEVEL:
+		gain.xp = 0  # Gold na lang sa max level
+	battle.gold += gain.gold
+	battle._gain_xp(gain.xp)
+	battle._store()  # bagong "seen", para hindi maulit ang reward
+	battle._refresh()
+	_show(battle, away, gain, before, mob)
+
+
+static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: Dictionary) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20  # nasa ibabaw ng map at iba pang screen
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	battle.add_child(layer)
+	var shade := ColorRect.new()
+	shade.color = Color(0.03, 0.05, 0.1, 0.75)
+	shade.theme = HudStyle.theme()
+	layer.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size.x = 560
+	var style := _box(PANEL, GOLD, 3, 24)
+	style.set_content_margin_all(28)
+	style.shadow_color = Color(0, 0, 0, 0.5)
+	style.shadow_size = 18
+	card.add_theme_stylebox_override("panel", style)
+	center.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	card.add_child(column)
+
+	_label(column, "AUTO BATTLE REWARDS", 36, GOLD)
+	var time := "%dm" % (away % 3600 / 60)
+	if away >= 3600:
+		time = "%dh %s" % [away / 3600, time]
+	if away > MAX_SECONDS:
+		time += "  (max %dh counted)" % (MAX_SECONDS / 3600)
+	_label(column, "You were away for " + time, 22, MUTED)
+	var line := HSeparator.new()
+	var rule := StyleBoxLine.new()
+	rule.color = Color(GOLD, 0.35)
+	rule.thickness = 2
+	line.add_theme_stylebox_override("separator", rule)
+	column.add_child(line)
+
+	# Icon at pangalan ng mob na na-farm.
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	column.add_child(row)
+	var icon := TextureRect.new()
+	icon.texture = mob.sprite
+	icon.modulate = mob.tint
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(56, 56)
+	row.add_child(icon)
+	_label(row, ("Farmed %s" if gain.kills > 0 else "%s is too strong") % mob.name, 26, Color.WHITE)
+
+	var counts: Array = []  # [label, huling halaga, unahan]
+	if gain.kills > 0:
+		var tiles := HBoxContainer.new()
+		tiles.add_theme_constant_override("separation", 14)
+		column.add_child(tiles)
+		counts.append([_tile(tiles, "MOBS DEFEATED", Color("ff8a7a")), gain.kills, ""])
+		counts.append([_tile(tiles, "XP GAINED", Color("8fe0ff")), gain.xp, "+"])
+		counts.append([_tile(tiles, "GOLD", Color("ffd84a")), gain.gold, "+"])
+		var leveled: bool = battle.level > before
+		var text := "LEVEL UP!  %d > %d" % [before, battle.level] if leveled else "Level %d" % battle.level
+		_label(column, text, 30 if leveled else 24, Color("7dff8a") if leveled else Color.WHITE)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size.y = 16
+		bar.add_theme_stylebox_override("background", _box(INK, INK, 0, 8))
+		bar.add_theme_stylebox_override("fill", _box(Color("e0b341"), INK, 0, 8))
+		var maxed: bool = battle.level >= WorldData.MAX_LEVEL
+		bar.max_value = 1 if maxed else battle._need_xp()
+		bar.value = 1 if maxed else battle.xp
+		column.add_child(bar)
+	else:
+		_label(column, "Move to an easier zone to earn rewards.", 22, MUTED)
+
+	var ok := Button.new()
+	ok.text = "COLLECT" if gain.kills > 0 else "OK"
+	ok.custom_minimum_size.y = 76
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.add_theme_font_size_override("font_size", 30)
+	HudStyle.paint(ok, battle.AUTO_ON)
+	ok.pressed.connect(layer.queue_free)
+	column.add_child(ok)
+
+	# Fade in, at umaakyat ang mga bilang.
+	shade.modulate.a = 0.0
+	var tween := shade.create_tween()
+	tween.tween_property(shade, "modulate:a", 1.0, 0.25)
+	for count in counts:
+		tween.parallel().tween_method(func(value: float): count[0].text = count[2] + _commas(roundi(value)), 0.0, float(count[1]), 0.8)
+
+
+static func _box(fill: Color, edge: Color, border: int, radius: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = edge
+	style.set_border_width_all(border)
+	style.set_corner_radius_all(radius)
+	return style
+
+
+static func _label(parent: Control, text: String, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	parent.add_child(label)
+	return label
+
+
+# Kahon ng isang bilang: malaking numero sa itaas, pangalan sa ibaba. Ibinabalik ang numero.
+static func _tile(parent: Control, caption: String, tint: Color) -> Label:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := _box(INK, Color(tint, 0.5), 2, 16)
+	style.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", style)
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	panel.add_child(column)
+	var number := _label(column, "0", 44, tint)
+	_label(column, caption, 18, MUTED)
+	return number
+
+
+# 12345 -> "12,345"
+static func _commas(value: int) -> String:
+	var text := str(value)
+	for i in range(text.length() - 3, 0, -3):
+		text = text.insert(i, ",")
+	return text

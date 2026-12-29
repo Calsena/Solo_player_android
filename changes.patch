@@ -1,0 +1,5070 @@
+From a9484b692adb9d286ae6e39e800729ca378d8302 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 04:30:02 +0800
+Subject: [PATCH 1/5] fix: mob icons, auto battle zone, spawn sa tamang zone
+
+- cache mob icons para hindi maging solid na kahon sa tactical map
+- Auto Battle: mob lang sa zone ng hero (o umaatake) ang target
+- dagdag na spawn attempts para sa makikitid na zone
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TJtVSDVtGrxBTcqFi894MT
+---
+ scripts/mob_roster.gd    | 12 +++++++++++-
+ scripts/mobs/mob.gd      |  2 +-
+ scripts/player_attack.gd |  3 +++
+ 3 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/scripts/mob_roster.gd b/scripts/mob_roster.gd
+index eb3ae48..e33a11e 100644
+--- a/scripts/mob_roster.gd
++++ b/scripts/mob_roster.gd
+@@ -19,6 +19,16 @@ const ICONS := {"slime": "slime", "shroom": "shroom", "wolf": "wolf", "rat": "be
+ 	"tree": "tree", "cactus": "tree", "hydra": "beast"}
+ 
+ 
++# Itinatago ang icon: kung hindi, nabubura bago pa ma-render ang mapa (nagiging solid na kahon).
++static var sprites := {}
++
++
++static func _sprite(icon: String) -> Texture2D:
++	if not sprites.has(icon):
++		sprites[icon] = load("res://assets/mobs/%s.svg" % icon)
++	return sprites[icon]
++
++
+ static func area(continent: int, at: int) -> Array:
+ 	var all: PackedStringArray = LIST[continent % LIST.size()].split(",")
+ 	var found := []
+@@ -26,6 +36,6 @@ static func area(continent: int, at: int) -> Array:
+ 		var part := all[i].split(":")
+ 		var original := continent % LIST.size() == 0 and i in [0, 2, 4]
+ 		found.append({"name": part[0], "shape": part[1], "color": Color(part[2]), "mult": MULTS[i], "boss": i == 8,
+-			"sprite": load("res://assets/mobs/%s.svg" % ICONS[part[1]]),
++			"sprite": _sprite(ICONS[part[1]]),
+ 			"tint": Color.WHITE if original else Color(part[2])})
+ 	return found
+diff --git a/scripts/mobs/mob.gd b/scripts/mobs/mob.gd
+index 4b76ef6..aae8c8d 100644
+--- a/scripts/mobs/mob.gd
++++ b/scripts/mobs/mob.gd
+@@ -23,7 +23,7 @@ static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
+ static func spawn_point(battle: Node) -> Vector3:
+ 	var hero: Node3D = battle.hero
+ 	var at := Vector3.ZERO
+-	for attempt in 30:
++	for attempt in 200:  # makitid ang mga zone, kaya maraming subok
+ 		at = battle._bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
+ 		var gap := at.distance_to(hero.position)
+ 		if gap > 4 and gap < 14 and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
+diff --git a/scripts/player_attack.gd b/scripts/player_attack.gd
+index 3033152..9941041 100644
+--- a/scripts/player_attack.gd
++++ b/scripts/player_attack.gd
+@@ -23,6 +23,9 @@ func turn(delta: float, stick: Vector2) -> void:
+ 		battle.target = null
+ 		if battle.auto or battle.controls.attacking:
+ 			for mob in battle.mobs:
++				# Auto sa Earth: sa zone lang ng hero (o mob na umaatake) para hindi lumipat ng zone.
++				if battle.world == 0 and not battle.controls.attacking and not mob.angry and battle._zone_of(mob.position) != battle._zone_of(battle.hero.position):
++					continue
+ 				if not battle.target or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(battle.target.position):
+ 					battle.target = mob
+ 	if not battle.target or not (battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
+-- 
+2.43.0
+
+
+From 1fe55641a47d636fe07f1c83b9b9992f642e36f7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 04:34:39 +0800
+Subject: [PATCH 2/5] feat: offline rewards para sa Auto Battle
+
+- kinukuwenta ang napatay habang sarado o naka-minimize ang app
+- 50% ng bilis, hanggang 8 oras, walang reward kung masyadong malakas ang mob
+- popup ng XP at level pagbalik
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TJtVSDVtGrxBTcqFi894MT
+---
+ scripts/battle.gd           | 16 ++++--
+ scripts/offline_gain.gd     | 97 +++++++++++++++++++++++++++++++++++++
+ scripts/offline_gain.gd.uid |  1 +
+ 3 files changed, 111 insertions(+), 3 deletions(-)
+ create mode 100644 scripts/offline_gain.gd
+ create mode 100644 scripts/offline_gain.gd.uid
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index e67b5f4..0548fa9 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -29,6 +29,7 @@ const TacticalMap := preload("res://scripts/tactical_map.gd")
+ const WorldSelect := preload("res://scripts/world_select.gd")
+ const ItemData := preload("res://scripts/item_data.gd")
+ const Equipment := preload("res://scripts/equipment.gd")
++const OfflineGain := preload("res://scripts/offline_gain.gd")
+ 
+ # range = abot ng atake, splash = radius ng AoE
+ const STYLES := {
+@@ -171,6 +172,7 @@ func _ready() -> void:
+ 	_apply_stats()
+ 
+ 	_build_ui()
++	OfflineGain.apply(self)
+ 	for i in 8:
+ 		_spawn()
+ 
+@@ -704,6 +706,8 @@ func _notification(what: int) -> void:
+ 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_EXIT_TREE]:
+ 		if id:
+ 			_store()
++	elif what == NOTIFICATION_APPLICATION_RESUMED and hero:  # bumalik mula sa background
++		OfflineGain.apply(self)
+ 
+ 
+ func _process(delta: float) -> void:
+@@ -809,8 +813,14 @@ func _reward(mob: Unit) -> void:
+ 	var tween := mob.create_tween()
+ 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
+ 	tween.tween_callback(mob.queue_free)
++	_gain_xp(mob.exp_reward)
++	_store()
++	_refresh()
++
++
++func _gain_xp(amount: int) -> void:
+ 	if level < WorldData.MAX_LEVEL:
+-		xp += mob.exp_reward
++		xp += amount
+ 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
+ 		xp -= _need_xp()
+ 		level += 1
+@@ -818,8 +828,6 @@ func _reward(mob: Unit) -> void:
+ 		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!", Color("ffd84a"))
+ 		if level == WorldData.MAX_LEVEL:
+ 			xp = 0
+-	_store()
+-	_refresh()
+ 
+ 
+ func _fall() -> void:
+@@ -837,6 +845,8 @@ func _store() -> void:
+ 	save.set_value(id, "xp", xp)
+ 	save.set_value(id, "equip", equip)
+ 	save.set_value(id, "bag", bag)
++	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
++	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
+ 	save.set_value("settings", "auto", auto)
+ 	save.set_value("settings", "zoom", zoom)
+ 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))
+diff --git a/scripts/offline_gain.gd b/scripts/offline_gain.gd
+new file mode 100644
+index 0000000..6b233bc
+--- /dev/null
++++ b/scripts/offline_gain.gd
+@@ -0,0 +1,97 @@
++# FILE: offline_gain.gd
++# PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
++# DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd
++# VERSION: v1 | 2026-12-30 | bago
++extends RefCounted
++
++const HudStyle := preload("res://scripts/hud_style.gd")
++const Mob := preload("res://scripts/mobs/mob.gd")
++const MobData := preload("res://scripts/mob_data.gd")
++const MobRoster := preload("res://scripts/mob_roster.gd")
++const WorldData := preload("res://scripts/world_data.gd")
++
++# Pang-balance: dito baguhin.
++const RATE := 0.5  # bahagi ng bilis kumpara sa naglalaro
++const MAX_SECONDS := 8 * 3600  # hanggang 8 oras lang ang binibilang
++const MIN_SECONDS := 60  # mas maikli dito ay walang reward
++const WALK_SECONDS := 2.0  # paghanap at paglapit sa susunod na mob
++
++
++# Ilang mob at XP sa loob ng "away" na segundo. Zero kung hindi kayang talunin ang mob.
++static func result(away: int, mob: Dictionary, hero_atk: float, hero_hp: float, interval: float) -> Dictionary:
++	var none := {"kills": 0, "xp": 0}
++	if away < MIN_SECONDS:
++		return none
++	var fight := ceilf(mob.hp / hero_atk) * interval
++	if mob.atk * fight / 1.5 >= hero_hp:  # 1.5 s ang pagitan ng atake ng mob
++		return none
++	var kills := int(mini(away, MAX_SECONDS) / (fight + WALK_SECONDS) * RATE)
++	return {"kills": kills, "xp": kills * int(mob.exp)}
++
++
++# Stats ng mob sa kinalalagyan ng hero.
++static func _mob_here(battle: Node) -> Dictionary:
++	var power: float = WorldData.place(battle.world, battle.continent).power
++	if battle.world != 0:
++		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, battle.world, 0, battle.level))
++		return Mob.stats(allowed[0].DATA, battle.level, power)
++	var zone: int = battle._zone_of(battle.hero.position)
++	var info: Dictionary = MobRoster.area(battle.continent, zone / 3)[zone % 3]
++	return Mob.stats(info, WorldData.area_levels(battle.continent, zone / 3)[zone % 3], power)
++
++
++static func apply(battle: Node) -> void:
++	var now := int(Time.get_unix_time_from_system())
++	var away: int = now - int(battle.save.get_value(battle.id, "seen", now))
++	if not battle.auto or battle.level >= WorldData.MAX_LEVEL or away < MIN_SECONDS:
++		return
++	var interval: float = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
++	var gain := result(away, _mob_here(battle), battle.hero.atk, battle.hero.max_hp, interval)
++	var before: int = battle.level
++	battle._gain_xp(gain.xp)
++	battle._store()  # bagong "seen", para hindi maulit ang reward
++	battle._refresh()
++	_show(battle, away, gain, before)
++
++
++static func _show(battle: Node, away: int, gain: Dictionary, before: int) -> void:
++	var lines := ["Away for %dh %02dm" % [away / 3600, away % 3600 / 60]]
++	if away > MAX_SECONDS:
++		lines.append("(only %d hours count)" % (MAX_SECONDS / 3600))
++	if gain.kills > 0:
++		lines.append("Mobs defeated: %d" % gain.kills)
++		lines.append("XP gained: %d" % gain.xp)
++		if battle.level > before:
++			lines.append("Level %d -> %d" % [before, battle.level])
++	else:
++		lines.append("The mobs here are too strong. Move to an easier zone.")
++
++	var layer := CanvasLayer.new()
++	layer.layer = 20  # nasa ibabaw ng map at iba pang screen
++	layer.process_mode = Node.PROCESS_MODE_ALWAYS
++	battle.add_child(layer)
++	var shade := ColorRect.new()
++	shade.color = Color(0, 0, 0, 0.65)
++	shade.theme = HudStyle.theme()
++	layer.add_child(shade)
++	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
++	var center := CenterContainer.new()
++	shade.add_child(center)
++	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
++	var box := VBoxContainer.new()
++	box.add_theme_constant_override("separation", 16)
++	center.add_child(box)
++	for text in ["Auto Battle Rewards"] + lines:
++		var label := Label.new()
++		label.text = text
++		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++		label.add_theme_font_size_override("font_size", 36 if text == "Auto Battle Rewards" else 26)
++		box.add_child(label)
++	var ok := Button.new()
++	ok.text = "OK"
++	ok.custom_minimum_size = Vector2(320, 76)
++	ok.focus_mode = Control.FOCUS_NONE
++	ok.add_theme_font_size_override("font_size", 26)
++	HudStyle.paint(ok, battle.AUTO_ON)
++	ok.pressed.connect(layer.queue_free)
++	box.add_child(ok)
+diff --git a/scripts/offline_gain.gd.uid b/scripts/offline_gain.gd.uid
+new file mode 100644
+index 0000000..335df0d
+--- /dev/null
++++ b/scripts/offline_gain.gd.uid
+@@ -0,0 +1 @@
++uid://4xif8tvgbxf4
+-- 
+2.43.0
+
+
+From 03c6462f14bf4429f9435b2b658f861a4d2fbc58 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 04:43:10 +0800
+Subject: [PATCH 3/5] style: mas magandang Auto Battle Rewards popup
+
+- card na kapareho ng kulay ng tactical map
+- icon ng mob, kahon ng bilang, level up at XP bar
+- fade in at umaakyat na bilang
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TJtVSDVtGrxBTcqFi894MT
+---
+ scripts/offline_gain.gd | 176 ++++++++++++++++++++++++++++++++--------
+ 1 file changed, 141 insertions(+), 35 deletions(-)
+
+diff --git a/scripts/offline_gain.gd b/scripts/offline_gain.gd
+index 6b233bc..3396126 100644
+--- a/scripts/offline_gain.gd
++++ b/scripts/offline_gain.gd
+@@ -1,7 +1,7 @@
+ # FILE: offline_gain.gd
+ # PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
+ # DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd
+-# VERSION: v1 | 2026-12-30 | bago
++# VERSION: v2 | 2026-12-30 | bagong itsura ng reward popup
+ extends RefCounted
+ 
+ const HudStyle := preload("res://scripts/hud_style.gd")
+@@ -10,6 +10,12 @@ const MobData := preload("res://scripts/mob_data.gd")
+ const MobRoster := preload("res://scripts/mob_roster.gd")
+ const WorldData := preload("res://scripts/world_data.gd")
+ 
++# Kapareho ng kulay ng tactical map.
++const INK := Color("101a2b")
++const PANEL := Color("18263d")
++const GOLD := Color("d9c08a")
++const MUTED := Color("9fb0c8")
++
+ # Pang-balance: dito baguhin.
+ const RATE := 0.5  # bahagi ng bilis kumpara sa naglalaro
+ const MAX_SECONDS := 8 * 3600  # hanggang 8 oras lang ang binibilang
+@@ -29,15 +35,21 @@ static func result(away: int, mob: Dictionary, hero_atk: float, hero_hp: float,
+ 	return {"kills": kills, "xp": kills * int(mob.exp)}
+ 
+ 
+-# Stats ng mob sa kinalalagyan ng hero.
++# Stats, pangalan, at icon ng mob sa kinalalagyan ng hero.
+ static func _mob_here(battle: Node) -> Dictionary:
+ 	var power: float = WorldData.place(battle.world, battle.continent).power
++	var info: Dictionary
++	var level: int = battle.level
+ 	if battle.world != 0:
+-		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, battle.world, 0, battle.level))
+-		return Mob.stats(allowed[0].DATA, battle.level, power)
+-	var zone: int = battle._zone_of(battle.hero.position)
+-	var info: Dictionary = MobRoster.area(battle.continent, zone / 3)[zone % 3]
+-	return Mob.stats(info, WorldData.area_levels(battle.continent, zone / 3)[zone % 3], power)
++		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, battle.world, 0, level))
++		info = allowed[0].DATA
++	else:
++		var zone: int = battle._zone_of(battle.hero.position)
++		info = MobRoster.area(battle.continent, zone / 3)[zone % 3]
++		level = WorldData.area_levels(battle.continent, zone / 3)[zone % 3]
++	var mob := Mob.stats(info, level, power)
++	mob.merge({"name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE)})
++	return mob
+ 
+ 
+ static func apply(battle: Node) -> void:
+@@ -46,52 +58,146 @@ static func apply(battle: Node) -> void:
+ 	if not battle.auto or battle.level >= WorldData.MAX_LEVEL or away < MIN_SECONDS:
+ 		return
+ 	var interval: float = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
+-	var gain := result(away, _mob_here(battle), battle.hero.atk, battle.hero.max_hp, interval)
++	var mob := _mob_here(battle)
++	var gain := result(away, mob, battle.hero.atk, battle.hero.max_hp, interval)
+ 	var before: int = battle.level
+ 	battle._gain_xp(gain.xp)
+ 	battle._store()  # bagong "seen", para hindi maulit ang reward
+ 	battle._refresh()
+-	_show(battle, away, gain, before)
+-
++	_show(battle, away, gain, before, mob)
+ 
+-static func _show(battle: Node, away: int, gain: Dictionary, before: int) -> void:
+-	var lines := ["Away for %dh %02dm" % [away / 3600, away % 3600 / 60]]
+-	if away > MAX_SECONDS:
+-		lines.append("(only %d hours count)" % (MAX_SECONDS / 3600))
+-	if gain.kills > 0:
+-		lines.append("Mobs defeated: %d" % gain.kills)
+-		lines.append("XP gained: %d" % gain.xp)
+-		if battle.level > before:
+-			lines.append("Level %d -> %d" % [before, battle.level])
+-	else:
+-		lines.append("The mobs here are too strong. Move to an easier zone.")
+ 
++static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: Dictionary) -> void:
+ 	var layer := CanvasLayer.new()
+ 	layer.layer = 20  # nasa ibabaw ng map at iba pang screen
+ 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+ 	battle.add_child(layer)
+ 	var shade := ColorRect.new()
+-	shade.color = Color(0, 0, 0, 0.65)
++	shade.color = Color(0.03, 0.05, 0.1, 0.75)
+ 	shade.theme = HudStyle.theme()
+ 	layer.add_child(shade)
+ 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ 	var center := CenterContainer.new()
+ 	shade.add_child(center)
+ 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-	var box := VBoxContainer.new()
+-	box.add_theme_constant_override("separation", 16)
+-	center.add_child(box)
+-	for text in ["Auto Battle Rewards"] + lines:
+-		var label := Label.new()
+-		label.text = text
+-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+-		label.add_theme_font_size_override("font_size", 36 if text == "Auto Battle Rewards" else 26)
+-		box.add_child(label)
++
++	var card := PanelContainer.new()
++	card.custom_minimum_size.x = 560
++	var style := _box(PANEL, GOLD, 3, 24)
++	style.set_content_margin_all(28)
++	style.shadow_color = Color(0, 0, 0, 0.5)
++	style.shadow_size = 18
++	card.add_theme_stylebox_override("panel", style)
++	center.add_child(card)
++	var column := VBoxContainer.new()
++	column.add_theme_constant_override("separation", 14)
++	card.add_child(column)
++
++	_label(column, "AUTO BATTLE REWARDS", 36, GOLD)
++	var time := "%dm" % (away % 3600 / 60)
++	if away >= 3600:
++		time = "%dh %s" % [away / 3600, time]
++	if away > MAX_SECONDS:
++		time += "  (max %dh counted)" % (MAX_SECONDS / 3600)
++	_label(column, "You were away for " + time, 22, MUTED)
++	var line := HSeparator.new()
++	var rule := StyleBoxLine.new()
++	rule.color = Color(GOLD, 0.35)
++	rule.thickness = 2
++	line.add_theme_stylebox_override("separator", rule)
++	column.add_child(line)
++
++	# Icon at pangalan ng mob na na-farm.
++	var row := HBoxContainer.new()
++	row.alignment = BoxContainer.ALIGNMENT_CENTER
++	row.add_theme_constant_override("separation", 12)
++	column.add_child(row)
++	var icon := TextureRect.new()
++	icon.texture = mob.sprite
++	icon.modulate = mob.tint
++	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
++	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
++	icon.custom_minimum_size = Vector2(56, 56)
++	row.add_child(icon)
++	_label(row, ("Farmed %s" if gain.kills > 0 else "%s is too strong") % mob.name, 26, Color.WHITE)
++
++	var counts: Array = []  # [label, huling halaga, unahan]
++	if gain.kills > 0:
++		var tiles := HBoxContainer.new()
++		tiles.add_theme_constant_override("separation", 14)
++		column.add_child(tiles)
++		counts.append([_tile(tiles, "MOBS DEFEATED", Color("ff8a7a")), gain.kills, ""])
++		counts.append([_tile(tiles, "XP GAINED", Color("ffd84a")), gain.xp, "+"])
++		var leveled: bool = battle.level > before
++		var text := "LEVEL UP!  %d > %d" % [before, battle.level] if leveled else "Level %d" % battle.level
++		_label(column, text, 30 if leveled else 24, Color("7dff8a") if leveled else Color.WHITE)
++		var bar := ProgressBar.new()
++		bar.show_percentage = false
++		bar.custom_minimum_size.y = 16
++		bar.add_theme_stylebox_override("background", _box(INK, INK, 0, 8))
++		bar.add_theme_stylebox_override("fill", _box(Color("e0b341"), INK, 0, 8))
++		var maxed: bool = battle.level >= WorldData.MAX_LEVEL
++		bar.max_value = 1 if maxed else battle._need_xp()
++		bar.value = 1 if maxed else battle.xp
++		column.add_child(bar)
++	else:
++		_label(column, "Move to an easier zone to earn rewards.", 22, MUTED)
++
+ 	var ok := Button.new()
+-	ok.text = "OK"
+-	ok.custom_minimum_size = Vector2(320, 76)
++	ok.text = "COLLECT" if gain.kills > 0 else "OK"
++	ok.custom_minimum_size.y = 76
+ 	ok.focus_mode = Control.FOCUS_NONE
+-	ok.add_theme_font_size_override("font_size", 26)
++	ok.add_theme_font_size_override("font_size", 30)
+ 	HudStyle.paint(ok, battle.AUTO_ON)
+ 	ok.pressed.connect(layer.queue_free)
+-	box.add_child(ok)
++	column.add_child(ok)
++
++	# Fade in, at umaakyat ang mga bilang.
++	shade.modulate.a = 0.0
++	var tween := shade.create_tween()
++	tween.tween_property(shade, "modulate:a", 1.0, 0.25)
++	for count in counts:
++		tween.parallel().tween_method(func(value: float): count[0].text = count[2] + _commas(roundi(value)), 0.0, float(count[1]), 0.8)
++
++
++static func _box(fill: Color, edge: Color, border: int, radius: int) -> StyleBoxFlat:
++	var style := StyleBoxFlat.new()
++	style.bg_color = fill
++	style.border_color = edge
++	style.set_border_width_all(border)
++	style.set_corner_radius_all(radius)
++	return style
++
++
++static func _label(parent: Control, text: String, font_size: int, tint: Color) -> Label:
++	var label := Label.new()
++	label.text = text
++	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	label.add_theme_font_size_override("font_size", font_size)
++	label.add_theme_color_override("font_color", tint)
++	parent.add_child(label)
++	return label
++
++
++# Kahon ng isang bilang: malaking numero sa itaas, pangalan sa ibaba. Ibinabalik ang numero.
++static func _tile(parent: Control, caption: String, tint: Color) -> Label:
++	var panel := PanelContainer.new()
++	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	var style := _box(INK, Color(tint, 0.5), 2, 16)
++	style.set_content_margin_all(12)
++	panel.add_theme_stylebox_override("panel", style)
++	parent.add_child(panel)
++	var column := VBoxContainer.new()
++	column.add_theme_constant_override("separation", 0)
++	panel.add_child(column)
++	var number := _label(column, "0", 44, tint)
++	_label(column, caption, 18, MUTED)
++	return number
++
++
++# 12345 -> "12,345"
++static func _commas(value: int) -> String:
++	var text := str(value)
++	for i in range(text.length() - 3, 0, -3):
++		text = text.insert(i, ",")
++	return text
+-- 
+2.43.0
+
+
+From 4542b4cf5b793891215ebf6c9b86fc6f7b03ee8d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 04:48:25 +0800
+Subject: [PATCH 4/5] refactor: sariling script bawat mob (stats, aggro, atake)
+
+- 63 mob scripts sa scripts/mobs/<tema>/; walang pagbabago sa lakas at kilos
+- mob_roster.gd: listahan ng script na lang
+- mob.gd: formula, paghabol, basic_attack, at aggro radius
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TJtVSDVtGrxBTcqFi894MT
+---
+ scripts/battle.gd                             |   4 +-
+ scripts/mob_roster.gd                         | 114 +++++++++++++-----
+ scripts/mobs/desert/bandit.gd                 |  32 +++++
+ scripts/mobs/desert/bandit.gd.uid             |   1 +
+ scripts/mobs/desert/cactus_imp.gd             |  32 +++++
+ scripts/mobs/desert/cactus_imp.gd.uid         |   1 +
+ scripts/mobs/desert/desert_wolf.gd            |  32 +++++
+ scripts/mobs/desert/desert_wolf.gd.uid        |   1 +
+ scripts/mobs/desert/mummy.gd                  |  32 +++++
+ scripts/mobs/desert/mummy.gd.uid              |   1 +
+ scripts/mobs/desert/sand_lizard.gd            |  32 +++++
+ scripts/mobs/desert/sand_lizard.gd.uid        |   1 +
+ scripts/mobs/desert/sand_slime.gd             |  32 +++++
+ scripts/mobs/desert/sand_slime.gd.uid         |   1 +
+ scripts/mobs/desert/scorpion.gd               |  32 +++++
+ scripts/mobs/desert/scorpion.gd.uid           |   1 +
+ scripts/mobs/desert/scorpion_king.gd          |  32 +++++
+ scripts/mobs/desert/scorpion_king.gd.uid      |   1 +
+ scripts/mobs/desert/vulture.gd                |  32 +++++
+ scripts/mobs/desert/vulture.gd.uid            |   1 +
+ scripts/mobs/earth/bee.gd                     |  32 +++++
+ scripts/mobs/earth/bee.gd.uid                 |   1 +
+ scripts/mobs/earth/goblin.gd                  |  32 +++++
+ scripts/mobs/earth/goblin.gd.uid              |   1 +
+ scripts/mobs/earth/green_rat.gd               |  32 +++++
+ scripts/mobs/earth/green_rat.gd.uid           |   1 +
+ scripts/mobs/earth/king_slime.gd              |  32 +++++
+ scripts/mobs/earth/king_slime.gd.uid          |   1 +
+ scripts/mobs/earth/treant.gd                  |  32 +++++
+ scripts/mobs/earth/treant.gd.uid              |   1 +
+ scripts/mobs/earth/wild_boar.gd               |  32 +++++
+ scripts/mobs/earth/wild_boar.gd.uid           |   1 +
+ scripts/mobs/mob.gd                           |  48 ++++++--
+ scripts/mobs/mushroom.gd                      |  29 ++++-
+ scripts/mobs/night_forest/dark_boar.gd        |  32 +++++
+ scripts/mobs/night_forest/dark_boar.gd.uid    |   1 +
+ scripts/mobs/night_forest/dire_wolf.gd        |  32 +++++
+ scripts/mobs/night_forest/dire_wolf.gd.uid    |   1 +
+ scripts/mobs/night_forest/elder_treant.gd     |  32 +++++
+ scripts/mobs/night_forest/elder_treant.gd.uid |   1 +
+ scripts/mobs/night_forest/forest_wraith.gd    |  32 +++++
+ .../mobs/night_forest/forest_wraith.gd.uid    |   1 +
+ scripts/mobs/night_forest/giant_moth.gd       |  32 +++++
+ scripts/mobs/night_forest/giant_moth.gd.uid   |   1 +
+ scripts/mobs/night_forest/glow_shroom.gd      |  32 +++++
+ scripts/mobs/night_forest/glow_shroom.gd.uid  |   1 +
+ scripts/mobs/night_forest/night_rat.gd        |  32 +++++
+ scripts/mobs/night_forest/night_rat.gd.uid    |   1 +
+ scripts/mobs/night_forest/night_stalker.gd    |  32 +++++
+ .../mobs/night_forest/night_stalker.gd.uid    |   1 +
+ scripts/mobs/night_forest/shadow_slime.gd     |  32 +++++
+ scripts/mobs/night_forest/shadow_slime.gd.uid |   1 +
+ scripts/mobs/sky/cloud_slime.gd               |  32 +++++
+ scripts/mobs/sky/cloud_slime.gd.uid           |   1 +
+ scripts/mobs/sky/harpy.gd                     |  32 +++++
+ scripts/mobs/sky/harpy.gd.uid                 |   1 +
+ scripts/mobs/sky/puff_shroom.gd               |  32 +++++
+ scripts/mobs/sky/puff_shroom.gd.uid           |   1 +
+ scripts/mobs/sky/ram_beast.gd                 |  32 +++++
+ scripts/mobs/sky/ram_beast.gd.uid             |   1 +
+ scripts/mobs/sky/sky_hare.gd                  |  32 +++++
+ scripts/mobs/sky/sky_hare.gd.uid              |   1 +
+ scripts/mobs/sky/sky_raider.gd                |  32 +++++
+ scripts/mobs/sky/sky_raider.gd.uid            |   1 +
+ scripts/mobs/sky/stone_sentinel.gd            |  32 +++++
+ scripts/mobs/sky/stone_sentinel.gd.uid        |   1 +
+ scripts/mobs/sky/storm_wolf.gd                |  32 +++++
+ scripts/mobs/sky/storm_wolf.gd.uid            |   1 +
+ scripts/mobs/sky/thunder_roc.gd               |  32 +++++
+ scripts/mobs/sky/thunder_roc.gd.uid           |   1 +
+ scripts/mobs/slime.gd                         |  29 ++++-
+ scripts/mobs/snow/frost_goblin.gd             |  32 +++++
+ scripts/mobs/snow/frost_goblin.gd.uid         |   1 +
+ scripts/mobs/snow/frost_shroom.gd             |  32 +++++
+ scripts/mobs/snow/frost_shroom.gd.uid         |   1 +
+ scripts/mobs/snow/ice_bat.gd                  |  32 +++++
+ scripts/mobs/snow/ice_bat.gd.uid              |   1 +
+ scripts/mobs/snow/ice_golem.gd                |  32 +++++
+ scripts/mobs/snow/ice_golem.gd.uid            |   1 +
+ scripts/mobs/snow/ice_slime.gd                |  32 +++++
+ scripts/mobs/snow/ice_slime.gd.uid            |   1 +
+ scripts/mobs/snow/snow_hare.gd                |  32 +++++
+ scripts/mobs/snow/snow_hare.gd.uid            |   1 +
+ scripts/mobs/snow/snow_wolf.gd                |  32 +++++
+ scripts/mobs/snow/snow_wolf.gd.uid            |   1 +
+ scripts/mobs/snow/tusk_boar.gd                |  32 +++++
+ scripts/mobs/snow/tusk_boar.gd.uid            |   1 +
+ scripts/mobs/snow/yeti_chief.gd               |  32 +++++
+ scripts/mobs/snow/yeti_chief.gd.uid           |   1 +
+ scripts/mobs/swamp/bog_frog.gd                |  32 +++++
+ scripts/mobs/swamp/bog_frog.gd.uid            |   1 +
+ scripts/mobs/swamp/bog_hound.gd               |  32 +++++
+ scripts/mobs/swamp/bog_hound.gd.uid           |   1 +
+ scripts/mobs/swamp/crocodile.gd               |  32 +++++
+ scripts/mobs/swamp/crocodile.gd.uid           |   1 +
+ scripts/mobs/swamp/lizardman.gd               |  32 +++++
+ scripts/mobs/swamp/lizardman.gd.uid           |   1 +
+ scripts/mobs/swamp/mosquito.gd                |  32 +++++
+ scripts/mobs/swamp/mosquito.gd.uid            |   1 +
+ scripts/mobs/swamp/mud_slime.gd               |  32 +++++
+ scripts/mobs/swamp/mud_slime.gd.uid           |   1 +
+ scripts/mobs/swamp/poison_shroom.gd           |  32 +++++
+ scripts/mobs/swamp/poison_shroom.gd.uid       |   1 +
+ scripts/mobs/swamp/rotten_treant.gd           |  32 +++++
+ scripts/mobs/swamp/rotten_treant.gd.uid       |   1 +
+ scripts/mobs/swamp/swamp_hydra.gd             |  32 +++++
+ scripts/mobs/swamp/swamp_hydra.gd.uid         |   1 +
+ scripts/mobs/volcano/ember_shroom.gd          |  32 +++++
+ scripts/mobs/volcano/ember_shroom.gd.uid      |   1 +
+ scripts/mobs/volcano/fire_bat.gd              |  32 +++++
+ scripts/mobs/volcano/fire_bat.gd.uid          |   1 +
+ scripts/mobs/volcano/fire_imp.gd              |  32 +++++
+ scripts/mobs/volcano/fire_imp.gd.uid          |   1 +
+ scripts/mobs/volcano/fire_rat.gd              |  32 +++++
+ scripts/mobs/volcano/fire_rat.gd.uid          |   1 +
+ scripts/mobs/volcano/hell_hound.gd            |  32 +++++
+ scripts/mobs/volcano/hell_hound.gd.uid        |   1 +
+ scripts/mobs/volcano/lava_golem.gd            |  32 +++++
+ scripts/mobs/volcano/lava_golem.gd.uid        |   1 +
+ scripts/mobs/volcano/lava_slime.gd            |  32 +++++
+ scripts/mobs/volcano/lava_slime.gd.uid        |   1 +
+ scripts/mobs/volcano/magma_boar.gd            |  32 +++++
+ scripts/mobs/volcano/magma_boar.gd.uid        |   1 +
+ scripts/mobs/volcano/young_drake.gd           |  32 +++++
+ scripts/mobs/volcano/young_drake.gd.uid       |   1 +
+ scripts/mobs/wolf.gd                          |  29 ++++-
+ scripts/offline_gain.gd                       |   6 +-
+ 127 files changed, 2182 insertions(+), 57 deletions(-)
+ create mode 100644 scripts/mobs/desert/bandit.gd
+ create mode 100644 scripts/mobs/desert/bandit.gd.uid
+ create mode 100644 scripts/mobs/desert/cactus_imp.gd
+ create mode 100644 scripts/mobs/desert/cactus_imp.gd.uid
+ create mode 100644 scripts/mobs/desert/desert_wolf.gd
+ create mode 100644 scripts/mobs/desert/desert_wolf.gd.uid
+ create mode 100644 scripts/mobs/desert/mummy.gd
+ create mode 100644 scripts/mobs/desert/mummy.gd.uid
+ create mode 100644 scripts/mobs/desert/sand_lizard.gd
+ create mode 100644 scripts/mobs/desert/sand_lizard.gd.uid
+ create mode 100644 scripts/mobs/desert/sand_slime.gd
+ create mode 100644 scripts/mobs/desert/sand_slime.gd.uid
+ create mode 100644 scripts/mobs/desert/scorpion.gd
+ create mode 100644 scripts/mobs/desert/scorpion.gd.uid
+ create mode 100644 scripts/mobs/desert/scorpion_king.gd
+ create mode 100644 scripts/mobs/desert/scorpion_king.gd.uid
+ create mode 100644 scripts/mobs/desert/vulture.gd
+ create mode 100644 scripts/mobs/desert/vulture.gd.uid
+ create mode 100644 scripts/mobs/earth/bee.gd
+ create mode 100644 scripts/mobs/earth/bee.gd.uid
+ create mode 100644 scripts/mobs/earth/goblin.gd
+ create mode 100644 scripts/mobs/earth/goblin.gd.uid
+ create mode 100644 scripts/mobs/earth/green_rat.gd
+ create mode 100644 scripts/mobs/earth/green_rat.gd.uid
+ create mode 100644 scripts/mobs/earth/king_slime.gd
+ create mode 100644 scripts/mobs/earth/king_slime.gd.uid
+ create mode 100644 scripts/mobs/earth/treant.gd
+ create mode 100644 scripts/mobs/earth/treant.gd.uid
+ create mode 100644 scripts/mobs/earth/wild_boar.gd
+ create mode 100644 scripts/mobs/earth/wild_boar.gd.uid
+ create mode 100644 scripts/mobs/night_forest/dark_boar.gd
+ create mode 100644 scripts/mobs/night_forest/dark_boar.gd.uid
+ create mode 100644 scripts/mobs/night_forest/dire_wolf.gd
+ create mode 100644 scripts/mobs/night_forest/dire_wolf.gd.uid
+ create mode 100644 scripts/mobs/night_forest/elder_treant.gd
+ create mode 100644 scripts/mobs/night_forest/elder_treant.gd.uid
+ create mode 100644 scripts/mobs/night_forest/forest_wraith.gd
+ create mode 100644 scripts/mobs/night_forest/forest_wraith.gd.uid
+ create mode 100644 scripts/mobs/night_forest/giant_moth.gd
+ create mode 100644 scripts/mobs/night_forest/giant_moth.gd.uid
+ create mode 100644 scripts/mobs/night_forest/glow_shroom.gd
+ create mode 100644 scripts/mobs/night_forest/glow_shroom.gd.uid
+ create mode 100644 scripts/mobs/night_forest/night_rat.gd
+ create mode 100644 scripts/mobs/night_forest/night_rat.gd.uid
+ create mode 100644 scripts/mobs/night_forest/night_stalker.gd
+ create mode 100644 scripts/mobs/night_forest/night_stalker.gd.uid
+ create mode 100644 scripts/mobs/night_forest/shadow_slime.gd
+ create mode 100644 scripts/mobs/night_forest/shadow_slime.gd.uid
+ create mode 100644 scripts/mobs/sky/cloud_slime.gd
+ create mode 100644 scripts/mobs/sky/cloud_slime.gd.uid
+ create mode 100644 scripts/mobs/sky/harpy.gd
+ create mode 100644 scripts/mobs/sky/harpy.gd.uid
+ create mode 100644 scripts/mobs/sky/puff_shroom.gd
+ create mode 100644 scripts/mobs/sky/puff_shroom.gd.uid
+ create mode 100644 scripts/mobs/sky/ram_beast.gd
+ create mode 100644 scripts/mobs/sky/ram_beast.gd.uid
+ create mode 100644 scripts/mobs/sky/sky_hare.gd
+ create mode 100644 scripts/mobs/sky/sky_hare.gd.uid
+ create mode 100644 scripts/mobs/sky/sky_raider.gd
+ create mode 100644 scripts/mobs/sky/sky_raider.gd.uid
+ create mode 100644 scripts/mobs/sky/stone_sentinel.gd
+ create mode 100644 scripts/mobs/sky/stone_sentinel.gd.uid
+ create mode 100644 scripts/mobs/sky/storm_wolf.gd
+ create mode 100644 scripts/mobs/sky/storm_wolf.gd.uid
+ create mode 100644 scripts/mobs/sky/thunder_roc.gd
+ create mode 100644 scripts/mobs/sky/thunder_roc.gd.uid
+ create mode 100644 scripts/mobs/snow/frost_goblin.gd
+ create mode 100644 scripts/mobs/snow/frost_goblin.gd.uid
+ create mode 100644 scripts/mobs/snow/frost_shroom.gd
+ create mode 100644 scripts/mobs/snow/frost_shroom.gd.uid
+ create mode 100644 scripts/mobs/snow/ice_bat.gd
+ create mode 100644 scripts/mobs/snow/ice_bat.gd.uid
+ create mode 100644 scripts/mobs/snow/ice_golem.gd
+ create mode 100644 scripts/mobs/snow/ice_golem.gd.uid
+ create mode 100644 scripts/mobs/snow/ice_slime.gd
+ create mode 100644 scripts/mobs/snow/ice_slime.gd.uid
+ create mode 100644 scripts/mobs/snow/snow_hare.gd
+ create mode 100644 scripts/mobs/snow/snow_hare.gd.uid
+ create mode 100644 scripts/mobs/snow/snow_wolf.gd
+ create mode 100644 scripts/mobs/snow/snow_wolf.gd.uid
+ create mode 100644 scripts/mobs/snow/tusk_boar.gd
+ create mode 100644 scripts/mobs/snow/tusk_boar.gd.uid
+ create mode 100644 scripts/mobs/snow/yeti_chief.gd
+ create mode 100644 scripts/mobs/snow/yeti_chief.gd.uid
+ create mode 100644 scripts/mobs/swamp/bog_frog.gd
+ create mode 100644 scripts/mobs/swamp/bog_frog.gd.uid
+ create mode 100644 scripts/mobs/swamp/bog_hound.gd
+ create mode 100644 scripts/mobs/swamp/bog_hound.gd.uid
+ create mode 100644 scripts/mobs/swamp/crocodile.gd
+ create mode 100644 scripts/mobs/swamp/crocodile.gd.uid
+ create mode 100644 scripts/mobs/swamp/lizardman.gd
+ create mode 100644 scripts/mobs/swamp/lizardman.gd.uid
+ create mode 100644 scripts/mobs/swamp/mosquito.gd
+ create mode 100644 scripts/mobs/swamp/mosquito.gd.uid
+ create mode 100644 scripts/mobs/swamp/mud_slime.gd
+ create mode 100644 scripts/mobs/swamp/mud_slime.gd.uid
+ create mode 100644 scripts/mobs/swamp/poison_shroom.gd
+ create mode 100644 scripts/mobs/swamp/poison_shroom.gd.uid
+ create mode 100644 scripts/mobs/swamp/rotten_treant.gd
+ create mode 100644 scripts/mobs/swamp/rotten_treant.gd.uid
+ create mode 100644 scripts/mobs/swamp/swamp_hydra.gd
+ create mode 100644 scripts/mobs/swamp/swamp_hydra.gd.uid
+ create mode 100644 scripts/mobs/volcano/ember_shroom.gd
+ create mode 100644 scripts/mobs/volcano/ember_shroom.gd.uid
+ create mode 100644 scripts/mobs/volcano/fire_bat.gd
+ create mode 100644 scripts/mobs/volcano/fire_bat.gd.uid
+ create mode 100644 scripts/mobs/volcano/fire_imp.gd
+ create mode 100644 scripts/mobs/volcano/fire_imp.gd.uid
+ create mode 100644 scripts/mobs/volcano/fire_rat.gd
+ create mode 100644 scripts/mobs/volcano/fire_rat.gd.uid
+ create mode 100644 scripts/mobs/volcano/hell_hound.gd
+ create mode 100644 scripts/mobs/volcano/hell_hound.gd.uid
+ create mode 100644 scripts/mobs/volcano/lava_golem.gd
+ create mode 100644 scripts/mobs/volcano/lava_golem.gd.uid
+ create mode 100644 scripts/mobs/volcano/lava_slime.gd
+ create mode 100644 scripts/mobs/volcano/lava_slime.gd.uid
+ create mode 100644 scripts/mobs/volcano/magma_boar.gd
+ create mode 100644 scripts/mobs/volcano/magma_boar.gd.uid
+ create mode 100644 scripts/mobs/volcano/young_drake.gd
+ create mode 100644 scripts/mobs/volcano/young_drake.gd.uid
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 0548fa9..e7495fb 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -597,11 +597,11 @@ func _spawn() -> void:
+ 		if info.boss and mobs.any(func(mob): return mob.get_meta("boss")):  # isang mini boss lang sabay
+ 			return
+ 		mob_level = WorldData.area_levels(continent, area)[slot]
+-		picked = Mob.new()
+-		picked.data = info
++		picked = MobRoster.script_of(continent, area, slot).new()  # sariling script ng mob
+ 	else:  # ibang mundo: tatlong dating mob, kasing-level ng hero
+ 		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, world, area, level))
+ 		picked = allowed.pick_random().new()
++		picked.data = Mob.other_world(picked.data)
+ 	picked.spawn(self, at, mob_level, WorldData.place(world, continent).power)
+ 
+ 
+diff --git a/scripts/mob_roster.gd b/scripts/mob_roster.gd
+index e33a11e..3c097d6 100644
+--- a/scripts/mob_roster.gd
++++ b/scripts/mob_roster.gd
+@@ -1,41 +1,93 @@
+ # FILE: mob_roster.gd
+ # PURPOSE: 9 mobs bawat kontinente (3 bawat area: gitna, kanluran, silangan). Ang huli ay mini boss.
+-# VERSION: v1 | 2026-12-29 | bago
++# VERSION: v3 | 2026-12-30 | bawat mob ay may sariling script
+ 
+-# Pangalan:hugis:kulay. Ang kontinente 8-33 ay inuulit muna ito (Phase 4).
++# Ayon sa zone. Ang stats, aggro, at atake ay nasa script ng mob.
++# Ang kontinente 8-33 ay inuulit muna ito (Phase 4).
+ const LIST := [
+-	"Slime:slime:7fd36b,Green Rat:rat:7a9e5a,Mushroom:shroom:d9574a,Bee:flyer:f2c230,Wolf:wolf:9a9fb0,Wild Boar:boar:8a5a3a,Goblin:humanoid:6fae4a,Treant:tree:6b8f3a,King Slime:slime:4fc8a0",
+-	"Sand Slime:slime:e0c070,Scorpion:scorpion:b5652f,Cactus Imp:cactus:4f9a4a,Vulture:flyer:8a6a5a,Desert Wolf:wolf:d0a060,Sand Lizard:lizard:c8a850,Bandit:humanoid:a0503c,Mummy:humanoid:d8cfb0,Scorpion King:scorpion:8a2f1f",
+-	"Ice Slime:slime:a8e4ff,Snow Hare:hare:f0f4ff,Frost Shroom:shroom:6fb8e8,Ice Bat:flyer:8fb0d8,Snow Wolf:wolf:e8eef8,Tusk Boar:boar:b8c0d0,Frost Goblin:humanoid:6fc0c8,Ice Golem:golem:9fd4f0,Yeti Chief:humanoid:dfefff",
+-	"Mud Slime:slime:7a6040,Bog Frog:frog:5f9a3a,Poison Shroom:shroom:9a4fc0,Mosquito:flyer:6a7a5a,Bog Hound:wolf:5a6a48,Crocodile:lizard:3f7a3a,Lizardman:humanoid:4a9a68,Rotten Treant:tree:6a6a3a,Swamp Hydra:hydra:2f8a70",
+-	"Lava Slime:slime:ff6a20,Fire Rat:rat:d8482a,Ember Shroom:shroom:ff9a30,Fire Bat:flyer:e04830,Hell Hound:wolf:8a2420,Magma Boar:boar:b8401c,Fire Imp:humanoid:ff5030,Lava Golem:golem:5a3430,Young Drake:flyer:d82818",
+-	"Shadow Slime:slime:5a4a8a,Night Rat:rat:4a4a6a,Glow Shroom:shroom:60e0c0,Giant Moth:flyer:b8a0d8,Dire Wolf:wolf:44485c,Dark Boar:boar:3c3248,Night Stalker:humanoid:36305a,Elder Treant:tree:2f5a4a,Forest Wraith:humanoid:8ad0c8",
+-	"Cloud Slime:slime:f0f4ff,Sky Hare:hare:cfe8ff,Puff Shroom:shroom:ffc8e0,Harpy:flyer:e8a8c0,Storm Wolf:wolf:6a80c8,Ram Beast:boar:e8dcc0,Sky Raider:humanoid:5090d0,Stone Sentinel:golem:b0b0b8,Thunder Roc:flyer:ffd030",
++	[  # 1. Greenvale
++		preload("res://scripts/mobs/slime.gd"),
++		preload("res://scripts/mobs/earth/green_rat.gd"),
++		preload("res://scripts/mobs/mushroom.gd"),
++		preload("res://scripts/mobs/earth/bee.gd"),
++		preload("res://scripts/mobs/wolf.gd"),
++		preload("res://scripts/mobs/earth/wild_boar.gd"),
++		preload("res://scripts/mobs/earth/goblin.gd"),
++		preload("res://scripts/mobs/earth/treant.gd"),
++		preload("res://scripts/mobs/earth/king_slime.gd"),
++	],
++	[  # 2. Sunscar
++		preload("res://scripts/mobs/desert/sand_slime.gd"),
++		preload("res://scripts/mobs/desert/scorpion.gd"),
++		preload("res://scripts/mobs/desert/cactus_imp.gd"),
++		preload("res://scripts/mobs/desert/vulture.gd"),
++		preload("res://scripts/mobs/desert/desert_wolf.gd"),
++		preload("res://scripts/mobs/desert/sand_lizard.gd"),
++		preload("res://scripts/mobs/desert/bandit.gd"),
++		preload("res://scripts/mobs/desert/mummy.gd"),
++		preload("res://scripts/mobs/desert/scorpion_king.gd"),
++	],
++	[  # 3. Frostholm
++		preload("res://scripts/mobs/snow/ice_slime.gd"),
++		preload("res://scripts/mobs/snow/snow_hare.gd"),
++		preload("res://scripts/mobs/snow/frost_shroom.gd"),
++		preload("res://scripts/mobs/snow/ice_bat.gd"),
++		preload("res://scripts/mobs/snow/snow_wolf.gd"),
++		preload("res://scripts/mobs/snow/tusk_boar.gd"),
++		preload("res://scripts/mobs/snow/frost_goblin.gd"),
++		preload("res://scripts/mobs/snow/ice_golem.gd"),
++		preload("res://scripts/mobs/snow/yeti_chief.gd"),
++	],
++	[  # 4. Mirefen
++		preload("res://scripts/mobs/swamp/mud_slime.gd"),
++		preload("res://scripts/mobs/swamp/bog_frog.gd"),
++		preload("res://scripts/mobs/swamp/poison_shroom.gd"),
++		preload("res://scripts/mobs/swamp/mosquito.gd"),
++		preload("res://scripts/mobs/swamp/bog_hound.gd"),
++		preload("res://scripts/mobs/swamp/crocodile.gd"),
++		preload("res://scripts/mobs/swamp/lizardman.gd"),
++		preload("res://scripts/mobs/swamp/rotten_treant.gd"),
++		preload("res://scripts/mobs/swamp/swamp_hydra.gd"),
++	],
++	[  # 5. Emberfall
++		preload("res://scripts/mobs/volcano/lava_slime.gd"),
++		preload("res://scripts/mobs/volcano/fire_rat.gd"),
++		preload("res://scripts/mobs/volcano/ember_shroom.gd"),
++		preload("res://scripts/mobs/volcano/fire_bat.gd"),
++		preload("res://scripts/mobs/volcano/hell_hound.gd"),
++		preload("res://scripts/mobs/volcano/magma_boar.gd"),
++		preload("res://scripts/mobs/volcano/fire_imp.gd"),
++		preload("res://scripts/mobs/volcano/lava_golem.gd"),
++		preload("res://scripts/mobs/volcano/young_drake.gd"),
++	],
++	[  # 6. Duskwood
++		preload("res://scripts/mobs/night_forest/shadow_slime.gd"),
++		preload("res://scripts/mobs/night_forest/night_rat.gd"),
++		preload("res://scripts/mobs/night_forest/glow_shroom.gd"),
++		preload("res://scripts/mobs/night_forest/giant_moth.gd"),
++		preload("res://scripts/mobs/night_forest/dire_wolf.gd"),
++		preload("res://scripts/mobs/night_forest/dark_boar.gd"),
++		preload("res://scripts/mobs/night_forest/night_stalker.gd"),
++		preload("res://scripts/mobs/night_forest/elder_treant.gd"),
++		preload("res://scripts/mobs/night_forest/forest_wraith.gd"),
++	],
++	[  # 7. Skyreach
++		preload("res://scripts/mobs/sky/cloud_slime.gd"),
++		preload("res://scripts/mobs/sky/sky_hare.gd"),
++		preload("res://scripts/mobs/sky/puff_shroom.gd"),
++		preload("res://scripts/mobs/sky/harpy.gd"),
++		preload("res://scripts/mobs/sky/storm_wolf.gd"),
++		preload("res://scripts/mobs/sky/ram_beast.gd"),
++		preload("res://scripts/mobs/sky/sky_raider.gd"),
++		preload("res://scripts/mobs/sky/stone_sentinel.gd"),
++		preload("res://scripts/mobs/sky/thunder_roc.gd"),
++	],
+ ]
+-const MULTS := [1.0, 1.0, 1.1, 1.0, 1.1, 1.2, 1.1, 1.2, 1.3]
+-# May sariling icon ang tatlong dati; ang iba ay puti na tinitintahan ng kulay ng mob.
+-const ICONS := {"slime": "slime", "shroom": "shroom", "wolf": "wolf", "rat": "beast", "boar": "beast", "hare": "beast",
+-	"lizard": "beast", "frog": "beast", "scorpion": "beast", "flyer": "flyer", "humanoid": "humanoid", "golem": "humanoid",
+-	"tree": "tree", "cactus": "tree", "hydra": "beast"}
+ 
+ 
+-# Itinatago ang icon: kung hindi, nabubura bago pa ma-render ang mapa (nagiging solid na kahon).
+-static var sprites := {}
+-
+-
+-static func _sprite(icon: String) -> Texture2D:
+-	if not sprites.has(icon):
+-		sprites[icon] = load("res://assets/mobs/%s.svg" % icon)
+-	return sprites[icon]
++static func script_of(continent: int, at: int, slot: int) -> GDScript:
++	return LIST[continent % LIST.size()][at * 3 + slot]
+ 
+ 
+ static func area(continent: int, at: int) -> Array:
+-	var all: PackedStringArray = LIST[continent % LIST.size()].split(",")
+-	var found := []
+-	for i in range(at * 3, at * 3 + 3):
+-		var part := all[i].split(":")
+-		var original := continent % LIST.size() == 0 and i in [0, 2, 4]
+-		found.append({"name": part[0], "shape": part[1], "color": Color(part[2]), "mult": MULTS[i], "boss": i == 8,
+-			"sprite": _sprite(ICONS[part[1]]),
+-			"tint": Color.WHITE if original else Color(part[2])})
+-	return found
++	return LIST[continent % LIST.size()].slice(at * 3, at * 3 + 3).map(func(script): return script.DATA)
+diff --git a/scripts/mobs/desert/bandit.gd b/scripts/mobs/desert/bandit.gd
+new file mode 100644
+index 0000000..b6ef4c3
+--- /dev/null
++++ b/scripts/mobs/desert/bandit.gd
+@@ -0,0 +1,32 @@
++# FILE: bandit.gd
++# PURPOSE: Lahat tungkol sa Bandit (Sunscar, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Bandit", "shape": "humanoid", "boss": false,
++	"color": Color("a0503c"), "tint": Color("a0503c"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/bandit.gd.uid b/scripts/mobs/desert/bandit.gd.uid
+new file mode 100644
+index 0000000..fcef869
+--- /dev/null
++++ b/scripts/mobs/desert/bandit.gd.uid
+@@ -0,0 +1 @@
++uid://cgfv55hxtlyjc
+diff --git a/scripts/mobs/desert/cactus_imp.gd b/scripts/mobs/desert/cactus_imp.gd
+new file mode 100644
+index 0000000..b82b4b8
+--- /dev/null
++++ b/scripts/mobs/desert/cactus_imp.gd
+@@ -0,0 +1,32 @@
++# FILE: cactus_imp.gd
++# PURPOSE: Lahat tungkol sa Cactus Imp (Sunscar, zone 3): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Cactus Imp", "shape": "cactus", "boss": false,
++	"color": Color("4f9a4a"), "tint": Color("4f9a4a"),
++	"sprite": preload("res://assets/mobs/tree.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/cactus_imp.gd.uid b/scripts/mobs/desert/cactus_imp.gd.uid
+new file mode 100644
+index 0000000..5adbd20
+--- /dev/null
++++ b/scripts/mobs/desert/cactus_imp.gd.uid
+@@ -0,0 +1 @@
++uid://c1n7x658vokgg
+diff --git a/scripts/mobs/desert/desert_wolf.gd b/scripts/mobs/desert/desert_wolf.gd
+new file mode 100644
+index 0000000..16e2615
+--- /dev/null
++++ b/scripts/mobs/desert/desert_wolf.gd
+@@ -0,0 +1,32 @@
++# FILE: desert_wolf.gd
++# PURPOSE: Lahat tungkol sa Desert Wolf (Sunscar, zone 5): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Desert Wolf", "shape": "wolf", "boss": false,
++	"color": Color("d0a060"), "tint": Color("d0a060"),
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/desert_wolf.gd.uid b/scripts/mobs/desert/desert_wolf.gd.uid
+new file mode 100644
+index 0000000..672f06f
+--- /dev/null
++++ b/scripts/mobs/desert/desert_wolf.gd.uid
+@@ -0,0 +1 @@
++uid://bx4u4rgqblkdh
+diff --git a/scripts/mobs/desert/mummy.gd b/scripts/mobs/desert/mummy.gd
+new file mode 100644
+index 0000000..2e3d7a9
+--- /dev/null
++++ b/scripts/mobs/desert/mummy.gd
+@@ -0,0 +1,32 @@
++# FILE: mummy.gd
++# PURPOSE: Lahat tungkol sa Mummy (Sunscar, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Mummy", "shape": "humanoid", "boss": false,
++	"color": Color("d8cfb0"), "tint": Color("d8cfb0"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/mummy.gd.uid b/scripts/mobs/desert/mummy.gd.uid
+new file mode 100644
+index 0000000..207653c
+--- /dev/null
++++ b/scripts/mobs/desert/mummy.gd.uid
+@@ -0,0 +1 @@
++uid://srq7e2s6xm2
+diff --git a/scripts/mobs/desert/sand_lizard.gd b/scripts/mobs/desert/sand_lizard.gd
+new file mode 100644
+index 0000000..e227a8d
+--- /dev/null
++++ b/scripts/mobs/desert/sand_lizard.gd
+@@ -0,0 +1,32 @@
++# FILE: sand_lizard.gd
++# PURPOSE: Lahat tungkol sa Sand Lizard (Sunscar, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Sand Lizard", "shape": "lizard", "boss": false,
++	"color": Color("c8a850"), "tint": Color("c8a850"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/sand_lizard.gd.uid b/scripts/mobs/desert/sand_lizard.gd.uid
+new file mode 100644
+index 0000000..d8de740
+--- /dev/null
++++ b/scripts/mobs/desert/sand_lizard.gd.uid
+@@ -0,0 +1 @@
++uid://3m8kaiap5qyj
+diff --git a/scripts/mobs/desert/sand_slime.gd b/scripts/mobs/desert/sand_slime.gd
+new file mode 100644
+index 0000000..cb9b8ac
+--- /dev/null
++++ b/scripts/mobs/desert/sand_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: sand_slime.gd
++# PURPOSE: Lahat tungkol sa Sand Slime (Sunscar, zone 1): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Sand Slime", "shape": "slime", "boss": false,
++	"color": Color("e0c070"), "tint": Color("e0c070"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/sand_slime.gd.uid b/scripts/mobs/desert/sand_slime.gd.uid
+new file mode 100644
+index 0000000..95ef68b
+--- /dev/null
++++ b/scripts/mobs/desert/sand_slime.gd.uid
+@@ -0,0 +1 @@
++uid://hrj072nk0n3
+diff --git a/scripts/mobs/desert/scorpion.gd b/scripts/mobs/desert/scorpion.gd
+new file mode 100644
+index 0000000..55a75de
+--- /dev/null
++++ b/scripts/mobs/desert/scorpion.gd
+@@ -0,0 +1,32 @@
++# FILE: scorpion.gd
++# PURPOSE: Lahat tungkol sa Scorpion (Sunscar, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Scorpion", "shape": "scorpion", "boss": false,
++	"color": Color("b5652f"), "tint": Color("b5652f"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/scorpion.gd.uid b/scripts/mobs/desert/scorpion.gd.uid
+new file mode 100644
+index 0000000..0b9751d
+--- /dev/null
++++ b/scripts/mobs/desert/scorpion.gd.uid
+@@ -0,0 +1 @@
++uid://b3x2fqyd3870s
+diff --git a/scripts/mobs/desert/scorpion_king.gd b/scripts/mobs/desert/scorpion_king.gd
+new file mode 100644
+index 0000000..b049c31
+--- /dev/null
++++ b/scripts/mobs/desert/scorpion_king.gd
+@@ -0,0 +1,32 @@
++# FILE: scorpion_king.gd
++# PURPOSE: Lahat tungkol sa Scorpion King (Sunscar, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Scorpion King", "shape": "scorpion", "boss": true,
++	"color": Color("8a2f1f"), "tint": Color("8a2f1f"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/scorpion_king.gd.uid b/scripts/mobs/desert/scorpion_king.gd.uid
+new file mode 100644
+index 0000000..ceea871
+--- /dev/null
++++ b/scripts/mobs/desert/scorpion_king.gd.uid
+@@ -0,0 +1 @@
++uid://bne13dw48uayo
+diff --git a/scripts/mobs/desert/vulture.gd b/scripts/mobs/desert/vulture.gd
+new file mode 100644
+index 0000000..2a30408
+--- /dev/null
++++ b/scripts/mobs/desert/vulture.gd
+@@ -0,0 +1,32 @@
++# FILE: vulture.gd
++# PURPOSE: Lahat tungkol sa Vulture (Sunscar, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Vulture", "shape": "flyer", "boss": false,
++	"color": Color("8a6a5a"), "tint": Color("8a6a5a"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/desert/vulture.gd.uid b/scripts/mobs/desert/vulture.gd.uid
+new file mode 100644
+index 0000000..e291287
+--- /dev/null
++++ b/scripts/mobs/desert/vulture.gd.uid
+@@ -0,0 +1 @@
++uid://bc7p5xbrjjvfv
+diff --git a/scripts/mobs/earth/bee.gd b/scripts/mobs/earth/bee.gd
+new file mode 100644
+index 0000000..3b1dc18
+--- /dev/null
++++ b/scripts/mobs/earth/bee.gd
+@@ -0,0 +1,32 @@
++# FILE: bee.gd
++# PURPOSE: Lahat tungkol sa Bee (Greenvale, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Bee", "shape": "flyer", "boss": false,
++	"color": Color("f2c230"), "tint": Color("f2c230"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/earth/bee.gd.uid b/scripts/mobs/earth/bee.gd.uid
+new file mode 100644
+index 0000000..65af4a4
+--- /dev/null
++++ b/scripts/mobs/earth/bee.gd.uid
+@@ -0,0 +1 @@
++uid://du1sdgmxccu12
+diff --git a/scripts/mobs/earth/goblin.gd b/scripts/mobs/earth/goblin.gd
+new file mode 100644
+index 0000000..4875d01
+--- /dev/null
++++ b/scripts/mobs/earth/goblin.gd
+@@ -0,0 +1,32 @@
++# FILE: goblin.gd
++# PURPOSE: Lahat tungkol sa Goblin (Greenvale, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Goblin", "shape": "humanoid", "boss": false,
++	"color": Color("6fae4a"), "tint": Color("6fae4a"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/earth/goblin.gd.uid b/scripts/mobs/earth/goblin.gd.uid
+new file mode 100644
+index 0000000..c759b35
+--- /dev/null
++++ b/scripts/mobs/earth/goblin.gd.uid
+@@ -0,0 +1 @@
++uid://bakwxpcghgxqj
+diff --git a/scripts/mobs/earth/green_rat.gd b/scripts/mobs/earth/green_rat.gd
+new file mode 100644
+index 0000000..4a9b46e
+--- /dev/null
++++ b/scripts/mobs/earth/green_rat.gd
+@@ -0,0 +1,32 @@
++# FILE: green_rat.gd
++# PURPOSE: Lahat tungkol sa Green Rat (Greenvale, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Green Rat", "shape": "rat", "boss": false,
++	"color": Color("7a9e5a"), "tint": Color("7a9e5a"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/earth/green_rat.gd.uid b/scripts/mobs/earth/green_rat.gd.uid
+new file mode 100644
+index 0000000..527c96c
+--- /dev/null
++++ b/scripts/mobs/earth/green_rat.gd.uid
+@@ -0,0 +1 @@
++uid://dxtsjty7ur04e
+diff --git a/scripts/mobs/earth/king_slime.gd b/scripts/mobs/earth/king_slime.gd
+new file mode 100644
+index 0000000..d61329d
+--- /dev/null
++++ b/scripts/mobs/earth/king_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: king_slime.gd
++# PURPOSE: Lahat tungkol sa King Slime (Greenvale, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "King Slime", "shape": "slime", "boss": true,
++	"color": Color("4fc8a0"), "tint": Color("4fc8a0"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/earth/king_slime.gd.uid b/scripts/mobs/earth/king_slime.gd.uid
+new file mode 100644
+index 0000000..4b5b003
+--- /dev/null
++++ b/scripts/mobs/earth/king_slime.gd.uid
+@@ -0,0 +1 @@
++uid://bt5s0u1jf15u4
+diff --git a/scripts/mobs/earth/treant.gd b/scripts/mobs/earth/treant.gd
+new file mode 100644
+index 0000000..b500e84
+--- /dev/null
++++ b/scripts/mobs/earth/treant.gd
+@@ -0,0 +1,32 @@
++# FILE: treant.gd
++# PURPOSE: Lahat tungkol sa Treant (Greenvale, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Treant", "shape": "tree", "boss": false,
++	"color": Color("6b8f3a"), "tint": Color("6b8f3a"),
++	"sprite": preload("res://assets/mobs/tree.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/earth/treant.gd.uid b/scripts/mobs/earth/treant.gd.uid
+new file mode 100644
+index 0000000..28be2f4
+--- /dev/null
++++ b/scripts/mobs/earth/treant.gd.uid
+@@ -0,0 +1 @@
++uid://caerjcd23oe7s
+diff --git a/scripts/mobs/earth/wild_boar.gd b/scripts/mobs/earth/wild_boar.gd
+new file mode 100644
+index 0000000..209dfe0
+--- /dev/null
++++ b/scripts/mobs/earth/wild_boar.gd
+@@ -0,0 +1,32 @@
++# FILE: wild_boar.gd
++# PURPOSE: Lahat tungkol sa Wild Boar (Greenvale, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Wild Boar", "shape": "boar", "boss": false,
++	"color": Color("8a5a3a"), "tint": Color("8a5a3a"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/earth/wild_boar.gd.uid b/scripts/mobs/earth/wild_boar.gd.uid
+new file mode 100644
+index 0000000..711e7b8
+--- /dev/null
++++ b/scripts/mobs/earth/wild_boar.gd.uid
+@@ -0,0 +1 @@
++uid://c4ihanxwdv20m
+diff --git a/scripts/mobs/mob.gd b/scripts/mobs/mob.gd
+index aae8c8d..e4a1c6d 100644
+--- a/scripts/mobs/mob.gd
++++ b/scripts/mobs/mob.gd
+@@ -1,23 +1,31 @@
+ # FILE: mob.gd
+-# PURPOSE: Base ng lahat ng mob: stats, spawn, paghabol at pag-atake sa hero.
++# PURPOSE: Base ng lahat ng mob: formula ng stats, spawn, at paghabol. Ang halaga ay nasa script ng bawat mob.
+ # DEPENDS: unit.gd
+-# VERSION: v2 | 2026-12-29 | stats ayon sa level ng mob, mini boss
++# VERSION: v3 | 2026-12-30 | stats, aggro, at atake galing sa script ng bawat mob
+ extends "res://scripts/unit.gd"
+ 
+ var data := {}  # DATA ng mismong mob script
+ 
+ 
+-# HP, atake, at EXP ayon sa level. mult = lakas ng uri ng mob, power = lakas ng mundo.
++# HP, atake, at EXP ayon sa level. hp/atk/exp/mult = galing sa script ng mob, power = lakas ng mundo.
+ static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
+ 	var strength: float = info.mult * power
+-	var boss: bool = info.get("boss", false)
+ 	return {
+-		"hp": 40.0 * (1.0 + 0.12 * (level - 1)) * strength * (3.0 if boss else 1.0),
+-		"atk": 4.0 * (1.0 + 0.10 * (level - 1)) * strength * (1.5 if boss else 1.0),
+-		"exp": roundi((40 + (level - 1) * 30) / 20.0 * strength) * (4 if boss else 1),
++		"hp": info.hp * (1.0 + 0.12 * (level - 1)) * strength,
++		"atk": info.atk * (1.0 + 0.10 * (level - 1)) * strength,
++		"exp": roundi(roundi((40 + (level - 1) * 30) / 20.0 * strength) * info.exp),
+ 	}
+ 
+ 
++# Data ng Slime/Mushroom/Wolf kapag nasa ibang mundo: dating model at lakas.
++static func other_world(info: Dictionary) -> Dictionary:
++	var changed := info.duplicate()
++	changed.erase("shape")
++	changed.mult = info.world_mult
++	changed.tint = Color.WHITE
++	return changed
++
++
+ # Saan lalabas: malapit sa hero, at sa Earth ay sa parehong zone.
+ # Static, dahil pinipili muna ang puwesto bago malaman kung anong mob.
+ static func spawn_point(battle: Node) -> Vector3:
+@@ -55,15 +63,17 @@ func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
+ # Isang frame ng kilos ng mob. true = bumagsak ang hero.
+ func take_turn(battle: Node, delta: float) -> bool:
+ 	if not angry:
+-		return false
++		if not wants_aggro(battle):
++			return false
++		angry = true
+ 	var hero: Node3D = battle.hero
+ 	face(hero.position)
+-	if position.distance_to(hero.position) > 1.1:
+-		position = battle._bounded(position.move_toward(battle._around(position, hero.position), 1.2 * delta))
++	if position.distance_to(hero.position) > data.reach:
++		position = battle._bounded(position.move_toward(battle._around(position, hero.position), data.speed * delta))
+ 		return false
+ 	cooldown -= delta
+ 	if cooldown <= 0:
+-		cooldown = 1.5
++		cooldown = data.cooldown
+ 		attack_hero(battle)
+ 		if hero.hp <= 0:
+ 			battle._fall()
+@@ -71,8 +81,22 @@ func take_turn(battle: Node, delta: float) -> bool:
+ 	return false
+ 
+ 
+-# I-override sa mob script kung may kakaibang atake.
++# Nasa loob ba ng "radius" metro ang hero? Zero = hindi kailanman.
++func near(battle: Node, radius: float) -> bool:
++	return position.distance_to(battle.hero.position) < radius
++
++
++# I-override sa mob script.
++func wants_aggro(_battle: Node) -> bool:
++	return false
++
++
+ func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
++
++
++# Karaniwang suntok; tinatawag ng mga mob script.
++func basic_attack(battle: Node) -> void:
+ 	battle.hero.hurt(atk)
+ 	lunge(0.5)
+ 	battle.hero.flinch()
+diff --git a/scripts/mobs/mushroom.gd b/scripts/mobs/mushroom.gd
+index a431eed..c0e13b7 100644
+--- a/scripts/mobs/mushroom.gd
++++ b/scripts/mobs/mushroom.gd
+@@ -1,11 +1,34 @@
+ # FILE: mushroom.gd
+-# PURPOSE: Stats, spawn rule at kilos ng Mushroom.
++# PURPOSE: Lahat tungkol sa Mushroom (Greenvale, zone 3): stats, aggro, atake.
+ # DEPENDS: mob.gd
+-# VERSION: v2 | 2026-12-29 | stats ayon sa level ng mob
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
+ extends "res://scripts/mobs/mob.gd"
+ 
+-const DATA := {"name": "Mushroom", "sprite": preload("res://assets/mobs/shroom.svg"), "mult": 1.1, "area": 1, "min_level": 3}
++const DATA := {
++	"name": "Mushroom", "shape": "shroom", "boss": false,
++	"color": Color("d9574a"), "tint": Color.WHITE,
++	"sprite": preload("res://assets/mobs/shroom.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++	# Sa ibang mundo (Elemental, Hells Gates, Heavens)
++	"area": 1, "min_level": 3, "world_mult": 1.1,
++}
+ 
+ 
+ func _init() -> void:
+ 	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/dark_boar.gd b/scripts/mobs/night_forest/dark_boar.gd
+new file mode 100644
+index 0000000..6b4904e
+--- /dev/null
++++ b/scripts/mobs/night_forest/dark_boar.gd
+@@ -0,0 +1,32 @@
++# FILE: dark_boar.gd
++# PURPOSE: Lahat tungkol sa Dark Boar (Duskwood, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Dark Boar", "shape": "boar", "boss": false,
++	"color": Color("3c3248"), "tint": Color("3c3248"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/dark_boar.gd.uid b/scripts/mobs/night_forest/dark_boar.gd.uid
+new file mode 100644
+index 0000000..400cd62
+--- /dev/null
++++ b/scripts/mobs/night_forest/dark_boar.gd.uid
+@@ -0,0 +1 @@
++uid://tti2f5ikjgw6
+diff --git a/scripts/mobs/night_forest/dire_wolf.gd b/scripts/mobs/night_forest/dire_wolf.gd
+new file mode 100644
+index 0000000..8f778f2
+--- /dev/null
++++ b/scripts/mobs/night_forest/dire_wolf.gd
+@@ -0,0 +1,32 @@
++# FILE: dire_wolf.gd
++# PURPOSE: Lahat tungkol sa Dire Wolf (Duskwood, zone 5): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Dire Wolf", "shape": "wolf", "boss": false,
++	"color": Color("44485c"), "tint": Color("44485c"),
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/dire_wolf.gd.uid b/scripts/mobs/night_forest/dire_wolf.gd.uid
+new file mode 100644
+index 0000000..d227d7c
+--- /dev/null
++++ b/scripts/mobs/night_forest/dire_wolf.gd.uid
+@@ -0,0 +1 @@
++uid://bndi5oi6fmpd0
+diff --git a/scripts/mobs/night_forest/elder_treant.gd b/scripts/mobs/night_forest/elder_treant.gd
+new file mode 100644
+index 0000000..6875a86
+--- /dev/null
++++ b/scripts/mobs/night_forest/elder_treant.gd
+@@ -0,0 +1,32 @@
++# FILE: elder_treant.gd
++# PURPOSE: Lahat tungkol sa Elder Treant (Duskwood, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Elder Treant", "shape": "tree", "boss": false,
++	"color": Color("2f5a4a"), "tint": Color("2f5a4a"),
++	"sprite": preload("res://assets/mobs/tree.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/elder_treant.gd.uid b/scripts/mobs/night_forest/elder_treant.gd.uid
+new file mode 100644
+index 0000000..dd63c08
+--- /dev/null
++++ b/scripts/mobs/night_forest/elder_treant.gd.uid
+@@ -0,0 +1 @@
++uid://de32baqu2mbjw
+diff --git a/scripts/mobs/night_forest/forest_wraith.gd b/scripts/mobs/night_forest/forest_wraith.gd
+new file mode 100644
+index 0000000..a6bf655
+--- /dev/null
++++ b/scripts/mobs/night_forest/forest_wraith.gd
+@@ -0,0 +1,32 @@
++# FILE: forest_wraith.gd
++# PURPOSE: Lahat tungkol sa Forest Wraith (Duskwood, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Forest Wraith", "shape": "humanoid", "boss": true,
++	"color": Color("8ad0c8"), "tint": Color("8ad0c8"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/forest_wraith.gd.uid b/scripts/mobs/night_forest/forest_wraith.gd.uid
+new file mode 100644
+index 0000000..28a7c53
+--- /dev/null
++++ b/scripts/mobs/night_forest/forest_wraith.gd.uid
+@@ -0,0 +1 @@
++uid://hcvjhj7m31s2
+diff --git a/scripts/mobs/night_forest/giant_moth.gd b/scripts/mobs/night_forest/giant_moth.gd
+new file mode 100644
+index 0000000..d3f101c
+--- /dev/null
++++ b/scripts/mobs/night_forest/giant_moth.gd
+@@ -0,0 +1,32 @@
++# FILE: giant_moth.gd
++# PURPOSE: Lahat tungkol sa Giant Moth (Duskwood, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Giant Moth", "shape": "flyer", "boss": false,
++	"color": Color("b8a0d8"), "tint": Color("b8a0d8"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/giant_moth.gd.uid b/scripts/mobs/night_forest/giant_moth.gd.uid
+new file mode 100644
+index 0000000..c590c01
+--- /dev/null
++++ b/scripts/mobs/night_forest/giant_moth.gd.uid
+@@ -0,0 +1 @@
++uid://ddn2s41eeivw
+diff --git a/scripts/mobs/night_forest/glow_shroom.gd b/scripts/mobs/night_forest/glow_shroom.gd
+new file mode 100644
+index 0000000..8bb9b3a
+--- /dev/null
++++ b/scripts/mobs/night_forest/glow_shroom.gd
+@@ -0,0 +1,32 @@
++# FILE: glow_shroom.gd
++# PURPOSE: Lahat tungkol sa Glow Shroom (Duskwood, zone 3): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Glow Shroom", "shape": "shroom", "boss": false,
++	"color": Color("60e0c0"), "tint": Color("60e0c0"),
++	"sprite": preload("res://assets/mobs/shroom.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/glow_shroom.gd.uid b/scripts/mobs/night_forest/glow_shroom.gd.uid
+new file mode 100644
+index 0000000..ca840c2
+--- /dev/null
++++ b/scripts/mobs/night_forest/glow_shroom.gd.uid
+@@ -0,0 +1 @@
++uid://dqe0vdfswta3j
+diff --git a/scripts/mobs/night_forest/night_rat.gd b/scripts/mobs/night_forest/night_rat.gd
+new file mode 100644
+index 0000000..a2631e6
+--- /dev/null
++++ b/scripts/mobs/night_forest/night_rat.gd
+@@ -0,0 +1,32 @@
++# FILE: night_rat.gd
++# PURPOSE: Lahat tungkol sa Night Rat (Duskwood, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Night Rat", "shape": "rat", "boss": false,
++	"color": Color("4a4a6a"), "tint": Color("4a4a6a"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/night_rat.gd.uid b/scripts/mobs/night_forest/night_rat.gd.uid
+new file mode 100644
+index 0000000..6c32d88
+--- /dev/null
++++ b/scripts/mobs/night_forest/night_rat.gd.uid
+@@ -0,0 +1 @@
++uid://bc1lpmxbduads
+diff --git a/scripts/mobs/night_forest/night_stalker.gd b/scripts/mobs/night_forest/night_stalker.gd
+new file mode 100644
+index 0000000..62fc79c
+--- /dev/null
++++ b/scripts/mobs/night_forest/night_stalker.gd
+@@ -0,0 +1,32 @@
++# FILE: night_stalker.gd
++# PURPOSE: Lahat tungkol sa Night Stalker (Duskwood, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Night Stalker", "shape": "humanoid", "boss": false,
++	"color": Color("36305a"), "tint": Color("36305a"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/night_stalker.gd.uid b/scripts/mobs/night_forest/night_stalker.gd.uid
+new file mode 100644
+index 0000000..e355c71
+--- /dev/null
++++ b/scripts/mobs/night_forest/night_stalker.gd.uid
+@@ -0,0 +1 @@
++uid://blalm82ichajh
+diff --git a/scripts/mobs/night_forest/shadow_slime.gd b/scripts/mobs/night_forest/shadow_slime.gd
+new file mode 100644
+index 0000000..63165b5
+--- /dev/null
++++ b/scripts/mobs/night_forest/shadow_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: shadow_slime.gd
++# PURPOSE: Lahat tungkol sa Shadow Slime (Duskwood, zone 1): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Shadow Slime", "shape": "slime", "boss": false,
++	"color": Color("5a4a8a"), "tint": Color("5a4a8a"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/night_forest/shadow_slime.gd.uid b/scripts/mobs/night_forest/shadow_slime.gd.uid
+new file mode 100644
+index 0000000..9c6aa04
+--- /dev/null
++++ b/scripts/mobs/night_forest/shadow_slime.gd.uid
+@@ -0,0 +1 @@
++uid://bduo2bycj33ci
+diff --git a/scripts/mobs/sky/cloud_slime.gd b/scripts/mobs/sky/cloud_slime.gd
+new file mode 100644
+index 0000000..8a6f40b
+--- /dev/null
++++ b/scripts/mobs/sky/cloud_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: cloud_slime.gd
++# PURPOSE: Lahat tungkol sa Cloud Slime (Skyreach, zone 1): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Cloud Slime", "shape": "slime", "boss": false,
++	"color": Color("f0f4ff"), "tint": Color("f0f4ff"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/cloud_slime.gd.uid b/scripts/mobs/sky/cloud_slime.gd.uid
+new file mode 100644
+index 0000000..77890e7
+--- /dev/null
++++ b/scripts/mobs/sky/cloud_slime.gd.uid
+@@ -0,0 +1 @@
++uid://bphf4h5iim3nq
+diff --git a/scripts/mobs/sky/harpy.gd b/scripts/mobs/sky/harpy.gd
+new file mode 100644
+index 0000000..76e9572
+--- /dev/null
++++ b/scripts/mobs/sky/harpy.gd
+@@ -0,0 +1,32 @@
++# FILE: harpy.gd
++# PURPOSE: Lahat tungkol sa Harpy (Skyreach, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Harpy", "shape": "flyer", "boss": false,
++	"color": Color("e8a8c0"), "tint": Color("e8a8c0"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/harpy.gd.uid b/scripts/mobs/sky/harpy.gd.uid
+new file mode 100644
+index 0000000..b253549
+--- /dev/null
++++ b/scripts/mobs/sky/harpy.gd.uid
+@@ -0,0 +1 @@
++uid://t07tu7ydgbti
+diff --git a/scripts/mobs/sky/puff_shroom.gd b/scripts/mobs/sky/puff_shroom.gd
+new file mode 100644
+index 0000000..28290aa
+--- /dev/null
++++ b/scripts/mobs/sky/puff_shroom.gd
+@@ -0,0 +1,32 @@
++# FILE: puff_shroom.gd
++# PURPOSE: Lahat tungkol sa Puff Shroom (Skyreach, zone 3): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Puff Shroom", "shape": "shroom", "boss": false,
++	"color": Color("ffc8e0"), "tint": Color("ffc8e0"),
++	"sprite": preload("res://assets/mobs/shroom.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/puff_shroom.gd.uid b/scripts/mobs/sky/puff_shroom.gd.uid
+new file mode 100644
+index 0000000..8ee0399
+--- /dev/null
++++ b/scripts/mobs/sky/puff_shroom.gd.uid
+@@ -0,0 +1 @@
++uid://dcq1r1jlw50da
+diff --git a/scripts/mobs/sky/ram_beast.gd b/scripts/mobs/sky/ram_beast.gd
+new file mode 100644
+index 0000000..66a3b5a
+--- /dev/null
++++ b/scripts/mobs/sky/ram_beast.gd
+@@ -0,0 +1,32 @@
++# FILE: ram_beast.gd
++# PURPOSE: Lahat tungkol sa Ram Beast (Skyreach, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Ram Beast", "shape": "boar", "boss": false,
++	"color": Color("e8dcc0"), "tint": Color("e8dcc0"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/ram_beast.gd.uid b/scripts/mobs/sky/ram_beast.gd.uid
+new file mode 100644
+index 0000000..9a0d454
+--- /dev/null
++++ b/scripts/mobs/sky/ram_beast.gd.uid
+@@ -0,0 +1 @@
++uid://gafv6b7wupd0
+diff --git a/scripts/mobs/sky/sky_hare.gd b/scripts/mobs/sky/sky_hare.gd
+new file mode 100644
+index 0000000..7bb5e26
+--- /dev/null
++++ b/scripts/mobs/sky/sky_hare.gd
+@@ -0,0 +1,32 @@
++# FILE: sky_hare.gd
++# PURPOSE: Lahat tungkol sa Sky Hare (Skyreach, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Sky Hare", "shape": "hare", "boss": false,
++	"color": Color("cfe8ff"), "tint": Color("cfe8ff"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/sky_hare.gd.uid b/scripts/mobs/sky/sky_hare.gd.uid
+new file mode 100644
+index 0000000..d81673e
+--- /dev/null
++++ b/scripts/mobs/sky/sky_hare.gd.uid
+@@ -0,0 +1 @@
++uid://b8pmufyd76fga
+diff --git a/scripts/mobs/sky/sky_raider.gd b/scripts/mobs/sky/sky_raider.gd
+new file mode 100644
+index 0000000..b546648
+--- /dev/null
++++ b/scripts/mobs/sky/sky_raider.gd
+@@ -0,0 +1,32 @@
++# FILE: sky_raider.gd
++# PURPOSE: Lahat tungkol sa Sky Raider (Skyreach, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Sky Raider", "shape": "humanoid", "boss": false,
++	"color": Color("5090d0"), "tint": Color("5090d0"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/sky_raider.gd.uid b/scripts/mobs/sky/sky_raider.gd.uid
+new file mode 100644
+index 0000000..0ea4294
+--- /dev/null
++++ b/scripts/mobs/sky/sky_raider.gd.uid
+@@ -0,0 +1 @@
++uid://v8ncn2f0uv4u
+diff --git a/scripts/mobs/sky/stone_sentinel.gd b/scripts/mobs/sky/stone_sentinel.gd
+new file mode 100644
+index 0000000..0db1148
+--- /dev/null
++++ b/scripts/mobs/sky/stone_sentinel.gd
+@@ -0,0 +1,32 @@
++# FILE: stone_sentinel.gd
++# PURPOSE: Lahat tungkol sa Stone Sentinel (Skyreach, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Stone Sentinel", "shape": "golem", "boss": false,
++	"color": Color("b0b0b8"), "tint": Color("b0b0b8"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/stone_sentinel.gd.uid b/scripts/mobs/sky/stone_sentinel.gd.uid
+new file mode 100644
+index 0000000..fe7f677
+--- /dev/null
++++ b/scripts/mobs/sky/stone_sentinel.gd.uid
+@@ -0,0 +1 @@
++uid://34oxm2qq7p7t
+diff --git a/scripts/mobs/sky/storm_wolf.gd b/scripts/mobs/sky/storm_wolf.gd
+new file mode 100644
+index 0000000..6e6b615
+--- /dev/null
++++ b/scripts/mobs/sky/storm_wolf.gd
+@@ -0,0 +1,32 @@
++# FILE: storm_wolf.gd
++# PURPOSE: Lahat tungkol sa Storm Wolf (Skyreach, zone 5): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Storm Wolf", "shape": "wolf", "boss": false,
++	"color": Color("6a80c8"), "tint": Color("6a80c8"),
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/storm_wolf.gd.uid b/scripts/mobs/sky/storm_wolf.gd.uid
+new file mode 100644
+index 0000000..a7c6137
+--- /dev/null
++++ b/scripts/mobs/sky/storm_wolf.gd.uid
+@@ -0,0 +1 @@
++uid://bjasb8yj6gv06
+diff --git a/scripts/mobs/sky/thunder_roc.gd b/scripts/mobs/sky/thunder_roc.gd
+new file mode 100644
+index 0000000..7c0902d
+--- /dev/null
++++ b/scripts/mobs/sky/thunder_roc.gd
+@@ -0,0 +1,32 @@
++# FILE: thunder_roc.gd
++# PURPOSE: Lahat tungkol sa Thunder Roc (Skyreach, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Thunder Roc", "shape": "flyer", "boss": true,
++	"color": Color("ffd030"), "tint": Color("ffd030"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/sky/thunder_roc.gd.uid b/scripts/mobs/sky/thunder_roc.gd.uid
+new file mode 100644
+index 0000000..da6cabf
+--- /dev/null
++++ b/scripts/mobs/sky/thunder_roc.gd.uid
+@@ -0,0 +1 @@
++uid://cdka320dl5mp7
+diff --git a/scripts/mobs/slime.gd b/scripts/mobs/slime.gd
+index 879ff9c..065c20a 100644
+--- a/scripts/mobs/slime.gd
++++ b/scripts/mobs/slime.gd
+@@ -1,11 +1,34 @@
+ # FILE: slime.gd
+-# PURPOSE: Stats, spawn rule at kilos ng Slime.
++# PURPOSE: Lahat tungkol sa Slime (Greenvale, zone 1): stats, aggro, atake.
+ # DEPENDS: mob.gd
+-# VERSION: v2 | 2026-12-29 | stats ayon sa level ng mob
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
+ extends "res://scripts/mobs/mob.gd"
+ 
+-const DATA := {"name": "Slime", "sprite": preload("res://assets/mobs/slime.svg"), "mult": 1.0, "area": 0, "min_level": 1}
++const DATA := {
++	"name": "Slime", "shape": "slime", "boss": false,
++	"color": Color("7fd36b"), "tint": Color.WHITE,
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++	# Sa ibang mundo (Elemental, Hells Gates, Heavens)
++	"area": 0, "min_level": 1, "world_mult": 1.0,
++}
+ 
+ 
+ func _init() -> void:
+ 	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/frost_goblin.gd b/scripts/mobs/snow/frost_goblin.gd
+new file mode 100644
+index 0000000..03b1125
+--- /dev/null
++++ b/scripts/mobs/snow/frost_goblin.gd
+@@ -0,0 +1,32 @@
++# FILE: frost_goblin.gd
++# PURPOSE: Lahat tungkol sa Frost Goblin (Frostholm, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Frost Goblin", "shape": "humanoid", "boss": false,
++	"color": Color("6fc0c8"), "tint": Color("6fc0c8"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/frost_goblin.gd.uid b/scripts/mobs/snow/frost_goblin.gd.uid
+new file mode 100644
+index 0000000..053d6b5
+--- /dev/null
++++ b/scripts/mobs/snow/frost_goblin.gd.uid
+@@ -0,0 +1 @@
++uid://p3tpgx7ke5l
+diff --git a/scripts/mobs/snow/frost_shroom.gd b/scripts/mobs/snow/frost_shroom.gd
+new file mode 100644
+index 0000000..8e3f20f
+--- /dev/null
++++ b/scripts/mobs/snow/frost_shroom.gd
+@@ -0,0 +1,32 @@
++# FILE: frost_shroom.gd
++# PURPOSE: Lahat tungkol sa Frost Shroom (Frostholm, zone 3): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Frost Shroom", "shape": "shroom", "boss": false,
++	"color": Color("6fb8e8"), "tint": Color("6fb8e8"),
++	"sprite": preload("res://assets/mobs/shroom.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/frost_shroom.gd.uid b/scripts/mobs/snow/frost_shroom.gd.uid
+new file mode 100644
+index 0000000..0460a89
+--- /dev/null
++++ b/scripts/mobs/snow/frost_shroom.gd.uid
+@@ -0,0 +1 @@
++uid://cwpv4tcygo5ye
+diff --git a/scripts/mobs/snow/ice_bat.gd b/scripts/mobs/snow/ice_bat.gd
+new file mode 100644
+index 0000000..26eb4ce
+--- /dev/null
++++ b/scripts/mobs/snow/ice_bat.gd
+@@ -0,0 +1,32 @@
++# FILE: ice_bat.gd
++# PURPOSE: Lahat tungkol sa Ice Bat (Frostholm, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Ice Bat", "shape": "flyer", "boss": false,
++	"color": Color("8fb0d8"), "tint": Color("8fb0d8"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/ice_bat.gd.uid b/scripts/mobs/snow/ice_bat.gd.uid
+new file mode 100644
+index 0000000..3977c7d
+--- /dev/null
++++ b/scripts/mobs/snow/ice_bat.gd.uid
+@@ -0,0 +1 @@
++uid://d4b5mjcy0806h
+diff --git a/scripts/mobs/snow/ice_golem.gd b/scripts/mobs/snow/ice_golem.gd
+new file mode 100644
+index 0000000..3c06263
+--- /dev/null
++++ b/scripts/mobs/snow/ice_golem.gd
+@@ -0,0 +1,32 @@
++# FILE: ice_golem.gd
++# PURPOSE: Lahat tungkol sa Ice Golem (Frostholm, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Ice Golem", "shape": "golem", "boss": false,
++	"color": Color("9fd4f0"), "tint": Color("9fd4f0"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/ice_golem.gd.uid b/scripts/mobs/snow/ice_golem.gd.uid
+new file mode 100644
+index 0000000..30d5f48
+--- /dev/null
++++ b/scripts/mobs/snow/ice_golem.gd.uid
+@@ -0,0 +1 @@
++uid://bwgny6d415qur
+diff --git a/scripts/mobs/snow/ice_slime.gd b/scripts/mobs/snow/ice_slime.gd
+new file mode 100644
+index 0000000..be605e3
+--- /dev/null
++++ b/scripts/mobs/snow/ice_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: ice_slime.gd
++# PURPOSE: Lahat tungkol sa Ice Slime (Frostholm, zone 1): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Ice Slime", "shape": "slime", "boss": false,
++	"color": Color("a8e4ff"), "tint": Color("a8e4ff"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/ice_slime.gd.uid b/scripts/mobs/snow/ice_slime.gd.uid
+new file mode 100644
+index 0000000..f9120e2
+--- /dev/null
++++ b/scripts/mobs/snow/ice_slime.gd.uid
+@@ -0,0 +1 @@
++uid://j2va6vwed34j
+diff --git a/scripts/mobs/snow/snow_hare.gd b/scripts/mobs/snow/snow_hare.gd
+new file mode 100644
+index 0000000..f5c94ed
+--- /dev/null
++++ b/scripts/mobs/snow/snow_hare.gd
+@@ -0,0 +1,32 @@
++# FILE: snow_hare.gd
++# PURPOSE: Lahat tungkol sa Snow Hare (Frostholm, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Snow Hare", "shape": "hare", "boss": false,
++	"color": Color("f0f4ff"), "tint": Color("f0f4ff"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/snow_hare.gd.uid b/scripts/mobs/snow/snow_hare.gd.uid
+new file mode 100644
+index 0000000..06f2861
+--- /dev/null
++++ b/scripts/mobs/snow/snow_hare.gd.uid
+@@ -0,0 +1 @@
++uid://dnqjtb3fj4q0n
+diff --git a/scripts/mobs/snow/snow_wolf.gd b/scripts/mobs/snow/snow_wolf.gd
+new file mode 100644
+index 0000000..b280edb
+--- /dev/null
++++ b/scripts/mobs/snow/snow_wolf.gd
+@@ -0,0 +1,32 @@
++# FILE: snow_wolf.gd
++# PURPOSE: Lahat tungkol sa Snow Wolf (Frostholm, zone 5): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Snow Wolf", "shape": "wolf", "boss": false,
++	"color": Color("e8eef8"), "tint": Color("e8eef8"),
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/snow_wolf.gd.uid b/scripts/mobs/snow/snow_wolf.gd.uid
+new file mode 100644
+index 0000000..ae7966c
+--- /dev/null
++++ b/scripts/mobs/snow/snow_wolf.gd.uid
+@@ -0,0 +1 @@
++uid://bfjmfe5p1qcst
+diff --git a/scripts/mobs/snow/tusk_boar.gd b/scripts/mobs/snow/tusk_boar.gd
+new file mode 100644
+index 0000000..65f60a9
+--- /dev/null
++++ b/scripts/mobs/snow/tusk_boar.gd
+@@ -0,0 +1,32 @@
++# FILE: tusk_boar.gd
++# PURPOSE: Lahat tungkol sa Tusk Boar (Frostholm, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Tusk Boar", "shape": "boar", "boss": false,
++	"color": Color("b8c0d0"), "tint": Color("b8c0d0"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/tusk_boar.gd.uid b/scripts/mobs/snow/tusk_boar.gd.uid
+new file mode 100644
+index 0000000..33321f7
+--- /dev/null
++++ b/scripts/mobs/snow/tusk_boar.gd.uid
+@@ -0,0 +1 @@
++uid://bucaxsplxqmru
+diff --git a/scripts/mobs/snow/yeti_chief.gd b/scripts/mobs/snow/yeti_chief.gd
+new file mode 100644
+index 0000000..c1142b7
+--- /dev/null
++++ b/scripts/mobs/snow/yeti_chief.gd
+@@ -0,0 +1,32 @@
++# FILE: yeti_chief.gd
++# PURPOSE: Lahat tungkol sa Yeti Chief (Frostholm, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Yeti Chief", "shape": "humanoid", "boss": true,
++	"color": Color("dfefff"), "tint": Color("dfefff"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/snow/yeti_chief.gd.uid b/scripts/mobs/snow/yeti_chief.gd.uid
+new file mode 100644
+index 0000000..a02abd3
+--- /dev/null
++++ b/scripts/mobs/snow/yeti_chief.gd.uid
+@@ -0,0 +1 @@
++uid://cvcn6mr4ouxqx
+diff --git a/scripts/mobs/swamp/bog_frog.gd b/scripts/mobs/swamp/bog_frog.gd
+new file mode 100644
+index 0000000..a671706
+--- /dev/null
++++ b/scripts/mobs/swamp/bog_frog.gd
+@@ -0,0 +1,32 @@
++# FILE: bog_frog.gd
++# PURPOSE: Lahat tungkol sa Bog Frog (Mirefen, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Bog Frog", "shape": "frog", "boss": false,
++	"color": Color("5f9a3a"), "tint": Color("5f9a3a"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/bog_frog.gd.uid b/scripts/mobs/swamp/bog_frog.gd.uid
+new file mode 100644
+index 0000000..079c603
+--- /dev/null
++++ b/scripts/mobs/swamp/bog_frog.gd.uid
+@@ -0,0 +1 @@
++uid://s41aciox4f3s
+diff --git a/scripts/mobs/swamp/bog_hound.gd b/scripts/mobs/swamp/bog_hound.gd
+new file mode 100644
+index 0000000..2d3c3cd
+--- /dev/null
++++ b/scripts/mobs/swamp/bog_hound.gd
+@@ -0,0 +1,32 @@
++# FILE: bog_hound.gd
++# PURPOSE: Lahat tungkol sa Bog Hound (Mirefen, zone 5): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Bog Hound", "shape": "wolf", "boss": false,
++	"color": Color("5a6a48"), "tint": Color("5a6a48"),
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/bog_hound.gd.uid b/scripts/mobs/swamp/bog_hound.gd.uid
+new file mode 100644
+index 0000000..5625b92
+--- /dev/null
++++ b/scripts/mobs/swamp/bog_hound.gd.uid
+@@ -0,0 +1 @@
++uid://cxf6x0c6r8bhv
+diff --git a/scripts/mobs/swamp/crocodile.gd b/scripts/mobs/swamp/crocodile.gd
+new file mode 100644
+index 0000000..0b2c75b
+--- /dev/null
++++ b/scripts/mobs/swamp/crocodile.gd
+@@ -0,0 +1,32 @@
++# FILE: crocodile.gd
++# PURPOSE: Lahat tungkol sa Crocodile (Mirefen, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Crocodile", "shape": "lizard", "boss": false,
++	"color": Color("3f7a3a"), "tint": Color("3f7a3a"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/crocodile.gd.uid b/scripts/mobs/swamp/crocodile.gd.uid
+new file mode 100644
+index 0000000..07cd113
+--- /dev/null
++++ b/scripts/mobs/swamp/crocodile.gd.uid
+@@ -0,0 +1 @@
++uid://dlo8sovsj4r16
+diff --git a/scripts/mobs/swamp/lizardman.gd b/scripts/mobs/swamp/lizardman.gd
+new file mode 100644
+index 0000000..1dcc29f
+--- /dev/null
++++ b/scripts/mobs/swamp/lizardman.gd
+@@ -0,0 +1,32 @@
++# FILE: lizardman.gd
++# PURPOSE: Lahat tungkol sa Lizardman (Mirefen, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Lizardman", "shape": "humanoid", "boss": false,
++	"color": Color("4a9a68"), "tint": Color("4a9a68"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/lizardman.gd.uid b/scripts/mobs/swamp/lizardman.gd.uid
+new file mode 100644
+index 0000000..4ae2c8e
+--- /dev/null
++++ b/scripts/mobs/swamp/lizardman.gd.uid
+@@ -0,0 +1 @@
++uid://c1ev3523croae
+diff --git a/scripts/mobs/swamp/mosquito.gd b/scripts/mobs/swamp/mosquito.gd
+new file mode 100644
+index 0000000..d2ff8de
+--- /dev/null
++++ b/scripts/mobs/swamp/mosquito.gd
+@@ -0,0 +1,32 @@
++# FILE: mosquito.gd
++# PURPOSE: Lahat tungkol sa Mosquito (Mirefen, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Mosquito", "shape": "flyer", "boss": false,
++	"color": Color("6a7a5a"), "tint": Color("6a7a5a"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/mosquito.gd.uid b/scripts/mobs/swamp/mosquito.gd.uid
+new file mode 100644
+index 0000000..d88e540
+--- /dev/null
++++ b/scripts/mobs/swamp/mosquito.gd.uid
+@@ -0,0 +1 @@
++uid://bi3gkx5650bfi
+diff --git a/scripts/mobs/swamp/mud_slime.gd b/scripts/mobs/swamp/mud_slime.gd
+new file mode 100644
+index 0000000..a8921f6
+--- /dev/null
++++ b/scripts/mobs/swamp/mud_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: mud_slime.gd
++# PURPOSE: Lahat tungkol sa Mud Slime (Mirefen, zone 1): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Mud Slime", "shape": "slime", "boss": false,
++	"color": Color("7a6040"), "tint": Color("7a6040"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/mud_slime.gd.uid b/scripts/mobs/swamp/mud_slime.gd.uid
+new file mode 100644
+index 0000000..3c089a7
+--- /dev/null
++++ b/scripts/mobs/swamp/mud_slime.gd.uid
+@@ -0,0 +1 @@
++uid://bjutqybeu6qsi
+diff --git a/scripts/mobs/swamp/poison_shroom.gd b/scripts/mobs/swamp/poison_shroom.gd
+new file mode 100644
+index 0000000..9217d41
+--- /dev/null
++++ b/scripts/mobs/swamp/poison_shroom.gd
+@@ -0,0 +1,32 @@
++# FILE: poison_shroom.gd
++# PURPOSE: Lahat tungkol sa Poison Shroom (Mirefen, zone 3): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Poison Shroom", "shape": "shroom", "boss": false,
++	"color": Color("9a4fc0"), "tint": Color("9a4fc0"),
++	"sprite": preload("res://assets/mobs/shroom.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/poison_shroom.gd.uid b/scripts/mobs/swamp/poison_shroom.gd.uid
+new file mode 100644
+index 0000000..012e0b9
+--- /dev/null
++++ b/scripts/mobs/swamp/poison_shroom.gd.uid
+@@ -0,0 +1 @@
++uid://oa75l4n3ei63
+diff --git a/scripts/mobs/swamp/rotten_treant.gd b/scripts/mobs/swamp/rotten_treant.gd
+new file mode 100644
+index 0000000..f37ac04
+--- /dev/null
++++ b/scripts/mobs/swamp/rotten_treant.gd
+@@ -0,0 +1,32 @@
++# FILE: rotten_treant.gd
++# PURPOSE: Lahat tungkol sa Rotten Treant (Mirefen, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Rotten Treant", "shape": "tree", "boss": false,
++	"color": Color("6a6a3a"), "tint": Color("6a6a3a"),
++	"sprite": preload("res://assets/mobs/tree.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/rotten_treant.gd.uid b/scripts/mobs/swamp/rotten_treant.gd.uid
+new file mode 100644
+index 0000000..08e535d
+--- /dev/null
++++ b/scripts/mobs/swamp/rotten_treant.gd.uid
+@@ -0,0 +1 @@
++uid://cmqb8lmm5u1tm
+diff --git a/scripts/mobs/swamp/swamp_hydra.gd b/scripts/mobs/swamp/swamp_hydra.gd
+new file mode 100644
+index 0000000..831e1d6
+--- /dev/null
++++ b/scripts/mobs/swamp/swamp_hydra.gd
+@@ -0,0 +1,32 @@
++# FILE: swamp_hydra.gd
++# PURPOSE: Lahat tungkol sa Swamp Hydra (Mirefen, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Swamp Hydra", "shape": "hydra", "boss": true,
++	"color": Color("2f8a70"), "tint": Color("2f8a70"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/swamp/swamp_hydra.gd.uid b/scripts/mobs/swamp/swamp_hydra.gd.uid
+new file mode 100644
+index 0000000..3ea4789
+--- /dev/null
++++ b/scripts/mobs/swamp/swamp_hydra.gd.uid
+@@ -0,0 +1 @@
++uid://cxtj4xvymrn2i
+diff --git a/scripts/mobs/volcano/ember_shroom.gd b/scripts/mobs/volcano/ember_shroom.gd
+new file mode 100644
+index 0000000..e1c8058
+--- /dev/null
++++ b/scripts/mobs/volcano/ember_shroom.gd
+@@ -0,0 +1,32 @@
++# FILE: ember_shroom.gd
++# PURPOSE: Lahat tungkol sa Ember Shroom (Emberfall, zone 3): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Ember Shroom", "shape": "shroom", "boss": false,
++	"color": Color("ff9a30"), "tint": Color("ff9a30"),
++	"sprite": preload("res://assets/mobs/shroom.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/ember_shroom.gd.uid b/scripts/mobs/volcano/ember_shroom.gd.uid
+new file mode 100644
+index 0000000..5b3c0c2
+--- /dev/null
++++ b/scripts/mobs/volcano/ember_shroom.gd.uid
+@@ -0,0 +1 @@
++uid://ns64d5ykium4
+diff --git a/scripts/mobs/volcano/fire_bat.gd b/scripts/mobs/volcano/fire_bat.gd
+new file mode 100644
+index 0000000..e223787
+--- /dev/null
++++ b/scripts/mobs/volcano/fire_bat.gd
+@@ -0,0 +1,32 @@
++# FILE: fire_bat.gd
++# PURPOSE: Lahat tungkol sa Fire Bat (Emberfall, zone 4): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Fire Bat", "shape": "flyer", "boss": false,
++	"color": Color("e04830"), "tint": Color("e04830"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/fire_bat.gd.uid b/scripts/mobs/volcano/fire_bat.gd.uid
+new file mode 100644
+index 0000000..79f7288
+--- /dev/null
++++ b/scripts/mobs/volcano/fire_bat.gd.uid
+@@ -0,0 +1 @@
++uid://dojro3t615ugj
+diff --git a/scripts/mobs/volcano/fire_imp.gd b/scripts/mobs/volcano/fire_imp.gd
+new file mode 100644
+index 0000000..0c4edc3
+--- /dev/null
++++ b/scripts/mobs/volcano/fire_imp.gd
+@@ -0,0 +1,32 @@
++# FILE: fire_imp.gd
++# PURPOSE: Lahat tungkol sa Fire Imp (Emberfall, zone 7): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Fire Imp", "shape": "humanoid", "boss": false,
++	"color": Color("ff5030"), "tint": Color("ff5030"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/fire_imp.gd.uid b/scripts/mobs/volcano/fire_imp.gd.uid
+new file mode 100644
+index 0000000..671b6ad
+--- /dev/null
++++ b/scripts/mobs/volcano/fire_imp.gd.uid
+@@ -0,0 +1 @@
++uid://denh6boyvy748
+diff --git a/scripts/mobs/volcano/fire_rat.gd b/scripts/mobs/volcano/fire_rat.gd
+new file mode 100644
+index 0000000..810b8ee
+--- /dev/null
++++ b/scripts/mobs/volcano/fire_rat.gd
+@@ -0,0 +1,32 @@
++# FILE: fire_rat.gd
++# PURPOSE: Lahat tungkol sa Fire Rat (Emberfall, zone 2): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Fire Rat", "shape": "rat", "boss": false,
++	"color": Color("d8482a"), "tint": Color("d8482a"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/fire_rat.gd.uid b/scripts/mobs/volcano/fire_rat.gd.uid
+new file mode 100644
+index 0000000..63089c1
+--- /dev/null
++++ b/scripts/mobs/volcano/fire_rat.gd.uid
+@@ -0,0 +1 @@
++uid://x7683dhoybqw
+diff --git a/scripts/mobs/volcano/hell_hound.gd b/scripts/mobs/volcano/hell_hound.gd
+new file mode 100644
+index 0000000..3177e82
+--- /dev/null
++++ b/scripts/mobs/volcano/hell_hound.gd
+@@ -0,0 +1,32 @@
++# FILE: hell_hound.gd
++# PURPOSE: Lahat tungkol sa Hell Hound (Emberfall, zone 5): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Hell Hound", "shape": "wolf", "boss": false,
++	"color": Color("8a2420"), "tint": Color("8a2420"),
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/hell_hound.gd.uid b/scripts/mobs/volcano/hell_hound.gd.uid
+new file mode 100644
+index 0000000..b9b8aa4
+--- /dev/null
++++ b/scripts/mobs/volcano/hell_hound.gd.uid
+@@ -0,0 +1 @@
++uid://b5lsvw3y3ti8w
+diff --git a/scripts/mobs/volcano/lava_golem.gd b/scripts/mobs/volcano/lava_golem.gd
+new file mode 100644
+index 0000000..e1cab82
+--- /dev/null
++++ b/scripts/mobs/volcano/lava_golem.gd
+@@ -0,0 +1,32 @@
++# FILE: lava_golem.gd
++# PURPOSE: Lahat tungkol sa Lava Golem (Emberfall, zone 8): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Lava Golem", "shape": "golem", "boss": false,
++	"color": Color("5a3430"), "tint": Color("5a3430"),
++	"sprite": preload("res://assets/mobs/humanoid.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/lava_golem.gd.uid b/scripts/mobs/volcano/lava_golem.gd.uid
+new file mode 100644
+index 0000000..2de4834
+--- /dev/null
++++ b/scripts/mobs/volcano/lava_golem.gd.uid
+@@ -0,0 +1 @@
++uid://sob08tf3ghiw
+diff --git a/scripts/mobs/volcano/lava_slime.gd b/scripts/mobs/volcano/lava_slime.gd
+new file mode 100644
+index 0000000..88e5008
+--- /dev/null
++++ b/scripts/mobs/volcano/lava_slime.gd
+@@ -0,0 +1,32 @@
++# FILE: lava_slime.gd
++# PURPOSE: Lahat tungkol sa Lava Slime (Emberfall, zone 1): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Lava Slime", "shape": "slime", "boss": false,
++	"color": Color("ff6a20"), "tint": Color("ff6a20"),
++	"sprite": preload("res://assets/mobs/slime.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/lava_slime.gd.uid b/scripts/mobs/volcano/lava_slime.gd.uid
+new file mode 100644
+index 0000000..bada4e3
+--- /dev/null
++++ b/scripts/mobs/volcano/lava_slime.gd.uid
+@@ -0,0 +1 @@
++uid://cr3tegka5evw0
+diff --git a/scripts/mobs/volcano/magma_boar.gd b/scripts/mobs/volcano/magma_boar.gd
+new file mode 100644
+index 0000000..a139f81
+--- /dev/null
++++ b/scripts/mobs/volcano/magma_boar.gd
+@@ -0,0 +1,32 @@
++# FILE: magma_boar.gd
++# PURPOSE: Lahat tungkol sa Magma Boar (Emberfall, zone 6): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Magma Boar", "shape": "boar", "boss": false,
++	"color": Color("b8401c"), "tint": Color("b8401c"),
++	"sprite": preload("res://assets/mobs/beast.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/magma_boar.gd.uid b/scripts/mobs/volcano/magma_boar.gd.uid
+new file mode 100644
+index 0000000..142874b
+--- /dev/null
++++ b/scripts/mobs/volcano/magma_boar.gd.uid
+@@ -0,0 +1 @@
++uid://cq8pxrqdg3d28
+diff --git a/scripts/mobs/volcano/young_drake.gd b/scripts/mobs/volcano/young_drake.gd
+new file mode 100644
+index 0000000..77fd8a1
+--- /dev/null
++++ b/scripts/mobs/volcano/young_drake.gd
+@@ -0,0 +1,32 @@
++# FILE: young_drake.gd
++# PURPOSE: Lahat tungkol sa Young Drake (Emberfall, zone 9 (mini boss)): stats, aggro, atake.
++# DEPENDS: mob.gd
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
++extends "res://scripts/mobs/mob.gd"
++
++const DATA := {
++	"name": "Young Drake", "shape": "flyer", "boss": true,
++	"color": Color("d82818"), "tint": Color("d82818"),
++	"sprite": preload("res://assets/mobs/flyer.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++}
++
++
++func _init() -> void:
++	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/mobs/volcano/young_drake.gd.uid b/scripts/mobs/volcano/young_drake.gd.uid
+new file mode 100644
+index 0000000..72ea682
+--- /dev/null
++++ b/scripts/mobs/volcano/young_drake.gd.uid
+@@ -0,0 +1 @@
++uid://cl1fke2n6c7y1
+diff --git a/scripts/mobs/wolf.gd b/scripts/mobs/wolf.gd
+index 5a91b39..9972871 100644
+--- a/scripts/mobs/wolf.gd
++++ b/scripts/mobs/wolf.gd
+@@ -1,11 +1,34 @@
+ # FILE: wolf.gd
+-# PURPOSE: Stats, spawn rule at kilos ng Wolf.
++# PURPOSE: Lahat tungkol sa Wolf (Greenvale, zone 5): stats, aggro, atake.
+ # DEPENDS: mob.gd
+-# VERSION: v2 | 2026-12-29 | stats ayon sa level ng mob
++# VERSION: v3 | 2026-12-30 | sariling stats, aggro, at atake
+ extends "res://scripts/mobs/mob.gd"
+ 
+-const DATA := {"name": "Wolf", "sprite": preload("res://assets/mobs/wolf.svg"), "mult": 1.2, "area": 2, "min_level": 6}
++const DATA := {
++	"name": "Wolf", "shape": "wolf", "boss": false,
++	"color": Color("9a9fb0"), "tint": Color.WHITE,
++	"sprite": preload("res://assets/mobs/wolf.svg"),
++	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	# Kilos
++	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"speed": 1.2,  # metro bawat segundo
++	"reach": 1.1,  # abot ng atake, metro
++	"cooldown": 1.5,  # segundo sa pagitan ng atake
++	# Sa ibang mundo (Elemental, Hells Gates, Heavens)
++	"area": 2, "min_level": 6, "world_mult": 1.2,
++}
+ 
+ 
+ func _init() -> void:
+ 	data = DATA
++
++
++# Kailan siya kusang lulusob.
++func wants_aggro(battle: Node) -> bool:
++	return near(battle, data.aggro)
++
++
++# Atake niya. Dito ilagay ang sariling skill.
++func attack_hero(battle: Node) -> void:
++	basic_attack(battle)
+diff --git a/scripts/offline_gain.gd b/scripts/offline_gain.gd
+index 3396126..c57efd8 100644
+--- a/scripts/offline_gain.gd
++++ b/scripts/offline_gain.gd
+@@ -29,7 +29,7 @@ static func result(away: int, mob: Dictionary, hero_atk: float, hero_hp: float,
+ 	if away < MIN_SECONDS:
+ 		return none
+ 	var fight := ceilf(mob.hp / hero_atk) * interval
+-	if mob.atk * fight / 1.5 >= hero_hp:  # 1.5 s ang pagitan ng atake ng mob
++	if mob.atk * fight / mob.get("cooldown", 1.5) >= hero_hp:  # dami ng tama habang nilalabanan
+ 		return none
+ 	var kills := int(mini(away, MAX_SECONDS) / (fight + WALK_SECONDS) * RATE)
+ 	return {"kills": kills, "xp": kills * int(mob.exp)}
+@@ -42,13 +42,13 @@ static func _mob_here(battle: Node) -> Dictionary:
+ 	var level: int = battle.level
+ 	if battle.world != 0:
+ 		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, battle.world, 0, level))
+-		info = allowed[0].DATA
++		info = Mob.other_world(allowed[0].DATA)
+ 	else:
+ 		var zone: int = battle._zone_of(battle.hero.position)
+ 		info = MobRoster.area(battle.continent, zone / 3)[zone % 3]
+ 		level = WorldData.area_levels(battle.continent, zone / 3)[zone % 3]
+ 	var mob := Mob.stats(info, level, power)
+-	mob.merge({"name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE)})
++	mob.merge({"cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE)})
+ 	return mob
+ 
+ 
+-- 
+2.43.0
+
+
+From 8589e8e4e51bf65b36e6d8b438ed4a7689e0ef5e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 05:08:08 +0800
+Subject: [PATCH 5/5] feat: Gold mula sa mobs, Gold at Diamond sa HUD
+
+- bawat mob script may sariling gold; kasama sa offline rewards
+- Diamond ay display lang muna (wala pang bilihan)
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TJtVSDVtGrxBTcqFi894MT
+---
+ assets/ui/icons/diamond.svg                |  1 +
+ assets/ui/icons/diamond.svg.import         | 46 ++++++++++++++++++++++
+ assets/ui/icons/gold.svg                   |  1 +
+ assets/ui/icons/gold.svg.import            | 46 ++++++++++++++++++++++
+ scripts/battle.gd                          | 34 ++++++++++++++++
+ scripts/mobs/desert/bandit.gd              |  2 +-
+ scripts/mobs/desert/cactus_imp.gd          |  2 +-
+ scripts/mobs/desert/desert_wolf.gd         |  2 +-
+ scripts/mobs/desert/mummy.gd               |  2 +-
+ scripts/mobs/desert/sand_lizard.gd         |  2 +-
+ scripts/mobs/desert/sand_slime.gd          |  2 +-
+ scripts/mobs/desert/scorpion.gd            |  2 +-
+ scripts/mobs/desert/scorpion_king.gd       |  2 +-
+ scripts/mobs/desert/vulture.gd             |  2 +-
+ scripts/mobs/earth/bee.gd                  |  2 +-
+ scripts/mobs/earth/goblin.gd               |  2 +-
+ scripts/mobs/earth/green_rat.gd            |  2 +-
+ scripts/mobs/earth/king_slime.gd           |  2 +-
+ scripts/mobs/earth/treant.gd               |  2 +-
+ scripts/mobs/earth/wild_boar.gd            |  2 +-
+ scripts/mobs/mob.gd                        |  4 +-
+ scripts/mobs/mushroom.gd                   |  2 +-
+ scripts/mobs/night_forest/dark_boar.gd     |  2 +-
+ scripts/mobs/night_forest/dire_wolf.gd     |  2 +-
+ scripts/mobs/night_forest/elder_treant.gd  |  2 +-
+ scripts/mobs/night_forest/forest_wraith.gd |  2 +-
+ scripts/mobs/night_forest/giant_moth.gd    |  2 +-
+ scripts/mobs/night_forest/glow_shroom.gd   |  2 +-
+ scripts/mobs/night_forest/night_rat.gd     |  2 +-
+ scripts/mobs/night_forest/night_stalker.gd |  2 +-
+ scripts/mobs/night_forest/shadow_slime.gd  |  2 +-
+ scripts/mobs/sky/cloud_slime.gd            |  2 +-
+ scripts/mobs/sky/harpy.gd                  |  2 +-
+ scripts/mobs/sky/puff_shroom.gd            |  2 +-
+ scripts/mobs/sky/ram_beast.gd              |  2 +-
+ scripts/mobs/sky/sky_hare.gd               |  2 +-
+ scripts/mobs/sky/sky_raider.gd             |  2 +-
+ scripts/mobs/sky/stone_sentinel.gd         |  2 +-
+ scripts/mobs/sky/storm_wolf.gd             |  2 +-
+ scripts/mobs/sky/thunder_roc.gd            |  2 +-
+ scripts/mobs/slime.gd                      |  2 +-
+ scripts/mobs/snow/frost_goblin.gd          |  2 +-
+ scripts/mobs/snow/frost_shroom.gd          |  2 +-
+ scripts/mobs/snow/ice_bat.gd               |  2 +-
+ scripts/mobs/snow/ice_golem.gd             |  2 +-
+ scripts/mobs/snow/ice_slime.gd             |  2 +-
+ scripts/mobs/snow/snow_hare.gd             |  2 +-
+ scripts/mobs/snow/snow_wolf.gd             |  2 +-
+ scripts/mobs/snow/tusk_boar.gd             |  2 +-
+ scripts/mobs/snow/yeti_chief.gd            |  2 +-
+ scripts/mobs/swamp/bog_frog.gd             |  2 +-
+ scripts/mobs/swamp/bog_hound.gd            |  2 +-
+ scripts/mobs/swamp/crocodile.gd            |  2 +-
+ scripts/mobs/swamp/lizardman.gd            |  2 +-
+ scripts/mobs/swamp/mosquito.gd             |  2 +-
+ scripts/mobs/swamp/mud_slime.gd            |  2 +-
+ scripts/mobs/swamp/poison_shroom.gd        |  2 +-
+ scripts/mobs/swamp/rotten_treant.gd        |  2 +-
+ scripts/mobs/swamp/swamp_hydra.gd          |  2 +-
+ scripts/mobs/volcano/ember_shroom.gd       |  2 +-
+ scripts/mobs/volcano/fire_bat.gd           |  2 +-
+ scripts/mobs/volcano/fire_imp.gd           |  2 +-
+ scripts/mobs/volcano/fire_rat.gd           |  2 +-
+ scripts/mobs/volcano/hell_hound.gd         |  2 +-
+ scripts/mobs/volcano/lava_golem.gd         |  2 +-
+ scripts/mobs/volcano/lava_slime.gd         |  2 +-
+ scripts/mobs/volcano/magma_boar.gd         |  2 +-
+ scripts/mobs/volcano/young_drake.gd        |  2 +-
+ scripts/mobs/wolf.gd                       |  2 +-
+ scripts/offline_gain.gd                    | 14 ++++---
+ 70 files changed, 203 insertions(+), 69 deletions(-)
+ create mode 100644 assets/ui/icons/diamond.svg
+ create mode 100644 assets/ui/icons/diamond.svg.import
+ create mode 100644 assets/ui/icons/gold.svg
+ create mode 100644 assets/ui/icons/gold.svg.import
+
+diff --git a/assets/ui/icons/diamond.svg b/assets/ui/icons/diamond.svg
+new file mode 100644
+index 0000000..6711354
+--- /dev/null
++++ b/assets/ui/icons/diamond.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M16 8h32l13 17-29 33L3 25z" fill="#6fd8ff" stroke="#14608a" stroke-width="5" stroke-linejoin="round"/><path d="M3 25h58M23 25l9 33 9-33-9-17z" fill="none" stroke="#14608a" stroke-width="3" stroke-linejoin="round"/></svg>
+diff --git a/assets/ui/icons/diamond.svg.import b/assets/ui/icons/diamond.svg.import
+new file mode 100644
+index 0000000..3f965ff
+--- /dev/null
++++ b/assets/ui/icons/diamond.svg.import
+@@ -0,0 +1,46 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://o0u1rh518g1a"
++path="res://.godot/imported/diamond.svg-297ec0551a47ee8a81d3e036f59546fb.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/ui/icons/diamond.svg"
++dest_files=["res://.godot/imported/diamond.svg-297ec0551a47ee8a81d3e036f59546fb.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/high_quality_mode=0
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++mipmaps/preserve_alpha_test_coverage=false
++mipmaps/alpha_test_threshold=0.5
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
++svg/scale=1.0
++editor/scale_with_editor_scale=false
++editor/convert_colors_with_editor_theme=false
+diff --git a/assets/ui/icons/gold.svg b/assets/ui/icons/gold.svg
+new file mode 100644
+index 0000000..7cc4898
+--- /dev/null
++++ b/assets/ui/icons/gold.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="28" fill="#ffcc33" stroke="#8a5a00" stroke-width="5"/><circle cx="32" cy="32" r="17" fill="none" stroke="#b97f00" stroke-width="5"/></svg>
+diff --git a/assets/ui/icons/gold.svg.import b/assets/ui/icons/gold.svg.import
+new file mode 100644
+index 0000000..c657c19
+--- /dev/null
++++ b/assets/ui/icons/gold.svg.import
+@@ -0,0 +1,46 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://u2knfmjd2erp"
++path="res://.godot/imported/gold.svg-390916422ce4f9e6c33d4aacb87eb129.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/ui/icons/gold.svg"
++dest_files=["res://.godot/imported/gold.svg-390916422ce4f9e6c33d4aacb87eb129.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/high_quality_mode=0
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++mipmaps/preserve_alpha_test_coverage=false
++mipmaps/alpha_test_threshold=0.5
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
++svg/scale=1.0
++editor/scale_with_editor_scale=false
++editor/convert_colors_with_editor_theme=false
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index e7495fb..b38f5b0 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -56,6 +56,10 @@ var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
+ var equip := {}  # slot -> pangalan ng gamit
+ var bag := []
+ var xp := 0
++var gold := 0
++var diamonds := 0  # palabas lang muna: sa server ito manggagaling, hindi sa save file
++var gold_text: Label
++var diamond_text: Label
+ var hero: Unit
+ var player_attack := PlayerAttack.new(self)
+ var target: Unit
+@@ -92,6 +96,7 @@ func _ready() -> void:
+ 	hero_name = save.get_value("player", "name", "Hero")
+ 	level = save.get_value(id, "level", 1)
+ 	xp = save.get_value(id, "xp", 0)
++	gold = save.get_value("player", "gold", 0)
+ 	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
+ 	continent = clampi(save.get_value("player", "continent", 0), 0, WorldData.CONTINENTS - 1)
+ 	level = mini(level, WorldData.MAX_LEVEL)
+@@ -216,6 +221,12 @@ func _build_ui() -> void:
+ 	var show_xp := func(): xp_text.text = "XP %d%%" % int(xp_bar.ratio * 100)
+ 	xp_bar.changed.connect(show_xp)
+ 	xp_bar.value_changed.connect(func(_value): show_xp.call())
++	var wallet := HBoxContainer.new()
++	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	wallet.add_theme_constant_override("separation", 6)
++	box.add_child(wallet)
++	gold_text = _money(wallet, "gold", Color("ffd84a"))
++	diamond_text = _money(wallet, "diamond", Color("8fe0ff"))
+ 
+ 	var settings := _button(ui, "Settings", Vector2.ZERO)
+ 	_pin(settings, 224)
+@@ -245,6 +256,24 @@ func _build_ui() -> void:
+ 	_refresh()
+ 
+ 
++# Icon at bilang ng isang currency.
++func _money(parent: Control, icon: String, tint: Color) -> Label:
++	var picture := TextureRect.new()
++	picture.texture = HudStyle.icon(icon)
++	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
++	picture.custom_minimum_size = Vector2(20, 20)
++	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
++	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	parent.add_child(picture)
++	var label := Label.new()
++	label.custom_minimum_size.x = 90
++	label.add_theme_font_size_override("font_size", 18)
++	label.add_theme_color_override("font_color", tint)
++	_outline(label)
++	parent.add_child(label)
++	return label
++
++
+ # Nakadikit sa kanang itaas; "right" = layo ng kanang gilid ng control.
+ func _pin(control: Control, right: float) -> void:
+ 	var box_size := control.size if control is Minimap else Vector2(136, 96)
+@@ -579,6 +608,8 @@ func _apply_stats() -> void:
+ 
+ func _refresh() -> void:
+ 	title.text = "%s   Lv %d %s" % [hero_name, level, HeroData.HEROES[id].name]
++	gold_text.text = str(gold)
++	diamond_text.text = str(diamonds)
+ 	hp_bar.max_value = hero.max_hp
+ 	hp_bar.value = hero.hp
+ 	var maxed := level >= WorldData.MAX_LEVEL  # puno ang bar sa max level
+@@ -814,6 +845,8 @@ func _reward(mob: Unit) -> void:
+ 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
+ 	tween.tween_callback(mob.queue_free)
+ 	_gain_xp(mob.exp_reward)
++	gold += mob.get_meta("gold")
++	_popup(mob.position + Vector3(0, -0.5, 0), "+%dg" % mob.get_meta("gold"), Color("ffd84a"))
+ 	_store()
+ 	_refresh()
+ 
+@@ -843,6 +876,7 @@ func _store() -> void:
+ 	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
+ 	save.set_value(id, "level", level)
+ 	save.set_value(id, "xp", xp)
++	save.set_value("player", "gold", gold)
+ 	save.set_value(id, "equip", equip)
+ 	save.set_value(id, "bag", bag)
+ 	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
+diff --git a/scripts/mobs/desert/bandit.gd b/scripts/mobs/desert/bandit.gd
+index b6ef4c3..95fbf24 100644
+--- a/scripts/mobs/desert/bandit.gd
++++ b/scripts/mobs/desert/bandit.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("a0503c"), "tint": Color("a0503c"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/cactus_imp.gd b/scripts/mobs/desert/cactus_imp.gd
+index b82b4b8..cbfc615 100644
+--- a/scripts/mobs/desert/cactus_imp.gd
++++ b/scripts/mobs/desert/cactus_imp.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("4f9a4a"), "tint": Color("4f9a4a"),
+ 	"sprite": preload("res://assets/mobs/tree.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/desert_wolf.gd b/scripts/mobs/desert/desert_wolf.gd
+index 16e2615..6661527 100644
+--- a/scripts/mobs/desert/desert_wolf.gd
++++ b/scripts/mobs/desert/desert_wolf.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("d0a060"), "tint": Color("d0a060"),
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/mummy.gd b/scripts/mobs/desert/mummy.gd
+index 2e3d7a9..668ea89 100644
+--- a/scripts/mobs/desert/mummy.gd
++++ b/scripts/mobs/desert/mummy.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("d8cfb0"), "tint": Color("d8cfb0"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/sand_lizard.gd b/scripts/mobs/desert/sand_lizard.gd
+index e227a8d..a3a0802 100644
+--- a/scripts/mobs/desert/sand_lizard.gd
++++ b/scripts/mobs/desert/sand_lizard.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("c8a850"), "tint": Color("c8a850"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/sand_slime.gd b/scripts/mobs/desert/sand_slime.gd
+index cb9b8ac..8dbb4aa 100644
+--- a/scripts/mobs/desert/sand_slime.gd
++++ b/scripts/mobs/desert/sand_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("e0c070"), "tint": Color("e0c070"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/scorpion.gd b/scripts/mobs/desert/scorpion.gd
+index 55a75de..89561a4 100644
+--- a/scripts/mobs/desert/scorpion.gd
++++ b/scripts/mobs/desert/scorpion.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("b5652f"), "tint": Color("b5652f"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/scorpion_king.gd b/scripts/mobs/desert/scorpion_king.gd
+index b049c31..08c0c8d 100644
+--- a/scripts/mobs/desert/scorpion_king.gd
++++ b/scripts/mobs/desert/scorpion_king.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("8a2f1f"), "tint": Color("8a2f1f"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/desert/vulture.gd b/scripts/mobs/desert/vulture.gd
+index 2a30408..befee18 100644
+--- a/scripts/mobs/desert/vulture.gd
++++ b/scripts/mobs/desert/vulture.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("8a6a5a"), "tint": Color("8a6a5a"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/earth/bee.gd b/scripts/mobs/earth/bee.gd
+index 3b1dc18..959a4aa 100644
+--- a/scripts/mobs/earth/bee.gd
++++ b/scripts/mobs/earth/bee.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("f2c230"), "tint": Color("f2c230"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/earth/goblin.gd b/scripts/mobs/earth/goblin.gd
+index 4875d01..98537e3 100644
+--- a/scripts/mobs/earth/goblin.gd
++++ b/scripts/mobs/earth/goblin.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6fae4a"), "tint": Color("6fae4a"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/earth/green_rat.gd b/scripts/mobs/earth/green_rat.gd
+index 4a9b46e..9daa328 100644
+--- a/scripts/mobs/earth/green_rat.gd
++++ b/scripts/mobs/earth/green_rat.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("7a9e5a"), "tint": Color("7a9e5a"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/earth/king_slime.gd b/scripts/mobs/earth/king_slime.gd
+index d61329d..22d72f5 100644
+--- a/scripts/mobs/earth/king_slime.gd
++++ b/scripts/mobs/earth/king_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("4fc8a0"), "tint": Color("4fc8a0"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/earth/treant.gd b/scripts/mobs/earth/treant.gd
+index b500e84..adc2c4b 100644
+--- a/scripts/mobs/earth/treant.gd
++++ b/scripts/mobs/earth/treant.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6b8f3a"), "tint": Color("6b8f3a"),
+ 	"sprite": preload("res://assets/mobs/tree.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/earth/wild_boar.gd b/scripts/mobs/earth/wild_boar.gd
+index 209dfe0..1a0b580 100644
+--- a/scripts/mobs/earth/wild_boar.gd
++++ b/scripts/mobs/earth/wild_boar.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("8a5a3a"), "tint": Color("8a5a3a"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/mob.gd b/scripts/mobs/mob.gd
+index e4a1c6d..c98fde3 100644
+--- a/scripts/mobs/mob.gd
++++ b/scripts/mobs/mob.gd
+@@ -7,13 +7,14 @@ extends "res://scripts/unit.gd"
+ var data := {}  # DATA ng mismong mob script
+ 
+ 
+-# HP, atake, at EXP ayon sa level. hp/atk/exp/mult = galing sa script ng mob, power = lakas ng mundo.
++# HP, atake, EXP, at Gold ayon sa level. hp/atk/exp/gold/mult = galing sa script ng mob, power = lakas ng mundo.
+ static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
+ 	var strength: float = info.mult * power
+ 	return {
+ 		"hp": info.hp * (1.0 + 0.12 * (level - 1)) * strength,
+ 		"atk": info.atk * (1.0 + 0.10 * (level - 1)) * strength,
+ 		"exp": roundi(roundi((40 + (level - 1) * 30) / 20.0 * strength) * info.exp),
++		"gold": roundi(roundi((1.0 + level * 0.5) * strength) * info.gold),
+ 	}
+ 
+ 
+@@ -50,6 +51,7 @@ func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
+ 	setup(data.name, values.hp, values.atk, data)
+ 	exp_reward = values.exp
+ 	set_meta("title", title)
++	set_meta("gold", values.gold)
+ 	set_meta("sprite", data.sprite)
+ 	set_meta("tint", data.get("tint", Color.WHITE))
+ 	set_meta("boss", data.get("boss", false))
+diff --git a/scripts/mobs/mushroom.gd b/scripts/mobs/mushroom.gd
+index c0e13b7..cf54512 100644
+--- a/scripts/mobs/mushroom.gd
++++ b/scripts/mobs/mushroom.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("d9574a"), "tint": Color.WHITE,
+ 	"sprite": preload("res://assets/mobs/shroom.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/dark_boar.gd b/scripts/mobs/night_forest/dark_boar.gd
+index 6b4904e..41e8246 100644
+--- a/scripts/mobs/night_forest/dark_boar.gd
++++ b/scripts/mobs/night_forest/dark_boar.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("3c3248"), "tint": Color("3c3248"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/dire_wolf.gd b/scripts/mobs/night_forest/dire_wolf.gd
+index 8f778f2..64b046a 100644
+--- a/scripts/mobs/night_forest/dire_wolf.gd
++++ b/scripts/mobs/night_forest/dire_wolf.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("44485c"), "tint": Color("44485c"),
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/elder_treant.gd b/scripts/mobs/night_forest/elder_treant.gd
+index 6875a86..9a1242e 100644
+--- a/scripts/mobs/night_forest/elder_treant.gd
++++ b/scripts/mobs/night_forest/elder_treant.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("2f5a4a"), "tint": Color("2f5a4a"),
+ 	"sprite": preload("res://assets/mobs/tree.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/forest_wraith.gd b/scripts/mobs/night_forest/forest_wraith.gd
+index a6bf655..96cedc1 100644
+--- a/scripts/mobs/night_forest/forest_wraith.gd
++++ b/scripts/mobs/night_forest/forest_wraith.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("8ad0c8"), "tint": Color("8ad0c8"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/giant_moth.gd b/scripts/mobs/night_forest/giant_moth.gd
+index d3f101c..793a4f0 100644
+--- a/scripts/mobs/night_forest/giant_moth.gd
++++ b/scripts/mobs/night_forest/giant_moth.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("b8a0d8"), "tint": Color("b8a0d8"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/glow_shroom.gd b/scripts/mobs/night_forest/glow_shroom.gd
+index 8bb9b3a..f061d49 100644
+--- a/scripts/mobs/night_forest/glow_shroom.gd
++++ b/scripts/mobs/night_forest/glow_shroom.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("60e0c0"), "tint": Color("60e0c0"),
+ 	"sprite": preload("res://assets/mobs/shroom.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/night_rat.gd b/scripts/mobs/night_forest/night_rat.gd
+index a2631e6..f34c7d2 100644
+--- a/scripts/mobs/night_forest/night_rat.gd
++++ b/scripts/mobs/night_forest/night_rat.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("4a4a6a"), "tint": Color("4a4a6a"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/night_stalker.gd b/scripts/mobs/night_forest/night_stalker.gd
+index 62fc79c..9fdc959 100644
+--- a/scripts/mobs/night_forest/night_stalker.gd
++++ b/scripts/mobs/night_forest/night_stalker.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("36305a"), "tint": Color("36305a"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/night_forest/shadow_slime.gd b/scripts/mobs/night_forest/shadow_slime.gd
+index 63165b5..381aaa6 100644
+--- a/scripts/mobs/night_forest/shadow_slime.gd
++++ b/scripts/mobs/night_forest/shadow_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("5a4a8a"), "tint": Color("5a4a8a"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/cloud_slime.gd b/scripts/mobs/sky/cloud_slime.gd
+index 8a6f40b..9d32b3a 100644
+--- a/scripts/mobs/sky/cloud_slime.gd
++++ b/scripts/mobs/sky/cloud_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("f0f4ff"), "tint": Color("f0f4ff"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/harpy.gd b/scripts/mobs/sky/harpy.gd
+index 76e9572..c51bb31 100644
+--- a/scripts/mobs/sky/harpy.gd
++++ b/scripts/mobs/sky/harpy.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("e8a8c0"), "tint": Color("e8a8c0"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/puff_shroom.gd b/scripts/mobs/sky/puff_shroom.gd
+index 28290aa..3f9a4b7 100644
+--- a/scripts/mobs/sky/puff_shroom.gd
++++ b/scripts/mobs/sky/puff_shroom.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("ffc8e0"), "tint": Color("ffc8e0"),
+ 	"sprite": preload("res://assets/mobs/shroom.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/ram_beast.gd b/scripts/mobs/sky/ram_beast.gd
+index 66a3b5a..b197eaf 100644
+--- a/scripts/mobs/sky/ram_beast.gd
++++ b/scripts/mobs/sky/ram_beast.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("e8dcc0"), "tint": Color("e8dcc0"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/sky_hare.gd b/scripts/mobs/sky/sky_hare.gd
+index 7bb5e26..37061b7 100644
+--- a/scripts/mobs/sky/sky_hare.gd
++++ b/scripts/mobs/sky/sky_hare.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("cfe8ff"), "tint": Color("cfe8ff"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/sky_raider.gd b/scripts/mobs/sky/sky_raider.gd
+index b546648..0a2648d 100644
+--- a/scripts/mobs/sky/sky_raider.gd
++++ b/scripts/mobs/sky/sky_raider.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("5090d0"), "tint": Color("5090d0"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/stone_sentinel.gd b/scripts/mobs/sky/stone_sentinel.gd
+index 0db1148..c68542c 100644
+--- a/scripts/mobs/sky/stone_sentinel.gd
++++ b/scripts/mobs/sky/stone_sentinel.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("b0b0b8"), "tint": Color("b0b0b8"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/storm_wolf.gd b/scripts/mobs/sky/storm_wolf.gd
+index 6e6b615..b08df06 100644
+--- a/scripts/mobs/sky/storm_wolf.gd
++++ b/scripts/mobs/sky/storm_wolf.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6a80c8"), "tint": Color("6a80c8"),
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/sky/thunder_roc.gd b/scripts/mobs/sky/thunder_roc.gd
+index 7c0902d..06b8791 100644
+--- a/scripts/mobs/sky/thunder_roc.gd
++++ b/scripts/mobs/sky/thunder_roc.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("ffd030"), "tint": Color("ffd030"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/slime.gd b/scripts/mobs/slime.gd
+index 065c20a..28ba299 100644
+--- a/scripts/mobs/slime.gd
++++ b/scripts/mobs/slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("7fd36b"), "tint": Color.WHITE,
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/frost_goblin.gd b/scripts/mobs/snow/frost_goblin.gd
+index 03b1125..6a36e2f 100644
+--- a/scripts/mobs/snow/frost_goblin.gd
++++ b/scripts/mobs/snow/frost_goblin.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6fc0c8"), "tint": Color("6fc0c8"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/frost_shroom.gd b/scripts/mobs/snow/frost_shroom.gd
+index 8e3f20f..f21a02e 100644
+--- a/scripts/mobs/snow/frost_shroom.gd
++++ b/scripts/mobs/snow/frost_shroom.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6fb8e8"), "tint": Color("6fb8e8"),
+ 	"sprite": preload("res://assets/mobs/shroom.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/ice_bat.gd b/scripts/mobs/snow/ice_bat.gd
+index 26eb4ce..c886d42 100644
+--- a/scripts/mobs/snow/ice_bat.gd
++++ b/scripts/mobs/snow/ice_bat.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("8fb0d8"), "tint": Color("8fb0d8"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/ice_golem.gd b/scripts/mobs/snow/ice_golem.gd
+index 3c06263..fbb0224 100644
+--- a/scripts/mobs/snow/ice_golem.gd
++++ b/scripts/mobs/snow/ice_golem.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("9fd4f0"), "tint": Color("9fd4f0"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/ice_slime.gd b/scripts/mobs/snow/ice_slime.gd
+index be605e3..fbf62be 100644
+--- a/scripts/mobs/snow/ice_slime.gd
++++ b/scripts/mobs/snow/ice_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("a8e4ff"), "tint": Color("a8e4ff"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/snow_hare.gd b/scripts/mobs/snow/snow_hare.gd
+index f5c94ed..90d240f 100644
+--- a/scripts/mobs/snow/snow_hare.gd
++++ b/scripts/mobs/snow/snow_hare.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("f0f4ff"), "tint": Color("f0f4ff"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/snow_wolf.gd b/scripts/mobs/snow/snow_wolf.gd
+index b280edb..d2794b9 100644
+--- a/scripts/mobs/snow/snow_wolf.gd
++++ b/scripts/mobs/snow/snow_wolf.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("e8eef8"), "tint": Color("e8eef8"),
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/tusk_boar.gd b/scripts/mobs/snow/tusk_boar.gd
+index 65f60a9..a0e6ff0 100644
+--- a/scripts/mobs/snow/tusk_boar.gd
++++ b/scripts/mobs/snow/tusk_boar.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("b8c0d0"), "tint": Color("b8c0d0"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/snow/yeti_chief.gd b/scripts/mobs/snow/yeti_chief.gd
+index c1142b7..3a137a6 100644
+--- a/scripts/mobs/snow/yeti_chief.gd
++++ b/scripts/mobs/snow/yeti_chief.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("dfefff"), "tint": Color("dfefff"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/bog_frog.gd b/scripts/mobs/swamp/bog_frog.gd
+index a671706..6b78c48 100644
+--- a/scripts/mobs/swamp/bog_frog.gd
++++ b/scripts/mobs/swamp/bog_frog.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("5f9a3a"), "tint": Color("5f9a3a"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/bog_hound.gd b/scripts/mobs/swamp/bog_hound.gd
+index 2d3c3cd..01559f4 100644
+--- a/scripts/mobs/swamp/bog_hound.gd
++++ b/scripts/mobs/swamp/bog_hound.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("5a6a48"), "tint": Color("5a6a48"),
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/crocodile.gd b/scripts/mobs/swamp/crocodile.gd
+index 0b2c75b..844533a 100644
+--- a/scripts/mobs/swamp/crocodile.gd
++++ b/scripts/mobs/swamp/crocodile.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("3f7a3a"), "tint": Color("3f7a3a"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/lizardman.gd b/scripts/mobs/swamp/lizardman.gd
+index 1dcc29f..16d508f 100644
+--- a/scripts/mobs/swamp/lizardman.gd
++++ b/scripts/mobs/swamp/lizardman.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("4a9a68"), "tint": Color("4a9a68"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/mosquito.gd b/scripts/mobs/swamp/mosquito.gd
+index d2ff8de..e3edd7c 100644
+--- a/scripts/mobs/swamp/mosquito.gd
++++ b/scripts/mobs/swamp/mosquito.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6a7a5a"), "tint": Color("6a7a5a"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/mud_slime.gd b/scripts/mobs/swamp/mud_slime.gd
+index a8921f6..0777aec 100644
+--- a/scripts/mobs/swamp/mud_slime.gd
++++ b/scripts/mobs/swamp/mud_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("7a6040"), "tint": Color("7a6040"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/poison_shroom.gd b/scripts/mobs/swamp/poison_shroom.gd
+index 9217d41..ae754c3 100644
+--- a/scripts/mobs/swamp/poison_shroom.gd
++++ b/scripts/mobs/swamp/poison_shroom.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("9a4fc0"), "tint": Color("9a4fc0"),
+ 	"sprite": preload("res://assets/mobs/shroom.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/rotten_treant.gd b/scripts/mobs/swamp/rotten_treant.gd
+index f37ac04..cb0ebfa 100644
+--- a/scripts/mobs/swamp/rotten_treant.gd
++++ b/scripts/mobs/swamp/rotten_treant.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("6a6a3a"), "tint": Color("6a6a3a"),
+ 	"sprite": preload("res://assets/mobs/tree.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/swamp/swamp_hydra.gd b/scripts/mobs/swamp/swamp_hydra.gd
+index 831e1d6..9f58ca4 100644
+--- a/scripts/mobs/swamp/swamp_hydra.gd
++++ b/scripts/mobs/swamp/swamp_hydra.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("2f8a70"), "tint": Color("2f8a70"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/ember_shroom.gd b/scripts/mobs/volcano/ember_shroom.gd
+index e1c8058..f3bca83 100644
+--- a/scripts/mobs/volcano/ember_shroom.gd
++++ b/scripts/mobs/volcano/ember_shroom.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("ff9a30"), "tint": Color("ff9a30"),
+ 	"sprite": preload("res://assets/mobs/shroom.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/fire_bat.gd b/scripts/mobs/volcano/fire_bat.gd
+index e223787..fff4a93 100644
+--- a/scripts/mobs/volcano/fire_bat.gd
++++ b/scripts/mobs/volcano/fire_bat.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("e04830"), "tint": Color("e04830"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/fire_imp.gd b/scripts/mobs/volcano/fire_imp.gd
+index 0c4edc3..3775301 100644
+--- a/scripts/mobs/volcano/fire_imp.gd
++++ b/scripts/mobs/volcano/fire_imp.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("ff5030"), "tint": Color("ff5030"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/fire_rat.gd b/scripts/mobs/volcano/fire_rat.gd
+index 810b8ee..f2531ca 100644
+--- a/scripts/mobs/volcano/fire_rat.gd
++++ b/scripts/mobs/volcano/fire_rat.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("d8482a"), "tint": Color("d8482a"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/hell_hound.gd b/scripts/mobs/volcano/hell_hound.gd
+index 3177e82..fa75ecd 100644
+--- a/scripts/mobs/volcano/hell_hound.gd
++++ b/scripts/mobs/volcano/hell_hound.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("8a2420"), "tint": Color("8a2420"),
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/lava_golem.gd b/scripts/mobs/volcano/lava_golem.gd
+index e1cab82..d9ca1b3 100644
+--- a/scripts/mobs/volcano/lava_golem.gd
++++ b/scripts/mobs/volcano/lava_golem.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("5a3430"), "tint": Color("5a3430"),
+ 	"sprite": preload("res://assets/mobs/humanoid.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/lava_slime.gd b/scripts/mobs/volcano/lava_slime.gd
+index 88e5008..c273f72 100644
+--- a/scripts/mobs/volcano/lava_slime.gd
++++ b/scripts/mobs/volcano/lava_slime.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("ff6a20"), "tint": Color("ff6a20"),
+ 	"sprite": preload("res://assets/mobs/slime.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.0,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/magma_boar.gd b/scripts/mobs/volcano/magma_boar.gd
+index a139f81..2b8bcf8 100644
+--- a/scripts/mobs/volcano/magma_boar.gd
++++ b/scripts/mobs/volcano/magma_boar.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("b8401c"), "tint": Color("b8401c"),
+ 	"sprite": preload("res://assets/mobs/beast.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.2,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/volcano/young_drake.gd b/scripts/mobs/volcano/young_drake.gd
+index 77fd8a1..dc08771 100644
+--- a/scripts/mobs/volcano/young_drake.gd
++++ b/scripts/mobs/volcano/young_drake.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("d82818"), "tint": Color("d82818"),
+ 	"sprite": preload("res://assets/mobs/flyer.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 120.0, "atk": 6.0, "exp": 4.0, "mult": 1.3,
++	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/mobs/wolf.gd b/scripts/mobs/wolf.gd
+index 9972871..65bb13e 100644
+--- a/scripts/mobs/wolf.gd
++++ b/scripts/mobs/wolf.gd
+@@ -9,7 +9,7 @@ const DATA := {
+ 	"color": Color("9a9fb0"), "tint": Color.WHITE,
+ 	"sprite": preload("res://assets/mobs/wolf.svg"),
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+-	"hp": 40.0, "atk": 4.0, "exp": 1.0, "mult": 1.1,
++	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+ 	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+ 	"speed": 1.2,  # metro bawat segundo
+diff --git a/scripts/offline_gain.gd b/scripts/offline_gain.gd
+index c57efd8..4700292 100644
+--- a/scripts/offline_gain.gd
++++ b/scripts/offline_gain.gd
+@@ -23,16 +23,16 @@ const MIN_SECONDS := 60  # mas maikli dito ay walang reward
+ const WALK_SECONDS := 2.0  # paghanap at paglapit sa susunod na mob
+ 
+ 
+-# Ilang mob at XP sa loob ng "away" na segundo. Zero kung hindi kayang talunin ang mob.
++# Ilang mob, XP, at Gold sa loob ng "away" na segundo. Zero kung hindi kayang talunin ang mob.
+ static func result(away: int, mob: Dictionary, hero_atk: float, hero_hp: float, interval: float) -> Dictionary:
+-	var none := {"kills": 0, "xp": 0}
++	var none := {"kills": 0, "xp": 0, "gold": 0}
+ 	if away < MIN_SECONDS:
+ 		return none
+ 	var fight := ceilf(mob.hp / hero_atk) * interval
+ 	if mob.atk * fight / mob.get("cooldown", 1.5) >= hero_hp:  # dami ng tama habang nilalabanan
+ 		return none
+ 	var kills := int(mini(away, MAX_SECONDS) / (fight + WALK_SECONDS) * RATE)
+-	return {"kills": kills, "xp": kills * int(mob.exp)}
++	return {"kills": kills, "xp": kills * int(mob.exp), "gold": kills * int(mob.get("gold", 0))}
+ 
+ 
+ # Stats, pangalan, at icon ng mob sa kinalalagyan ng hero.
+@@ -55,12 +55,15 @@ static func _mob_here(battle: Node) -> Dictionary:
+ static func apply(battle: Node) -> void:
+ 	var now := int(Time.get_unix_time_from_system())
+ 	var away: int = now - int(battle.save.get_value(battle.id, "seen", now))
+-	if not battle.auto or battle.level >= WorldData.MAX_LEVEL or away < MIN_SECONDS:
++	if not battle.auto or away < MIN_SECONDS:
+ 		return
+ 	var interval: float = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
+ 	var mob := _mob_here(battle)
+ 	var gain := result(away, mob, battle.hero.atk, battle.hero.max_hp, interval)
+ 	var before: int = battle.level
++	if before >= WorldData.MAX_LEVEL:
++		gain.xp = 0  # Gold na lang sa max level
++	battle.gold += gain.gold
+ 	battle._gain_xp(gain.xp)
+ 	battle._store()  # bagong "seen", para hindi maulit ang reward
+ 	battle._refresh()
+@@ -127,7 +130,8 @@ static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: D
+ 		tiles.add_theme_constant_override("separation", 14)
+ 		column.add_child(tiles)
+ 		counts.append([_tile(tiles, "MOBS DEFEATED", Color("ff8a7a")), gain.kills, ""])
+-		counts.append([_tile(tiles, "XP GAINED", Color("ffd84a")), gain.xp, "+"])
++		counts.append([_tile(tiles, "XP GAINED", Color("8fe0ff")), gain.xp, "+"])
++		counts.append([_tile(tiles, "GOLD", Color("ffd84a")), gain.gold, "+"])
+ 		var leveled: bool = battle.level > before
+ 		var text := "LEVEL UP!  %d > %d" % [before, battle.level] if leveled else "Level %d" % battle.level
+ 		_label(column, text, 30 if leveled else 24, Color("7dff8a") if leveled else Color.WHITE)
+-- 
+2.43.0
+

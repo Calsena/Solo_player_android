@@ -23,6 +23,9 @@ func turn(delta: float, stick: Vector2) -> void:
 		battle.target = null
 		if battle.auto or battle.controls.attacking:
 			for mob in battle.mobs:
+				# Auto sa Earth: sa zone lang ng hero (o mob na umaatake) para hindi lumipat ng zone.
+				if battle.world == 0 and not battle.controls.attacking and not mob.angry and battle._zone_of(mob.position) != battle._zone_of(battle.hero.position):
+					continue
 				if not battle.target or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(battle.target.position):
 					battle.target = mob
 	if not battle.target or not (battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
