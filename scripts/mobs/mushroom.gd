@@ -1,10 +1,10 @@
 # FILE: mushroom.gd
 # PURPOSE: Stats, spawn rule at kilos ng Mushroom.
 # DEPENDS: mob.gd
-# VERSION: v1 | 2026-12-29 | bago
+# VERSION: v2 | 2026-12-29 | stats ayon sa level ng mob
 extends "res://scripts/mobs/mob.gd"
 
-const DATA := {"name": "Mushroom", "sprite": preload("res://assets/mobs/shroom.svg"), "hp": 70, "atk": 7, "exp": 22, "area": 1, "min_level": 3}
+const DATA := {"name": "Mushroom", "sprite": preload("res://assets/mobs/shroom.svg"), "mult": 1.1, "area": 1, "min_level": 3}
 
 
 func _init() -> void:

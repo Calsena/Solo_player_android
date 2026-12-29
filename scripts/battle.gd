@@ -22,6 +22,7 @@ const PAN_LIMIT := 15.0  # metro na puwedeng ilayo ng camera sa hero
 const DRAG_START := 16.0  # pixel bago ituring na drag ang pindot
 const Controls := preload("res://scripts/controls.gd")
 const MobData := preload("res://scripts/mob_data.gd")
+const MobRoster := preload("res://scripts/mob_roster.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
 const TacticalMap := preload("res://scripts/tactical_map.gd")
@@ -93,6 +94,13 @@ func _ready() -> void:
 	xp = save.get_value(id, "xp", 0)
 	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
 	continent = clampi(save.get_value("player", "continent", 0), 0, WorldData.CONTINENTS - 1)
+	level = mini(level, WorldData.MAX_LEVEL)
+	if level == WorldData.MAX_LEVEL:
+		xp = 0
+	# Lumang save: kung naka-lock na ang kontinente, ilipat sa pinakamataas na bukas.
+	if continent > WorldData.highest_continent(level):
+		continent = WorldData.highest_continent(level)
+		save.set_value("player", "continent", continent)
 	if not WorldData.is_open(world):  # tapos na ang event habang wala ang player
 		world = 0
 		save.set_value("player", "world", world)
@@ -546,7 +554,7 @@ func _button(parent: Node, text: String, pos: Vector2) -> Button:
 
 
 func _need_xp() -> int:
-	return 40 + (level - 1) * 30
+	return (40 + (level - 1) * 30) << ((level - 1) / 100)  # x2 kada 100 levels
 
 
 func _apply_stats() -> void:
@@ -562,16 +570,28 @@ func _refresh() -> void:
 	title.text = "%s   Lv %d %s" % [hero_name, level, HeroData.HEROES[id].name]
 	hp_bar.max_value = hero.max_hp
 	hp_bar.value = hero.hp
-	xp_bar.max_value = _need_xp()
-	xp_bar.value = xp
+	var maxed := level >= WorldData.MAX_LEVEL  # puno ang bar sa max level
+	xp_bar.max_value = 1 if maxed else _need_xp()
+	xp_bar.value = 1 if maxed else xp
 
 
 func _spawn() -> void:
 	var at := Mob.spawn_point(self)
 	var area := _area_of(at) if world == 0 else 0
-	var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, world, area, level))
-	var picked: Mob = allowed[0 if world == 0 else randi() % allowed.size()].new()
-	picked.spawn(self, at, WorldData.place(world, continent).power)
+	var picked: Mob
+	var mob_level := level
+	if world == 0:  # 9 mobs sa Earth; may sariling level ang bawat isa
+		var choices := MobRoster.area(continent, area)
+		if mobs.any(func(mob): return mob.get_meta("boss")):  # isang mini boss lang sabay
+			choices = choices.filter(func(info): return not info.boss)
+		var info: Dictionary = choices.pick_random()
+		mob_level = WorldData.area_levels(continent, area)[MobRoster.area(continent, area).map(func(e): return e.name).find(info.name)]
+		picked = Mob.new()
+		picked.data = info
+	else:  # ibang mundo: tatlong dating mob, kasing-level ng hero
+		var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, world, area, level))
+		picked = allowed.pick_random().new()
+	picked.spawn(self, at, mob_level, WorldData.place(world, continent).power)
 
 
 func _add_unit(unit: Unit) -> void:
@@ -778,12 +798,15 @@ func _reward(mob: Unit) -> void:
 	var tween := mob.create_tween()
 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.tween_callback(mob.queue_free)
-	xp += mob.exp_reward
-	while xp >= _need_xp():
+	if level < WorldData.MAX_LEVEL:
+		xp += mob.exp_reward
+	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
 		xp -= _need_xp()
 		level += 1
 		_apply_stats()
 		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!", Color("ffd84a"))
+		if level == WorldData.MAX_LEVEL:
+			xp = 0
 	_store()
 	_refresh()
 

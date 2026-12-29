@@ -1,10 +1,21 @@
 # FILE: mob.gd
 # PURPOSE: Base ng lahat ng mob: stats, spawn, paghabol at pag-atake sa hero.
 # DEPENDS: unit.gd
-# VERSION: v1 | 2026-12-29 | bago
+# VERSION: v2 | 2026-12-29 | stats ayon sa level ng mob, mini boss
 extends "res://scripts/unit.gd"
 
 var data := {}  # DATA ng mismong mob script
+
+
+# HP, atake, at EXP ayon sa level. mult = lakas ng uri ng mob, power = lakas ng mundo.
+static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
+	var strength: float = info.mult * power
+	var boss: bool = info.get("boss", false)
+	return {
+		"hp": 40.0 * (1.0 + 0.12 * (level - 1)) * strength * (3.0 if boss else 1.0),
+		"atk": 4.0 * (1.0 + 0.10 * (level - 1)) * strength * (1.5 if boss else 1.0),
+		"exp": roundi((40 + (level - 1) * 30) / 20.0 * strength) * (4 if boss else 1),
+	}
 
 
 # Saan lalabas: malapit sa hero, at sa Earth ay sa parehong area.
@@ -25,14 +36,19 @@ static func can_spawn(rule: Dictionary, world: int, area: int, level: int) -> bo
 	return rule.area == area if world == 0 else level >= rule.min_level
 
 
-func spawn(battle: Node, at: Vector3, power: float) -> void:
-	setup(data.name, data.hp * power, data.atk * power)
-	exp_reward = roundi(data.exp * power)
-	set_meta("title", data.name)
+func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
+	var values := stats(data, level, power)
+	var title := "%s Lv %d" % [data.name, level]
+	setup(data.name, values.hp, values.atk, data)
+	exp_reward = values.exp
+	set_meta("title", title)
+	set_meta("sprite", data.sprite)
+	set_meta("tint", data.get("tint", Color.WHITE))
+	set_meta("boss", data.get("boss", false))
 	position = at
 	battle._add_unit(self)
 	face(battle.hero.position)
-	battle._tag(self, data.name, Color("ffd0c8"))
+	battle._tag(self, title, Color("ffd0c8"))
 	battle.mobs.append(self)
 
 

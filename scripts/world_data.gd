@@ -79,8 +79,32 @@ static func is_open(world: int, today := Time.get_date_dict_from_system()) -> bo
 	return not date.is_empty() and _day_key(date) == _day_key(today)
 
 
+const MAX_LEVEL := 500
+
+
 static func continent_level(i: int) -> int:
-	return maxi(i * 5, 1)  # 1, 5, 10, ... 160
+	return i * MAX_LEVEL / CONTINENTS + 1  # 1, 16, 31, ... 485
+
+
+static func continent_last_level(i: int) -> int:
+	return continent_level(i + 1) - 1 if i + 1 < CONTINENTS else MAX_LEVEL
+
+
+# Pinakamataas na kontinenteng bukas na sa level na ito.
+static func highest_continent(level: int) -> int:
+	var i := 0
+	while i + 1 < CONTINENTS and level >= continent_level(i + 1):
+		i += 1
+	return i
+
+
+# Level ng mga mob sa isang area: gitna = 0, kanluran = 1, silangan = 2.
+static func area_levels(continent: int, area: int) -> Array:
+	var first := continent_level(continent)
+	var levels: Array = [[0, 1, 2], [3, 5, 7], [9, 11]][area].map(func(offset): return first + offset)
+	if area == 2:
+		levels.append(continent_last_level(continent))
+	return levels
 
 
 # Ang lugar na lalaruin: kontinente kung Earth, kung hindi ay ang mundo mismo.
@@ -90,5 +114,5 @@ static func place(world: int, continent: int) -> Dictionary:
 	var area: Dictionary = THEMES[continent % THEMES.size()].duplicate()
 	area.name = "Continent %d" % (continent + 1)
 	area.level = continent_level(continent)
-	area.power = 1.0 + continent * 0.4
+	area.power = 1.0  # sa level ng mob na galing ang lakas
 	return area

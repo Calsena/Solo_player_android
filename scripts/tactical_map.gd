@@ -13,7 +13,8 @@ const PANEL := Color("18263d")
 const GOLD := Color("d9c08a")
 const MUTED := Color("9fb0c8")
 const GROUND := [Color("6fa552"), Color("7d5a86"), Color("8a7357")]  # gitna, kanluran, silangan
-const ZONES := ["Slime Meadow", "Mushroom Grove", "Wolf Ridge"]
+const ZONES := ["Slime Meadow", "Wolf Ridge", "Goblin Woods"]  # Continent 1
+const SIDES := ["Central Grounds", "West Grounds", "East Grounds"]
 # Pwesto ng mga kawan sa mapa, hinati sa kalahati ng mapa (-1 hanggang 1).
 const PACKS := [
 	[Vector2(-0.19, 0.11), Vector2(0.18, 0.17), Vector2(0.14, -0.08)],
@@ -21,7 +22,8 @@ const PACKS := [
 	[Vector2(0.72, -0.44), Vector2(0.38, 0.56), Vector2(0.76, 0.42)],
 ]
 # Palabas lang muna: wala pang quest system (walang bilang at pabuya).
-const QUEST := {"name": "Spore Cleanup", "at": Vector2(-0.56, -0.16), "area": 1}
+const Mob := preload("res://scripts/mobs/mob.gd")
+const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.0, 0.22), "area": 0}  # nasa gitna ang Mushroom
 
 var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
 var quest_card := Rect2(16, 96, 240, 164)
@@ -216,15 +218,12 @@ func _draw_zoom() -> void:
 	if ((gate - here) / REACH).abs() <= Vector2.ONE:
 		board.draw_rect(Rect2(_near(gate) + Vector2(-7, -20), Vector2(14, 20)), Color("5a3a1e"))
 
-	var power: float = WorldData.place(0, continent).power
 	var near: Array = battle.mobs.filter(func(mob): return ((Vector2(mob.position.x, mob.position.z) - here) / REACH).abs() <= Vector2.ONE)
 	near.sort_custom(func(a, b): return a.position.x + a.position.z < b.position.x + b.position.z)
 	for mob in near:
 		var p := _near(Vector2(mob.position.x, mob.position.z))
 		board.draw_circle(p, 12, Color(0.85, 0.2, 0.2, 0.55))
-		for data in MobData.MOBS:
-			if is_equal_approx(mob.max_hp, data.hp * power):
-				board.draw_texture_rect(data.sprite, Rect2(p + Vector2(-24, -42), Vector2(48, 48)), false)
+		board.draw_texture_rect(mob.get_meta("sprite"), Rect2(p + Vector2(-24, -42), Vector2(48, 48)), false, mob.get_meta("tint"))
 	_draw_route()
 	_draw_hero()
 	_write(Vector2(640, 626), "%.0f x %.0f m around you" % [REACH * 2, REACH * 2], 18, MUTED)
@@ -300,13 +299,13 @@ func _draw_quest_zone() -> void:
 
 func _draw_packs() -> void:
 	for area in PACKS.size():
-		var sprite: Texture2D = MobData.MOBS[area].sprite
+		var found := MobRoster.area(continent, area)
 		for n in PACKS[area].size():
 			var p := _iso(PACKS[area][n])
 			var pulse := fmod(time * 0.7 + n * 0.33, 1.0)
 			board.draw_arc(p, 8 + pulse * 18, 0, TAU, 32, Color(1, 0.42, 0.37, 1.0 - pulse), 2, true)
 			board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
-			board.draw_texture_rect(sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false)
+			board.draw_texture_rect(found[n].sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false, found[n].tint)
 
 
 # Nasa continent na ito ba ang hero? Kung oo, puwedeng lakarin.
@@ -345,7 +344,7 @@ func _draw_hero() -> void:
 
 func _draw_names() -> void:
 	for spot in [[0, Vector2(0.27, 0.27)], [1, Vector2(-0.62, 0.66)], [2, Vector2(0.78, -0.22)]]:
-		_write(_iso(spot[1]) + Vector2(0, 12), ZONES[spot[0]], 22)
+		_write(_iso(spot[1]) + Vector2(0, 12), (ZONES if continent == 0 else SIDES)[spot[0]], 22)
 
 
 func _draw_compass() -> void:
@@ -366,16 +365,15 @@ func _draw_panels() -> void:
 	var hero_area: int = battle._area_of(battle.hero.position) if _here() else -1
 	for i in cards.size():
 		var card := cards[i]
-		var data: Dictionary = MobData.MOBS[i]
 		_panel(card, Color("8fe0ff") if i == hero_area else _ground(i).lightened(0.2))
 		var at := card.position
 		board.draw_rect(Rect2(at + Vector2(10, 10), Vector2(6, 22)), _ground(i))
-		_write(at + Vector2(24, 29), ZONES[i], 20, Color.WHITE, 210)
-		board.draw_texture_rect(data.sprite, Rect2(at + Vector2(10, 46), Vector2(56, 56)), false)
-		var power: float = WorldData.place(0, continent).power
-		_write(at + Vector2(76, 58), "%s  Lv %d+" % [data.name, maxi(i * 3, 1)], 18, Color.WHITE, 160)
-		_write(at + Vector2(76, 82), "HP %d   ATK %d" % [roundi(data.hp * power), roundi(data.atk * power)], 16, MUTED, 160)
-		_write(at + Vector2(76, 104), "EXP %d" % roundi(data.exp * power), 16, Color("e0b341"), 160)
+		_write(at + Vector2(24, 29), (ZONES if continent == 0 else SIDES)[i], 20, Color.WHITE, 210)
+		var found := MobRoster.area(continent, i)
+		var levels := WorldData.area_levels(continent, i)
+		for n in 3:
+			board.draw_texture_rect(found[n].sprite, Rect2(at + Vector2(12, 38 + n * 25), Vector2(22, 22)), false, found[n].tint)
+			_write(at + Vector2(40, 55 + n * 25), "%s  Lv %d" % [found[n].name, levels[n]], 15, Color.WHITE, 195)
 		if i == hero_area:
 			_write(at + Vector2(10, 124), "You are here", 14, Color("8fe0ff"), 220)
 
@@ -383,13 +381,13 @@ func _draw_panels() -> void:
 	var top := quest_card.position
 	_write(top + Vector2(14, 28), "QUEST ZONE", 16, Color("ffd84a"), 220)
 	_write(top + Vector2(14, 56), QUEST.name, 22, Color.WHITE, 220)
-	_write(top + Vector2(14, 84), "Hunt mushrooms in the", 16, MUTED, 220)
-	_write(top + Vector2(14, 104), "marked ring of the Grove.", 16, MUTED, 220)
+	_write(top + Vector2(14, 84), "Hunt %s in the" % MobRoster.area(continent, 0)[2].name, 16, MUTED, 220)
+	_write(top + Vector2(14, 104), "marked ring at the center.", 16, MUTED, 220)
 	_write(top + Vector2(14, 144), "Tap to walk there" if _here() else "Tap to travel", 18, Color("ffd84a"), 220)
 
 	_panel(Rect2(16, 516, 240, 188), GOLD)
 	_write(Vector2(30, 544), "LEGEND", 16, GOLD, 200)
-	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", _road()], ["Slime area border", Color.WHITE]]
+	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", _road()], ["Center border", Color.WHITE]]
 	for i in rows.size():
 		var y := 570.0 + i * 28
 		board.draw_circle(Vector2(40, y - 6), 7, rows[i][1])

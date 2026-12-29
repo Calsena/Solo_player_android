@@ -259,6 +259,8 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 
 # look = {"female": bool, "style": int, "color": int}
 static func make(id: String, look := {}) -> Node3D:
+	if look.has("shape"):
+		return creature(look)
 	if HeroData.HEROES.has(id):
 		if not look.get("female"):
 			return rigged(MALE, id, look)
@@ -294,3 +296,67 @@ static func make(id: String, look := {}) -> Node3D:
 				part(m, tube(0.08, 0.08, 0.35), fur.darkened(0.3), Vector3(x, 0.18, z))
 		eyes(m, 0.92, 0.69)
 	return m
+
+
+# Simpleng hugis ng mga mob. Nasa loob na node ang laki para hindi mabura ng flinch.
+static func creature(look: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var m := Node3D.new()
+	root.add_child(m)
+	m.scale = Vector3.ONE * (1.7 if look.boss else 1.0)
+	var c: Color = look.color
+	var dark := c.darkened(0.35)
+	match look.shape:
+		"slime":
+			part(m, ball(0.55, 0.85), c, Vector3(0, 0.4, 0))
+			eyes(m, 0.5, 0.52)
+		"shroom":
+			part(m, tube(0.25, 0.3, 0.6), Color("f1e3c6"), Vector3(0, 0.3, 0))
+			part(m, ball(0.6, 0.65), c, Vector3(0, 0.82, 0))
+			eyes(m, 0.35, 0.3)
+		"flyer":
+			part(m, ball(0.32), c, Vector3(0, 1.0, 0))
+			for x in [-0.55, 0.55]:
+				part(m, box(Vector3(0.6, 0.06, 0.35)), dark, Vector3(x, 1.1, 0))
+			eyes(m, 1.05, 0.31)
+		"humanoid", "golem":
+			var wide := 0.4 if look.shape == "golem" else 0.26
+			for x in [-0.15, 0.15]:
+				part(m, tube(0.1, 0.1, 0.4), dark, Vector3(x, 0.2, 0))
+			part(m, tube(wide * 0.8, wide, 0.6), c, Vector3(0, 0.7, 0))
+			for x in [-wide - 0.12, wide + 0.12]:
+				part(m, ball(wide * 0.5), dark, Vector3(x, 0.7, 0))
+			part(m, ball(0.32), c, Vector3(0, 1.28, 0))
+			eyes(m, 1.3, 0.3)
+		"tree", "cactus":
+			part(m, tube(0.2, 0.3, 0.9), c if look.shape == "cactus" else Color("6e5236"), Vector3(0, 0.45, 0))
+			if look.shape == "tree":
+				part(m, ball(0.55), c, Vector3(0, 1.25, 0))
+			else:
+				for x in [-0.34, 0.34]:
+					part(m, tube(0.1, 0.1, 0.45), c, Vector3(x, 0.7, 0))
+			eyes(m, 0.6, 0.27)
+		_:  # apat na paa: wolf, rat, boar, hare, lizard, frog, scorpion, hydra
+			var low: bool = look.shape in ["lizard", "frog", "scorpion", "rat"]
+			var y := 0.35 if low else 0.55
+			part(m, box(Vector3(0.55, 0.4, 0.9)), c, Vector3(0, y, -0.15))
+			for x in [-0.2, 0.2]:
+				for z in [-0.45, 0.15]:
+					part(m, tube(0.08, 0.08, y - 0.15), dark, Vector3(x, (y - 0.15) / 2, z))
+			if look.shape == "hydra":
+				for x in [-0.35, 0.0, 0.35]:
+					part(m, ball(0.22), c, Vector3(x, y + 0.65 - absf(x) * 0.4, 0.45))
+					part(m, tube(0.08, 0.1, 0.5), dark, Vector3(x * 0.6, y + 0.3, 0.3))
+			else:
+				part(m, ball(0.3), c, Vector3(0, y + 0.28, 0.4))
+				eyes(m, y + 0.35, 0.68)
+			if look.shape in ["wolf", "rat", "hare"]:
+				for x in [-0.17, 0.17]:
+					part(m, tube(0.0, 0.1, 0.55 if look.shape == "hare" else 0.25), c, Vector3(x, y + 0.65, 0.35))
+			if look.shape == "boar":
+				for x in [-0.16, 0.16]:
+					part(m, tube(0.0, 0.06, 0.28), Color("fff4d6"), Vector3(x, y + 0.2, 0.68))
+			if look.shape == "scorpion":
+				part(m, tube(0.08, 0.13, 0.6), dark, Vector3(0, y + 0.35, -0.6))
+				part(m, ball(0.14), c, Vector3(0, y + 0.7, -0.55))
+	return root

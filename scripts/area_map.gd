@@ -2,6 +2,7 @@ extends ColorRect
 # Buong kontinente mula sa itaas, hati sa mga area ng mob. I-tap ang area para pumunta agad.
 
 const MobData := preload("res://scripts/mob_data.gd")
+const MobRoster := preload("res://scripts/mob_roster.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 
 const MAX_SIZE := Vector2(1000, 610)  # pinakamalaking sukat ng mapa sa screen
@@ -86,10 +87,13 @@ func _draw_board() -> void:
 	board.draw_rect(map, Color("d9c08a"), false, 4)
 
 	var spots := [Vector2(middle.x, middle.y + 24), Vector2((map.position.x + core.position.x) / 2, middle.y - 90), Vector2((map.end.x + core.end.x) / 2, middle.y - 90)]
-	for i in MobData.MOBS.size():
-		var data: Dictionary = MobData.MOBS[i]
-		_text(spots[i], "%s  Lv %d+" % [data.name, maxi(i * 3, 1)], 28)
-		board.draw_texture_rect(data.sprite, Rect2(spots[i] + Vector2(-32, 10), Vector2(64, 64)), false)
+	for i in 3:
+		var found := MobRoster.area(continent, i)
+		var levels := WorldData.area_levels(continent, i)
+		for n in 3:
+			var at: Vector2 = spots[i] + Vector2(0, n * 34)
+			_text(at + Vector2(16, 0), "%s  Lv %d" % [found[n].name, levels[n]], 20)
+			board.draw_texture_rect(found[n].sprite, Rect2(at + Vector2(-110, -22), Vector2(30, 30)), false, found[n].tint)
 
 	if continent == 0:  # markang kastilyo sa hilaga ng gitna
 		var at := middle - Vector2(0, 40)
