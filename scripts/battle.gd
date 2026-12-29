@@ -6,6 +6,9 @@ const HudPortrait := preload("res://scripts/hud_portrait.gd")
 const Settings := preload("res://scripts/settings.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Minimap := preload("res://scripts/minimap.gd")
+const TargetFrame := preload("res://scripts/target_frame.gd")
+const PlayerAttack := preload("res://scripts/player_attack.gd")
+const Mob := preload("res://scripts/mobs/mob.gd")
 const CASTLE_SCALE := 1.6
 const BIG_HALF := Vector2(2500, 2500)  # Continent 1: 5 km x 5 km (1 unit = 1 metro)
 const SMALL_HALF := Vector2(33, 24)  # ibang kontinente
@@ -47,6 +50,7 @@ var equip := {}  # slot -> pangalan ng gamit
 var bag := []
 var xp := 0
 var hero: Unit
+var player_attack := PlayerAttack.new(self)
 var target: Unit
 var mobs: Array[Unit] = []
 var auto := true
@@ -66,9 +70,6 @@ var tapped: Unit
 var move_to := Vector3.INF
 var new_area := false  # pumili ng ibang area: huwag i-save ang lumang puwesto
 var marker: MeshInstance3D
-var spirit: Node3D  # tawag ng Summoner
-var spirit_time := 0.0
-var spirit_wait := 0.0
 var title: Label
 var hp_bar: ProgressBar
 var xp_bar: ProgressBar
@@ -221,6 +222,9 @@ func _build_ui() -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_map_menu())
 	_pin(minimap, 24)
+	var enemy_frame := TargetFrame.new()
+	enemy_frame.battle = self
+	ui.add_child(enemy_frame)
 	ui.add_child(controls)
 	_refresh()
 
@@ -551,24 +555,11 @@ func _refresh() -> void:
 
 
 func _spawn() -> void:
-	# Sa Earth, ang mob ay ayon sa area. Sa ibang mundo, ayon sa level.
-	var at := Vector3.ZERO
-	for attempt in 30:
-		at = _bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
-		var gap := at.distance_to(hero.position)
-		if gap > 4 and gap < 14 and (world != 0 or _area_of(at) == _area_of(hero.position)):
-			break
-	var kind := _area_of(at) if world == 0 else randi() % clampi(1 + int(level / 3.0), 1, MobData.MOBS.size())
-	var data: Dictionary = MobData.MOBS[kind]
-	var mob := Unit.new()
-	var power: float = WorldData.place(world, continent).power
-	mob.setup(data.name, data.hp * power, data.atk * power)
-	mob.exp_reward = roundi(data.exp * power)
-	mob.position = at
-	_add_unit(mob)
-	mob.face(hero.position)
-	_tag(mob, data.name, Color("ffd0c8"))
-	mobs.append(mob)
+	var at := Mob.spawn_point(self)
+	var area := _area_of(at) if world == 0 else 0
+	var allowed: Array = MobData.SCRIPTS.filter(func(script): return Mob.can_spawn(script.DATA, world, area, level))
+	var picked: Mob = allowed[0 if world == 0 else randi() % allowed.size()].new()
+	picked.spawn(self, at, WorldData.place(world, continent).power)
 
 
 func _add_unit(unit: Unit) -> void:
@@ -654,25 +645,10 @@ func _process(delta: float) -> void:
 		_spawn()
 
 	_hero_turn(delta)
-	_spirit_turn(delta)
+	player_attack.spirit_turn(delta)
 	for mob in mobs:
-		if not mob.angry:
-			continue
-		mob.face(hero.position)
-		if mob.position.distance_to(hero.position) > 1.1:
-			mob.position = _bounded(mob.position.move_toward(_around(mob.position, hero.position), 1.2 * delta))
-			continue
-		mob.cooldown -= delta
-		if mob.cooldown <= 0:
-			mob.cooldown = 1.5
-			hero.hurt(mob.atk)
-			mob.lunge(0.5)
-			hero.flinch()
-			_popup(hero.position, str(int(mob.atk)), Color("ff6b5e"))
-			_refresh()
-			if hero.hp <= 0:
-				_fall()
-				return
+		if mob.take_turn(self, delta):
+			return
 
 
 func _hero_turn(delta: float) -> void:
@@ -680,7 +656,7 @@ func _hero_turn(delta: float) -> void:
 	if controls.skill_pressed:
 		controls.skill_pressed = false
 		if controls.skill_wait <= 0 and sp >= 30:
-			_skill()
+			player_attack.skill()
 	var stick := controls.direction
 	if stick != Vector2.ZERO:
 		var step := Vector3(stick.x, 0, stick.y)
@@ -695,49 +671,7 @@ func _hero_turn(delta: float) -> void:
 		if hero.position.distance_to(move_to) < 0.1:
 			move_to = Vector3.INF
 		return
-	if not is_instance_valid(target) or target.hp <= 0:
-		target = null
-		if auto or controls.attacking:
-			for mob in mobs:
-				if not target or hero.position.distance_to(mob.position) < hero.position.distance_to(target.position):
-					target = mob
-	if not target or not (auto or controls.attacking or is_same(target, tapped)):
-		return
-	var style: Dictionary = STYLES[id]
-	if hero.position.distance_to(target.position) > style.range:
-		if stick == Vector2.ZERO:
-			hero.face(target.position)
-			_walk(target.position, delta)
-		return
-	# Auto Battle: kusang gumagamit ng skill; ang heal ng Acolyte ay kapag bawas na ang HP.
-	if auto and controls.skill_wait <= 0 and sp >= 30 and (id != "acolyte" or hero.hp < hero.max_hp * 0.6):
-		_skill()
-		return
-	if hero.cooldown > 0:
-		return
-	hero.cooldown = 1.3 - HeroData.HEROES[id].stats.AGI * 0.07
-	hero.face(target.position)
-	if style.range < 2.0:  # melee
-		hero.lunge(0.7)
-		_strike(target.position, target)
-		return
-	hero.lunge(-0.2)
-	var shot := Node3D.new()
-	add_child(shot)
-	shot.position = hero.position + Vector3(0, 1.0, 0)
-	if id == "apprentice":
-		Unit.Models.part(shot, Unit.Models.ball(0.22), Color("ff8a2a"), Vector3.ZERO)
-	elif id == "acolyte":
-		Unit.Models.part(shot, Unit.Models.ball(0.18), Color("fff1a8"), Vector3.ZERO)
-	elif id == "summoner":
-		Unit.Models.part(shot, Unit.Models.ball(0.18), Color("b58cff"), Vector3.ZERO)
-	else:
-		Unit.Models.part(shot, Unit.Models.box(Vector3(0.07, 0.07, 0.7)), Color("fff1c4"), Vector3.ZERO)
-		shot.look_at(target.position + Vector3(0, 0.5, 0))
-	var tween := shot.create_tween()
-	tween.tween_property(shot, "position", target.position + Vector3(0, 0.5, 0), 0.25)
-	tween.tween_callback(_strike.bind(target.position, target))
-	tween.tween_callback(shot.queue_free)
+	player_attack.turn(delta, stick)
 
 
 func _walk(to: Vector3, delta: float) -> void:
@@ -746,79 +680,6 @@ func _walk(to: Vector3, delta: float) -> void:
 	clock += delta
 	if not hero.anim:
 		hero.model.position.y = absf(sin(clock * 12.0)) * 0.15  # hakbang
-
-
-# Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown.
-func _skill() -> void:
-	var radius := 2.5 if STYLES[id].range < 2.0 else 5.0
-	controls.skill_wait = 6.0
-	sp -= 30
-	hero.cast()
-	if id == "acolyte":  # heal sa halip na atake
-		var heal := minf(hero.max_hp * 0.4, hero.max_hp - hero.hp)
-		hero.hurt(-heal)
-		hero.hp = minf(hero.hp, hero.max_hp)
-		_popup(hero.position, "+%d" % int(heal), Color("7dff8a"))
-		_refresh()
-		return
-	if id == "summoner":
-		_summon()
-		return
-	_blast(hero.position, radius)
-	for mob in mobs.duplicate():
-		if hero.position.distance_to(mob.position) < radius:
-			_hit(mob, 2.5)
-
-
-# Espiritu na sumusunod at umaatake nang 10 segundo.
-func _summon() -> void:
-	if not spirit:
-		spirit = Node3D.new()
-		Unit.Models.part(spirit, Unit.Models.ball(0.3), Color("b58cff"), Vector3.ZERO)
-		Unit.Models.eyes(spirit, 0.05, 0.27)
-		add_child(spirit)
-		spirit.position = hero.position + Vector3(1, 1, 0)
-	spirit_time = 10.0
-
-
-func _spirit_turn(delta: float) -> void:
-	if not spirit:
-		return
-	spirit_time -= delta
-	if spirit_time <= 0:
-		spirit.queue_free()
-		spirit = null
-		return
-	var goal := hero.position + Vector3(1, 1, 0)
-	var prey: Unit
-	for mob in mobs:
-		if hero.position.distance_to(mob.position) < 6.0 and (not prey or spirit.position.distance_to(mob.position) < spirit.position.distance_to(prey.position)):
-			prey = mob
-	if prey:
-		goal = prey.position + Vector3(0, 0.8, 0)
-		spirit.rotation.y = atan2(goal.x - spirit.position.x, goal.z - spirit.position.z)
-	spirit.position = spirit.position.move_toward(goal, 6.0 * delta)
-	spirit_wait -= delta
-	if prey and spirit_wait <= 0 and spirit.position.distance_to(goal) < 0.8:
-		spirit_wait = 1.0
-		_hit(prey, 0.6)
-
-
-func _blast(center: Vector3, radius: float) -> void:
-	var blast := Unit.Models.part(self, Unit.Models.ball(radius, 0.4), Color("ffb13b"), center + Vector3(0, 0.2, 0))
-	blast.scale = Vector3(0.1, 1, 0.1)
-	var tween := blast.create_tween()
-	tween.tween_property(blast, "scale", Vector3.ONE, 0.2)
-	tween.tween_callback(blast.queue_free)
-
-
-func _strike(center: Vector3, aimed: Variant) -> void:
-	var radius: float = STYLES[id].splash
-	if radius > 0:
-		_blast(center, radius)
-	for mob in mobs.duplicate():
-		if is_same(mob, aimed) or center.distance_to(mob.position) < radius:
-			_hit(mob)
 
 
 func _popup(at: Vector3, text: String, color: Color) -> void:
@@ -836,13 +697,7 @@ func _popup(at: Vector3, text: String, color: Color) -> void:
 	tween.tween_callback(label.queue_free)
 
 
-func _hit(mob: Unit, power := 1.0) -> void:
-	mob.angry = true
-	mob.hurt(hero.atk * power)
-	mob.flinch()
-	_popup(mob.position, str(int(hero.atk * power)), Color.WHITE)
-	if mob.hp > 0:
-		return
+func _reward(mob: Unit) -> void:
 	mobs.erase(mob)
 	mob.bar.queue_free()
 	var tween := mob.create_tween()

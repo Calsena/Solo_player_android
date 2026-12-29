@@ -1,0 +1,147 @@
+# FILE: player_attack.gd
+# PURPOSE: Atake ng player: basic attack, projectile, skill at spirit.
+# DEPENDS: unit.gd, hero_data.gd
+# VERSION: v1 | 2026-12-29 | hiwalay mula sa battle.gd
+extends RefCounted
+
+const Unit := preload("res://scripts/unit.gd")
+const HeroData := preload("res://scripts/hero_data.gd")
+
+var battle: Node
+var spirit: Node3D  # tawag ng Summoner
+var spirit_time := 0.0
+var spirit_wait := 0.0
+
+
+func _init(owner: Node) -> void:
+	battle = owner
+
+
+# Pagpili ng target at basic attack; "stick" = galaw ng joystick.
+func turn(delta: float, stick: Vector2) -> void:
+	if not is_instance_valid(battle.target) or battle.target.hp <= 0:
+		battle.target = null
+		if battle.auto or battle.controls.attacking:
+			for mob in battle.mobs:
+				if not battle.target or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(battle.target.position):
+					battle.target = mob
+	if not battle.target or not (battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
+		return
+	var style: Dictionary = battle.STYLES[battle.id]
+	if battle.hero.position.distance_to(battle.target.position) > style.range:
+		if stick == Vector2.ZERO:
+			battle.hero.face(battle.target.position)
+			battle._walk(battle.target.position, delta)
+		return
+	# Auto Battle: kusang gumagamit ng skill; ang heal ng Acolyte ay kapag bawas na ang HP.
+	if battle.auto and battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6):
+		skill()
+		return
+	if battle.hero.cooldown > 0:
+		return
+	battle.hero.cooldown = 1.3 - HeroData.HEROES[battle.id].stats.AGI * 0.07
+	battle.hero.face(battle.target.position)
+	if style.range < 2.0:  # melee
+		battle.hero.lunge(0.7)
+		_strike(battle.target.position, battle.target)
+		return
+	battle.hero.lunge(-0.2)
+	var shot := Node3D.new()
+	battle.add_child(shot)
+	shot.position = battle.hero.position + Vector3(0, 1.0, 0)
+	if battle.id == "apprentice":
+		Unit.Models.part(shot, Unit.Models.ball(0.22), Color("ff8a2a"), Vector3.ZERO)
+	elif battle.id == "acolyte":
+		Unit.Models.part(shot, Unit.Models.ball(0.18), Color("fff1a8"), Vector3.ZERO)
+	elif battle.id == "summoner":
+		Unit.Models.part(shot, Unit.Models.ball(0.18), Color("b58cff"), Vector3.ZERO)
+	else:
+		Unit.Models.part(shot, Unit.Models.box(Vector3(0.07, 0.07, 0.7)), Color("fff1c4"), Vector3.ZERO)
+		shot.look_at(battle.target.position + Vector3(0, 0.5, 0))
+	var tween := shot.create_tween()
+	tween.tween_property(shot, "position", battle.target.position + Vector3(0, 0.5, 0), 0.25)
+	tween.tween_callback(_strike.bind(battle.target.position, battle.target))
+	tween.tween_callback(shot.queue_free)
+
+
+# Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown.
+func skill() -> void:
+	var radius := 2.5 if battle.STYLES[battle.id].range < 2.0 else 5.0
+	battle.controls.skill_wait = 6.0
+	battle.sp -= 30
+	battle.hero.cast()
+	if battle.id == "acolyte":  # heal sa halip na atake
+		var heal := minf(battle.hero.max_hp * 0.4, battle.hero.max_hp - battle.hero.hp)
+		battle.hero.hurt(-heal)
+		battle.hero.hp = minf(battle.hero.hp, battle.hero.max_hp)
+		battle._popup(battle.hero.position, "+%d" % int(heal), Color("7dff8a"))
+		battle._refresh()
+		return
+	if battle.id == "summoner":
+		_summon()
+		return
+	_blast(battle.hero.position, radius)
+	for mob in battle.mobs.duplicate():
+		if battle.hero.position.distance_to(mob.position) < radius:
+			_hit(mob, 2.5)
+
+
+# Espiritu na sumusunod at umaatake nang 10 segundo.
+func _summon() -> void:
+	if not spirit:
+		spirit = Node3D.new()
+		Unit.Models.part(spirit, Unit.Models.ball(0.3), Color("b58cff"), Vector3.ZERO)
+		Unit.Models.eyes(spirit, 0.05, 0.27)
+		battle.add_child(spirit)
+		spirit.position = battle.hero.position + Vector3(1, 1, 0)
+	spirit_time = 10.0
+
+
+func spirit_turn(delta: float) -> void:
+	if not spirit:
+		return
+	spirit_time -= delta
+	if spirit_time <= 0:
+		spirit.queue_free()
+		spirit = null
+		return
+	var goal: Vector3 = battle.hero.position + Vector3(1, 1, 0)
+	var prey: Unit
+	for mob in battle.mobs:
+		if battle.hero.position.distance_to(mob.position) < 6.0 and (not prey or spirit.position.distance_to(mob.position) < spirit.position.distance_to(prey.position)):
+			prey = mob
+	if prey:
+		goal = prey.position + Vector3(0, 0.8, 0)
+		spirit.rotation.y = atan2(goal.x - spirit.position.x, goal.z - spirit.position.z)
+	spirit.position = spirit.position.move_toward(goal, 6.0 * delta)
+	spirit_wait -= delta
+	if prey and spirit_wait <= 0 and spirit.position.distance_to(goal) < 0.8:
+		spirit_wait = 1.0
+		_hit(prey, 0.6)
+
+
+func _blast(center: Vector3, radius: float) -> void:
+	var blast := Unit.Models.part(battle, Unit.Models.ball(radius, 0.4), Color("ffb13b"), center + Vector3(0, 0.2, 0))
+	blast.scale = Vector3(0.1, 1, 0.1)
+	var tween := blast.create_tween()
+	tween.tween_property(blast, "scale", Vector3.ONE, 0.2)
+	tween.tween_callback(blast.queue_free)
+
+
+func _strike(center: Vector3, aimed: Variant) -> void:
+	var radius: float = battle.STYLES[battle.id].splash
+	if radius > 0:
+		_blast(center, radius)
+	for mob in battle.mobs.duplicate():
+		if is_same(mob, aimed) or center.distance_to(mob.position) < radius:
+			_hit(mob)
+
+
+func _hit(mob: Unit, power := 1.0) -> void:
+	mob.angry = true
+	mob.hurt(battle.hero.atk * power)
+	mob.flinch()
+	battle._popup(mob.position, str(int(battle.hero.atk * power)), Color.WHITE)
+	if mob.hp > 0:
+		return
+	battle._reward(mob)

@@ -1,8 +1,10 @@
-const MOBS := [
-	{"name": "Slime", "sprite": preload("res://assets/mobs/slime.svg"), "hp": 40, "atk": 4, "exp": 12},
-	{"name": "Mushroom", "sprite": preload("res://assets/mobs/shroom.svg"), "hp": 70, "atk": 7, "exp": 22},
-	{"name": "Wolf", "sprite": preload("res://assets/mobs/wolf.svg"), "hp": 120, "atk": 11, "exp": 40},
-]
+const Slime := preload("res://scripts/mobs/slime.gd")
+const Mushroom := preload("res://scripts/mobs/mushroom.gd")
+const Wolf := preload("res://scripts/mobs/wolf.gd")
+
+# Iisang ayos ang dalawa. Nasa sariling script ng mob ang stats.
+const SCRIPTS := [Slime, Mushroom, Wolf]
+const MOBS := [Slime.DATA, Mushroom.DATA, Wolf.DATA]
 
 
 # Mga area sa kontinente ng Earth: gitna = MOBS[0], kanluran = MOBS[1], silangan = MOBS[2].
