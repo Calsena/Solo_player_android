@@ -5,108 +5,139 @@ const HeroSelect := preload("res://scripts/hero_select.gd")
 const Models := preload("res://scripts/models.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 
+const BACKGROUND_PATH := "res://assets/ui/character_select_bg.png"  # plain na kulay kung wala pa
+const BOARD := Vector2(1280, 720)  # sukat ng layout, laging nakagitna
+const CARD := Vector2(376, 440)
+const PANEL_COLOR := Color("2b3045")
+const CARD_COLOR := Color("222639")
+const PLAY_COLOR := Color("1f7a3d")  # green ang pangunahing button
+
+var board := Control.new()
+
 
 func _ready() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color("1c1f2b")
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	if ResourceLoader.exists(BACKGROUND_PATH):
+		_add_background()
 
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 24)
-	add_child(root)
-	root.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 48)
+	add_child(board)
+	board.set_anchors_and_offsets_preset(PRESET_CENTER)
+	board.offset_left = -BOARD.x / 2
+	board.offset_right = BOARD.x / 2
+	board.offset_top = -BOARD.y / 2
+	board.offset_bottom = BOARD.y / 2
 
-	var title := Label.new()
-	title.text = "Pumili ng Character"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	root.add_child(title)
-
-	var row := HBoxContainer.new()
-	row.size_flags_vertical = SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 24)
-	root.add_child(row)
-
+	_label(board, "Choose Your Character", 42, Rect2(0, 24, BOARD.x, 60))
 	for i in HeroSelect.SLOTS:
-		_slot(row, i)
+		_slot(i)
+	_account_bar()
 
-	_account_bar(root)
+
+# Pinupuno ang screen nang hindi nababanat, at bahagyang pinadilim para mabasa ang text.
+func _add_background() -> void:
+	var picture := TextureRect.new()
+	picture.texture = load(BACKGROUND_PATH)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.modulate = Color(0.6, 0.6, 0.65)
+	add_child(picture)
+	picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 
 # Guest ang default. Wala pang Google sign-in: kailangan muna ng plugin at Play Console.
-func _account_bar(parent: Control) -> void:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 24)
-	parent.add_child(bar)
-
-	var status := Label.new()
-	status.text = "Guest: sa phone na ito lang naka-save."
-	status.size_flags_horizontal = SIZE_EXPAND_FILL
-	status.add_theme_font_size_override("font_size", 26)
-	bar.add_child(status)
-
-	var link := Button.new()
-	link.text = "I-link sa Google"
-	link.custom_minimum_size = Vector2(320, 72)
-	link.add_theme_font_size_override("font_size", 30)
-	link.pressed.connect(func(): status.text = "Hindi pa available ang Google link. Guest ka muna.")
-	bar.add_child(link)
+func _account_bar() -> void:
+	var status := _label(board, "Guest: saved on this phone only.", 24, Rect2(58, 656, 760, 40), HORIZONTAL_ALIGNMENT_LEFT)
+	var link := _button(board, "Link to Google", Rect2(942, 644, 280, 60), PANEL_COLOR)
+	link.pressed.connect(func(): status.text = "Google linking is not available yet. You are a guest for now.")
 
 
-func _slot(row: Control, i: int) -> void:
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 12)
-	row.add_child(column)
-
-	var card := Button.new()
-	card.size_flags_vertical = SIZE_EXPAND_FILL
-	card.add_theme_font_size_override("font_size", 32)
-	column.add_child(card)
-
-	var erase := Button.new()
-	erase.text = "Burahin"
-	erase.custom_minimum_size.y = 72
-	erase.add_theme_font_size_override("font_size", 28)
-	column.add_child(erase)
-
+func _slot(i: int) -> void:
+	var at := Vector2(58 + i * (CARD.x + 18), 104)
 	var save := ConfigFile.new()
 	var taken := save.load(HeroSelect.save_path(i)) == OK and save.has_section_key("player", "name")
+	var card := _button(board, "", Rect2(at, CARD), CARD_COLOR)
+
 	if taken:
 		var id: String = save.get_value("player", "hero", "squire")
 		var look: Dictionary = save.get_value("player", "look", {})
 		look.equip = save.get_value(id, "equip", ItemData.STARTING[id])
-		_dress_up(card, id, look, "%s\n%s  Lv %d\n%s" % [save.get_value("player", "name"), HeroData.HEROES[id].name,
-			save.get_value(id, "level", 1), "Babae" if look.get("female") else "Lalaki"])
+		var tint: Color = HeroData.HEROES[id].color
+		_paint(card, CARD_COLOR, tint)
+		_dress_up(card, id, look)
+		_label(card, str(save.get_value("player", "name")), 34, Rect2(0, 312, CARD.x, 46))
+		var job := _label(card, "%s  Lv %d" % [HeroData.HEROES[id].name, save.get_value(id, "level", 1)], 24, Rect2(0, 360, CARD.x, 32))
+		job.add_theme_color_override("font_color", tint.lightened(0.25))
+		_label(card, "Female" if look.get("female") else "Male", 19, Rect2(0, 396, CARD.x, 28))
 	else:
-		card.text = "+\nBagong Character"
-		erase.disabled = true
-		erase.modulate.a = 0.0
+		_label(card, "+", 110, Rect2(0, 110, CARD.x, 140))
+		_label(card, "Empty slot", 26, Rect2(0, 270, CARD.x, 36))
 
-	card.pressed.connect(func():
+	var open := func():
 		HeroSelect.slot = i
-		get_tree().change_scene_to_file("res://scenes/battle.tscn" if taken else "res://scenes/hero_select.tscn"))
+		get_tree().change_scene_to_file("res://scenes/battle.tscn" if taken else "res://scenes/hero_select.tscn")
+	card.pressed.connect(open)
+	_button(board, "Play" if taken else "New Character", Rect2(at.x, 556, CARD.x, 68), PLAY_COLOR).pressed.connect(open)
+
+	if not taken:
+		return
+	var erase := _button(board, "Delete", Rect2(at.x + CARD.x - 128, at.y + 12, 116, 48), PANEL_COLOR)
+	erase.add_theme_font_size_override("font_size", 20)
 	# Dalawang pindot bago mabura, para hindi aksidente.
 	erase.pressed.connect(func():
-		if erase.text == "Burahin":
-			erase.text = "Sigurado? Pindutin ulit"
+		if erase.text == "Delete":
+			erase.text = "Sure?"
+			_paint(erase, Color("a13a3a"))
 			return
 		DirAccess.remove_absolute(HeroSelect.save_path(i))
 		get_tree().reload_current_scene())
 
 
+func _label(parent: Control, text: String, font_size: int, rect: Rect2, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = align
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Control, text: String, rect: Rect2, color: Color) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = rect.position
+	button.size = rect.size
+	button.add_theme_font_size_override("font_size", 28)
+	_paint(button, color)
+	parent.add_child(button)
+	return button
+
+
+func _paint(button: Button, color: Color, border := Color.TRANSPARENT) -> void:
+	var states := {"normal": color, "hover": color.lightened(0.08), "pressed": color.darkened(0.15)}
+	for state in states:
+		var style := StyleBoxFlat.new()
+		style.bg_color = states[state]
+		style.set_corner_radius_all(14)
+		style.border_color = border
+		style.set_border_width_all(3 if border.a > 0 else 0)
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
 # Ang mismong character (kasarian, buhok, at suot na weapon) sa loob ng card.
-func _dress_up(card: Button, id: String, look: Dictionary, text: String) -> void:
-	var box := VBoxContainer.new()
-	box.mouse_filter = MOUSE_FILTER_IGNORE
-	card.add_child(box)
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+func _dress_up(card: Button, id: String, look: Dictionary) -> void:
 	var view := SubViewportContainer.new()
+	view.position = Vector2(8, 8)
+	view.size = Vector2(CARD.x - 16, 300)
 	view.stretch = true
 	view.mouse_filter = MOUSE_FILTER_IGNORE
-	view.size_flags_vertical = SIZE_EXPAND_FILL
-	box.add_child(view)
+	card.add_child(view)
 	var stage := SubViewport.new()
 	stage.own_world_3d = true
 	stage.transparent_bg = true
@@ -119,8 +150,3 @@ func _dress_up(card: Button, id: String, look: Dictionary, text: String) -> void
 	sun.rotation_degrees = Vector3(-35, 25, 0)
 	stage.add_child(sun)
 	stage.add_child(Models.make(id, look))
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 28)
-	box.add_child(label)

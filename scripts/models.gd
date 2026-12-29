@@ -37,7 +37,7 @@ static func eyes(m: Node3D, y: float, z: float) -> void:
 		part(m, ball(0.06), Color("2b1d1a"), Vector3(x, y, z))
 
 
-const HAIR_STYLES := ["Maikli", "Mahaba", "Ponytail"]
+const HAIR_STYLES := ["Short", "Long", "Ponytail"]
 const HAIR_COLORS := ["2b1d1a", "7a4a21", "e8d27a", "b5542b", "c8d0e0", "d96aa8"]
 
 
@@ -276,7 +276,7 @@ static func make(id: String, look := {}) -> Node3D:
 	elif id == "Slime":
 		part(m, ball(0.55, 0.85), Color("7fd36b"), Vector3(0, 0.4, 0))
 		eyes(m, 0.5, 0.52)
-	elif id == "Kabute":
+	elif id == "Mushroom":
 		part(m, tube(0.25, 0.3, 0.6), Color("f1e3c6"), Vector3(0, 0.3, 0))
 		part(m, ball(0.6, 0.65), Color("d9574a"), Vector3(0, 0.82, 0))
 		eyes(m, 0.35, 0.3)

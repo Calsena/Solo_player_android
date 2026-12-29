@@ -22,11 +22,11 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	root.add_child(top)
 	var title := Label.new()
-	title.text = "Gamit ni %s" % battle.hero_name
+	title.text = "%s's Items" % battle.hero_name
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 32)
 	top.add_child(title)
-	var close := _button(top, "Isara", 180)
+	var close := _button(top, "Close", 180)
 	close.pressed.connect(func():
 		get_tree().paused = false
 		queue_free())
@@ -55,17 +55,17 @@ func _fill() -> void:
 		node.queue_free()
 	for slot in ItemData.SLOTS:
 		var item: String = battle.equip.get(slot[0], "")
-		var button := _button(grid, "%s\n%s" % [slot[1], item if item else "-"], 196)
+		var button := _button(grid, "%s\n%s" % [slot[1], ItemData.label(item) if item else "-"], 196)
 		button.custom_minimum_size.y = 64  # 7 hanay na, para kumasya
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.disabled = item.is_empty()
 		button.pressed.connect(_unequip.bind(slot[0]))
 	var label := Label.new()
-	label.text = "Bag:" if battle.bag else "Bag: walang laman"
+	label.text = "Bag:" if battle.bag else "Bag: empty"
 	label.add_theme_font_size_override("font_size", 24)
 	bag_row.add_child(label)
 	for entry in battle.bag:
-		_button(bag_row, entry.name, 180).pressed.connect(_wear.bind(entry))
+		_button(bag_row, ItemData.label(entry.name), 180).pressed.connect(_wear.bind(entry))
 
 
 func _unequip(slot: String) -> void:

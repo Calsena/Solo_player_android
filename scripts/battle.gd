@@ -142,11 +142,11 @@ func _build_ui() -> void:
 	toggle.pressed.connect(func():
 		auto = not auto
 		toggle.text = "Auto: ON" if auto else "Auto: OFF")
-	_button(ui, "Umalis", Vector2(808, 24)).pressed.connect(func():
+	_button(ui, "Leave", Vector2(808, 24)).pressed.connect(func():
 		_store()
 		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
-	_button(ui, "Kont. %d" % (continent + 1) if world == 0 else "Mundo %d" % (world + 1), Vector2(808, 216)).pressed.connect(_world_menu)
-	_button(ui, "Gamit", Vector2(808, 312)).pressed.connect(func():
+	_button(ui, "Cont. %d" % (continent + 1) if world == 0 else "World %d" % (world + 1), Vector2(808, 216)).pressed.connect(_world_menu)
+	_button(ui, "Items", Vector2(808, 312)).pressed.connect(func():
 		var screen := Equipment.new()
 		screen.battle = self
 		ui.add_child(screen))

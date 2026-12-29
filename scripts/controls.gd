@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_circle(_stick(), STICK_R, Color(0, 0, 0, 0.3))
 	draw_circle(_stick() + knob, 50, Color(1, 1, 1, 0.7))
-	_round(_attack(), 100, Color("c0504d", 0.95 if attacking else 0.75), "ATAKE")
+	_round(_attack(), 100, Color("c0504d", 0.95 if attacking else 0.75), "ATTACK")
 	var usable := skill_wait <= 0
 	_round(_skill(), 75, Color("4f81bd", 0.85) if usable else Color(0.3, 0.3, 0.3, 0.75), "SKILL" if usable else str(ceili(skill_wait)))
 

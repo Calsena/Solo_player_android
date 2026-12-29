@@ -35,13 +35,13 @@ func _ready() -> void:
 	box.offset_top = 24
 
 	var title := Label.new()
-	title.text = "Gumawa ng %s" % hero.name
+	title.text = "Create your %s" % hero.name
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
 	box.add_child(title)
 
 	input = LineEdit.new()
-	input.placeholder_text = "Pangalan ng %s" % hero.name
+	input.placeholder_text = "%s name" % hero.name
 	input.text = save.get_value("player", "name", "")
 	input.max_length = 12
 	input.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -52,14 +52,14 @@ func _ready() -> void:
 	box.add_child(input)
 
 	info = Label.new()
-	info.text = "3 hanggang 12 characters"
+	info.text = "3 to 12 characters"
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 24)
 	box.add_child(info)
 
 	var genders := _row(box)
-	_button(genders, "Lalaki", _set_look.bind("female", false))
-	_button(genders, "Babae", _set_look.bind("female", true))
+	_button(genders, "Male", _set_look.bind("female", false))
+	_button(genders, "Female", _set_look.bind("female", true))
 
 	var styles := _row(box)
 	for i in Models.HAIR_STYLES.size():
@@ -76,8 +76,13 @@ func _ready() -> void:
 			swatch.add_theme_stylebox_override(state, flat)
 
 	var row := _row(box)
-	_button(row, "Bumalik", func(): get_tree().change_scene_to_file("res://scenes/hero_select.tscn"))
-	_button(row, "OK", _confirm)
+	_button(row, "Back", func(): get_tree().change_scene_to_file("res://scenes/hero_select.tscn"))
+	var create := _button(row, "Create", _confirm)
+	var green := StyleBoxFlat.new()
+	green.bg_color = Color("1f7a3d")
+	green.set_corner_radius_all(10)
+	for state in ["normal", "hover", "pressed"]:
+		create.add_theme_stylebox_override(state, green)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -138,11 +143,11 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 func _confirm() -> void:
 	var hero_name := input.text.strip_edges()
 	if hero_name.length() < 3:
-		info.text = "Masyadong maikli. Kahit 3 characters."
+		info.text = "Too short. Use at least 3 characters."
 		return
 	save.set_value("player", "name", hero_name)
 	save.set_value("player", "look", look)
 	if save.save(HeroSelect.save_path()) == OK:
 		get_tree().change_scene_to_file("res://scenes/battle.tscn")
 	else:
-		info.text = "Hindi na-save. Subukan ulit."
+		info.text = "Not saved. Please try again."

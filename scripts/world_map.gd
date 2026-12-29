@@ -1,5 +1,5 @@
 extends ColorRect
-# Full screen na mapa ng Earth. I-tap ang isla, tapos "Pumunta".
+# Full screen na mapa ng Earth. I-tap ang isla, tapos "Go".
 
 const WorldData := preload("res://scripts/world_data.gd")
 const MAP := preload("res://assets/maps/earth.png")
@@ -33,7 +33,7 @@ func _ready() -> void:
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_input)
 
-	var back := _button("Mga mundo", Vector2(16, 12), 220)
+	var back := _button("Worlds", Vector2(16, 12), 220)
 	back.pressed.connect(func():
 		_close()
 		battle._world_menu())
@@ -50,7 +50,7 @@ func _ready() -> void:
 	info.mouse_filter = MOUSE_FILTER_IGNORE
 	board.add_child(info)
 
-	go = _button("Pumunta", Vector2(1044, 12), 220)
+	go = _button("Go", Vector2(1044, 12), 220)
 	go.disabled = true
 	go.pressed.connect(func():
 		get_tree().paused = false
@@ -105,7 +105,7 @@ func _pick(i: int) -> void:
 	picked = i
 	var need := WorldData.continent_level(i)
 	var here: bool = battle.world == 0 and battle.continent == i
-	var note := "nandito ka" if here else "Lv %d" % need if battle.level >= need else "naka-lock, Lv %d" % need
-	info.text = "Kontinente %d  (%s)" % [i + 1, note]
+	var note := "you are here" if here else "Lv %d" % need if battle.level >= need else "locked, Lv %d" % need
+	info.text = "Continent %d  (%s)" % [i + 1, note]
 	go.disabled = here or battle.level < need
 	board.queue_redraw()
