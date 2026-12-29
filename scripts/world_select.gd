@@ -42,10 +42,10 @@ func _ready() -> void:
 	_build_planets()
 	for i in PLANETS.size():
 		var at: Vector2 = PLANETS[i][1]
-		var need: int = WorldData.WORLDS[i].level
-		var tag := _label("%d. %s%s" % [i + 1, WorldData.WORLDS[i].name, "" if battle.level >= need else "  (Lv %d)" % need], 22)
-		tag.position = at + Vector2(-150, PLANETS[i][2] + 6)
-		tag.size = Vector2(300, 34)
+		var note := "" if WorldData.is_open(i) else "  (%s)" % _when(i)
+		var tag := _label("%d. %s%s" % [i + 1, WorldData.WORLDS[i].name, note], 22)
+		tag.position = at + Vector2(-200, PLANETS[i][2] + 6)
+		tag.size = Vector2(400, 34)
 
 	var close := _button("Isara", Vector2(16, 12))
 	close.pressed.connect(func():
@@ -57,6 +57,12 @@ func _ready() -> void:
 	go = _button("Pumunta", Vector2(96, 644))
 	go.disabled = true
 	go.pressed.connect(_go)
+
+
+# Petsa ng susunod na event, para sa mga saradong mundo.
+func _when(i: int) -> String:
+	var date := WorldData.next_open(i)
+	return "Tapos na" if date.is_empty() else "%04d-%02d-%02d" % [date.year, date.month, date.day]
 
 
 func _label(text: String, font_size: int) -> Label:
@@ -110,7 +116,7 @@ func _build_planets() -> void:
 func _planet(i: int) -> Node3D:
 	var data: Array = PLANETS[i]
 	var radius: float = data[2] / 100.0
-	var shade := Color.WHITE if battle.level >= WorldData.WORLDS[i].level else Color(0.35, 0.35, 0.35)
+	var shade := Color.WHITE if WorldData.is_open(i) else Color(0.35, 0.35, 0.35)
 	var pivot := Node3D.new()
 	var path := "res://assets/planets/%s.glb" % data[0]
 	if ResourceLoader.exists(path):
@@ -185,9 +191,8 @@ func _on_input(event: InputEvent) -> void:
 
 func _pick(i: int) -> void:
 	picked = i
-	var need: int = WorldData.WORLDS[i].level
-	var open: bool = battle.level >= need
-	info.text = WorldData.WORLDS[i].name if open else "Naka-lock, Lv %d" % need
+	var open := WorldData.is_open(i)
+	info.text = WorldData.WORLDS[i].name if open else "Sarado: %s" % _when(i)
 	go.disabled = not open or (i == battle.world and i != 0)  # Earth: bukas para sa mapa
 	board.queue_redraw()
 

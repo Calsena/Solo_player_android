@@ -65,6 +65,9 @@ func _ready() -> void:
 	xp = save.get_value(id, "xp", 0)
 	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
 	continent = clampi(save.get_value("player", "continent", 0), 0, WorldData.CONTINENTS - 1)
+	if not WorldData.is_open(world):  # tapos na ang event habang wala ang player
+		world = 0
+		save.set_value("player", "world", world)
 	var place := WorldData.place(world, continent)
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
@@ -333,6 +336,9 @@ func _process(delta: float) -> void:
 	save_timer += delta
 	if save_timer > 10.0:
 		_store()
+		if not WorldData.is_open(world):  # natapos ang event habang naglalaro
+			_travel(0, continent)
+			return
 	if down_timer > 0:
 		down_timer -= delta
 		if down_timer <= 0:
