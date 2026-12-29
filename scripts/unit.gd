@@ -50,7 +50,8 @@ func _process(_delta: float) -> void:
 	if down:
 		return
 	if moved:
-		anim.play("Running")
+		if anim.current_animation != model.get_meta("attack"):  # tapusin muna ang atake
+			anim.play("Running")
 	elif anim.current_animation in ["", "Running"]:
 		anim.play("Idle_4")
 
