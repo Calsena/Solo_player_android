@@ -1,0 +1,141 @@
+From 13319ce9858c95f20a069e6b882cb25c3c72cbd6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:21:13 +0800
+Subject: [PATCH 2/2] gusto ko nakaka click din sa map na eto. tska may bug,
+ nasa wolf ako tapos parang bag jujump to selected place si player indi nag
+ lalakd. paki fix paki deep check
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WbgpRNWbGCAJbpHmeFaRTA
+---
+ scripts/battle.gd       | 12 ++++++++++-
+ scripts/tactical_map.gd | 48 +++++++++++++++++++++++++++++++----------
+ 2 files changed, 48 insertions(+), 12 deletions(-)
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 0d97853..5ee20b1 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -438,10 +438,20 @@ func _enter(to_continent: int, area: int) -> void:
+ 
+ # Simulang puwesto sa napiling area.
+ func _start() -> Vector3:
+-	var area: int = save.get_value("player", "area", 0) if world == 0 else 0
++	return _area_spot(save.get_value("player", "area", 0) if world == 0 else 0)
++
++
++func _area_spot(area: int) -> Vector3:
+ 	return Vector3([-4.0, -half.x * 0.6, half.x * 0.6][area], 0, 0)
+ 
+ 
++# Lalakad papunta sa puntong pinili sa mapa (walang talon).
++func _walk_to(at: Vector3) -> void:
++	move_to = _bounded(at)
++	target = null
++	tapped = null
++
++
+ func _area_of(at: Vector3) -> int:
+ 	return MobData.area_of(Vector2(at.x, at.z) / half)
+ 
+diff --git a/scripts/tactical_map.gd b/scripts/tactical_map.gd
+index fa13699..17ff085 100644
+--- a/scripts/tactical_map.gd
++++ b/scripts/tactical_map.gd
+@@ -1,6 +1,6 @@
+ extends "res://scripts/area_map.gd"
+-# Isometric na tactical map ng Continent 1: hunting areas at quest zone. I-tap ang area o card para pumunta.
+-# Ang hati ng area at ang pagpunta ay galing sa MobData at battle, kapareho ng area_map.
++# Isometric na tactical map ng Continent 1: hunting areas at quest zone.
++# Kapag nasa Continent 1 na, lalakad ang hero sa tinap na punto; kung galing sa iba, diretso sa area.
+ 
+ const HudStyle := preload("res://scripts/hud_style.gd")
+ 
+@@ -101,6 +101,7 @@ func _draw_board() -> void:
+ 	_draw_castle()
+ 	_draw_quest_zone()
+ 	_draw_packs()
++	_draw_route()
+ 	_draw_hero()
+ 	_draw_names()
+ 	_draw_panels()
+@@ -185,8 +186,24 @@ func _draw_packs() -> void:
+ 			board.draw_texture_rect(sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false)
+ 
+ 
++# Nasa continent na ito ba ang hero? Kung oo, puwedeng lakarin.
++func _here() -> bool:
++	return battle.world == 0 and battle.continent == continent
++
++
++# Linya mula sa hero papunta sa pupuntahan.
++func _draw_route() -> void:
++	if not _here() or battle.move_to == Vector3.INF:
++		return
++	var from := _iso(Vector2(battle.hero.position.x, battle.hero.position.z) / half)
++	var to := _iso(Vector2(battle.move_to.x, battle.move_to.z) / half)
++	board.draw_dashed_line(from, to, Color("8fe0ff"), 3, 10)
++	board.draw_circle(to, 6, Color("ffd84a"))
++	board.draw_arc(to, 11, 0, TAU, 24, Color("ffd84a"), 2, true)
++
++
+ func _draw_hero() -> void:
+-	if battle.world != 0 or battle.continent != continent:
++	if not _here():
+ 		return
+ 	var p := _iso(Vector2(battle.hero.position.x, battle.hero.position.z) / half)
+ 	board.draw_arc(p, 14 + sin(time * 4) * 2, 0, TAU, 32, Color("8fe0ff"), 3, true)
+@@ -210,9 +227,9 @@ func _draw_names() -> void:
+ func _draw_panels() -> void:
+ 	_panel(Rect2(370, 10, 540, 70), GOLD)
+ 	_write(Vector2(640, 42), "Continent %d  Tactical Map" % [continent + 1], 28, GOLD)
+-	_write(Vector2(640, 68), "%.0f x %.0f km  |  Tap an area or card to travel" % [half.x / 500, half.y / 500], 16, MUTED)
++	_write(Vector2(640, 68), "%.0f x %.0f km  |  Tap map or card to %s" % [half.x / 500, half.y / 500, "walk" if _here() else "travel"], 16, MUTED)
+ 
+-	var hero_area: int = battle._area_of(battle.hero.position) if battle.world == 0 and battle.continent == continent else -1
++	var hero_area: int = battle._area_of(battle.hero.position) if _here() else -1
+ 	for i in cards.size():
+ 		var card := cards[i]
+ 		var data: Dictionary = MobData.MOBS[i]
+@@ -234,7 +251,7 @@ func _draw_panels() -> void:
+ 	_write(top + Vector2(14, 56), QUEST.name, 22, Color.WHITE, 220)
+ 	_write(top + Vector2(14, 84), "Hunt mushrooms in the", 16, MUTED, 220)
+ 	_write(top + Vector2(14, 104), "marked ring of the Grove.", 16, MUTED, 220)
+-	_write(top + Vector2(14, 144), "Tap to travel", 18, Color("ffd84a"), 220)
++	_write(top + Vector2(14, 144), "Tap to walk there" if _here() else "Tap to travel", 18, Color("ffd84a"), 220)
+ 
+ 	_panel(Rect2(16, 516, 240, 188), GOLD)
+ 	_write(Vector2(30, 544), "LEGEND", 16, GOLD, 200)
+@@ -249,15 +266,24 @@ func _on_input(event: InputEvent) -> void:
+ 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+ 		return
+ 	var area := -1
++	var at := Vector2.INF  # hinati sa kalahati ng mapa
+ 	for i in cards.size():
+ 		if cards[i].has_point(event.position):
+ 			area = i
++			var spot: Vector3 = battle._area_spot(i) if _here() else Vector3.ZERO
++			at = Vector2(spot.x, spot.z) / half
+ 	if quest_card.has_point(event.position):
+ 		area = QUEST.area
+-	var at := _from_iso(event.position)
+-	if area < 0 and absf(at.x) <= 1 and absf(at.y) <= 1:
+-		area = MobData.area_of(at)
++		at = QUEST.at
+ 	if area < 0:
+-		return
++		var point := _from_iso(event.position)
++		if absf(point.x) > 1 or absf(point.y) > 1:
++			return
++		area = MobData.area_of(point)
++		at = point
+ 	get_tree().paused = false
+-	battle._enter(continent, area)
++	if _here():
++		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))
++		queue_free()
++	else:
++		battle._enter(continent, area)
+-- 
+2.43.0
+

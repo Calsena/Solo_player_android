@@ -32,15 +32,34 @@ func _ready() -> void:
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_on_input)
 
-	var back := Button.new()
-	back.text = "Back"
-	back.position = Vector2(16, 12)
-	back.size = Vector2(220, 60)
-	back.add_theme_font_size_override("font_size", 28)
-	back.pressed.connect(func():
+	# < > = naunang/susunod na kontinente, X = isara, Worlds = listahan ng mundo.
+	var prev := _nav("<", Vector2(16, 12), 70)
+	prev.disabled = continent == 0
+	prev.pressed.connect(_show_continent.bind(continent - 1))
+	var next := _nav(">", Vector2(94, 12), 70)
+	next.disabled = continent + 1 >= WorldData.CONTINENTS or battle.level < WorldData.continent_level(continent + 1)
+	next.pressed.connect(_show_continent.bind(continent + 1))
+	_nav("Worlds", Vector2(172, 12), 160).pressed.connect(func():
 		queue_free()
-		battle._continent_menu())
-	board.add_child(back)
+		battle._world_menu())
+	_nav("X", Vector2(1194, 12), 70).pressed.connect(func():
+		get_tree().paused = false
+		queue_free())
+
+
+func _nav(text: String, at: Vector2, width: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = at
+	button.size = Vector2(width, 60)
+	button.add_theme_font_size_override("font_size", 28)
+	board.add_child(button)
+	return button
+
+
+func _show_continent(i: int) -> void:
+	queue_free()
+	battle._area_menu(i)
 
 
 # Posisyon sa mundo (x, z) papunta sa posisyon sa mapa.

@@ -17,6 +17,7 @@ const MobData := preload("res://scripts/mob_data.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
 const AreaMap := preload("res://scripts/area_map.gd")
+const TacticalMap := preload("res://scripts/tactical_map.gd")
 const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
@@ -64,6 +65,7 @@ var sp := 100.0
 var sp_bar: ProgressBar
 var tapped: Unit
 var move_to := Vector3.INF
+var new_area := false  # pumili ng ibang area: huwag i-save ang lumang puwesto
 var marker: MeshInstance3D
 var spirit: Node3D  # tawag ng Summoner
 var spirit_time := 0.0
@@ -145,7 +147,8 @@ func _ready() -> void:
 
 	hero = Unit.new()
 	hero.setup(id, 1, 1, _look())
-	hero.position = _start()
+	hero.position = _saved_position()
+	camera.position = hero.position + CAM  # walang habol ng camera mula sa gitna
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
 	_apply_stats()
@@ -199,27 +202,13 @@ func _build_ui() -> void:
 	_outline(saved)
 	box.add_child(saved)
 
-	var toggle := _button(ui, "", Vector2.ZERO)
-	_pin(toggle, 372)
-	HudStyle.button(toggle, "auto", AUTO_ON)
-	toggle.add_theme_font_size_override("font_size", 16)
-	var show_auto := func():
-		toggle.text = "Auto Battle: ON" if auto else "Auto Battle: OFF"
-		HudStyle.paint(toggle, AUTO_ON if auto else AUTO_OFF)
-	show_auto.call()
-	toggle.pressed.connect(func():
-		auto = not auto
-		show_auto.call()
-		_store())
-	var leave := _button(ui, "Leave", Vector2.ZERO)
-	_pin(leave, 520)
-	HudStyle.button(leave, "leave", Color("a8473f"))
-	leave.pressed.connect(func():
-		_store()
-		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
 	var settings := _button(ui, "Settings", Vector2.ZERO)
 	_pin(settings, 224)
 	HudStyle.button(settings, "settings", Color("5a6072"))
+	# Maliit lang: nasa loob na nito ang Auto Battle at Leave.
+	settings.add_theme_font_size_override("font_size", 14)
+	settings.offset_left = settings.offset_right - 80
+	settings.offset_bottom = settings.offset_top + 72
 	settings.pressed.connect(func():
 		var screen := Settings.new()
 		screen.battle = self
@@ -227,11 +216,11 @@ func _build_ui() -> void:
 	var minimap := Minimap.new()
 	minimap.battle = self
 	ui.add_child(minimap)
-	# Pindutin ang mapa: pagpili ng mundo.
+	# Pindutin ang minimap: mapa ng kontinente (sa Earth) o pagpili ng mundo.
 	minimap.mouse_filter = Control.MOUSE_FILTER_STOP
 	minimap.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_world_menu())
+			_map_menu())
 	_pin(minimap, 24)
 	ui.add_child(controls)
 	_refresh()
@@ -403,6 +392,14 @@ func _open_items() -> void:
 	ui.add_child(screen)
 
 
+# Diretso sa mapa ng kinalalagyan; sa ibang mundo ay walang mapa ng kontinente.
+func _map_menu() -> void:
+	if world == 0:
+		_area_menu(continent)
+	else:
+		_world_menu()
+
+
 # Screen ng 7 mundo.
 func _world_menu() -> void:
 	_open_screen(WorldSelect.new())
@@ -425,20 +422,39 @@ func _open_screen(screen: Control) -> void:
 
 # Buong tanaw ng isang kontinente.
 func _area_menu(to_continent: int) -> void:
-	var screen := AreaMap.new()
+	var screen: Control = (TacticalMap if to_continent == 0 else AreaMap).new()  # Continent 1: isometric
 	screen.continent = to_continent
 	_open_screen(screen)
 
 
 func _enter(to_continent: int, area: int) -> void:
+	new_area = true
 	save.set_value("player", "area", area)
 	_travel(0, to_continent)
 
 
+# Huling puwesto sa mundo at kontinenteng ito; kung wala, simula ng napiling area.
+func _saved_position() -> Vector3:
+	var last: Array = save.get_value("player", "pos", [])
+	if last.size() == 3 and last[0] == world and last[1] == continent:
+		return _bounded(last[2])
+	return _start()
+
+
 # Simulang puwesto sa napiling area.
 func _start() -> Vector3:
-	var area: int = save.get_value("player", "area", 0) if world == 0 else 0
+	return _area_spot(save.get_value("player", "area", 0) if world == 0 else 0)
+
+
+func _area_spot(area: int) -> Vector3:
 	return Vector3([-4.0, -half.x * 0.6, half.x * 0.6][area], 0, 0)
+
+
+# Lalakad papunta sa puntong pinili sa mapa (walang talon).
+func _walk_to(at: Vector3) -> void:
+	move_to = _bounded(at)
+	target = null
+	tapped = null
 
 
 func _area_of(at: Vector3) -> int:
@@ -616,8 +632,7 @@ func _process(delta: float) -> void:
 		down_timer -= delta
 		if down_timer <= 0:
 			_apply_stats()
-			hero.revive()
-			hero.position = _start()
+			hero.revive()  # babangon kung saan bumagsak
 			_refresh()
 		return
 
@@ -854,6 +869,7 @@ func _fall() -> void:
 
 
 func _store() -> void:
+	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
 	save.set_value(id, "level", level)
 	save.set_value(id, "xp", xp)
 	save.set_value(id, "equip", equip)

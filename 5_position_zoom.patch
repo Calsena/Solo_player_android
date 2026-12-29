@@ -1,0 +1,246 @@
+From 707483e2e26993753f18a9fed89b365e0ad286f1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:44:06 +0800
+Subject: [PATCH] 3 at 5.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WbgpRNWbGCAJbpHmeFaRTA
+---
+ scripts/battle.gd       | 17 ++++++--
+ scripts/tactical_map.gd | 97 +++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 108 insertions(+), 6 deletions(-)
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 05e3706..83ebde1 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -65,6 +65,7 @@ var sp := 100.0
+ var sp_bar: ProgressBar
+ var tapped: Unit
+ var move_to := Vector3.INF
++var new_area := false  # pumili ng ibang area: huwag i-save ang lumang puwesto
+ var marker: MeshInstance3D
+ var spirit: Node3D  # tawag ng Summoner
+ var spirit_time := 0.0
+@@ -146,7 +147,8 @@ func _ready() -> void:
+ 
+ 	hero = Unit.new()
+ 	hero.setup(id, 1, 1, _look())
+-	hero.position = _start()
++	hero.position = _saved_position()
++	camera.position = hero.position + CAM  # walang habol ng camera mula sa gitna
+ 	_add_unit(hero)
+ 	_tag(hero, hero_name, Color("8fe0ff"))
+ 	_apply_stats()
+@@ -426,10 +428,19 @@ func _area_menu(to_continent: int) -> void:
+ 
+ 
+ func _enter(to_continent: int, area: int) -> void:
++	new_area = true
+ 	save.set_value("player", "area", area)
+ 	_travel(0, to_continent)
+ 
+ 
++# Huling puwesto sa mundo at kontinenteng ito; kung wala, simula ng napiling area.
++func _saved_position() -> Vector3:
++	var last: Array = save.get_value("player", "pos", [])
++	if last.size() == 3 and last[0] == world and last[1] == continent:
++		return _bounded(last[2])
++	return _start()
++
++
+ # Simulang puwesto sa napiling area.
+ func _start() -> Vector3:
+ 	return _area_spot(save.get_value("player", "area", 0) if world == 0 else 0)
+@@ -621,8 +632,7 @@ func _process(delta: float) -> void:
+ 		down_timer -= delta
+ 		if down_timer <= 0:
+ 			_apply_stats()
+-			hero.revive()
+-			hero.position = _start()
++			hero.revive()  # babangon kung saan bumagsak
+ 			_refresh()
+ 		return
+ 
+@@ -859,6 +869,7 @@ func _fall() -> void:
+ 
+ 
+ func _store() -> void:
++	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
+ 	save.set_value(id, "level", level)
+ 	save.set_value(id, "xp", xp)
+ 	save.set_value(id, "equip", equip)
+diff --git a/scripts/tactical_map.gd b/scripts/tactical_map.gd
+index 17ff085..f4ffa8d 100644
+--- a/scripts/tactical_map.gd
++++ b/scripts/tactical_map.gd
+@@ -7,6 +7,7 @@ const HudStyle := preload("res://scripts/hud_style.gd")
+ const CENTER := Vector2(640, 372)
+ const ISO := Vector2(712, 436)  # lapad at taas ng diamond
+ const DEPTH := 24.0  # kapal ng lupa
++const REACH := 30.0  # metro mula sa hero hanggang gilid kapag naka-zoom
+ const INK := Color("101a2b")
+ const PANEL := Color("18263d")
+ const GOLD := Color("d9c08a")
+@@ -26,6 +27,7 @@ var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132)
+ var quest_card := Rect2(16, 96, 240, 164)
+ var scenery := []  # [pwesto, area], nakaayos mula likod papuntang harap
+ var time := 0.0
++var zoomed := false  # malapitan sa paligid ng hero
+ 
+ 
+ func _ready() -> void:
+@@ -39,6 +41,11 @@ func _ready() -> void:
+ 		if _clear(at):
+ 			scenery.append([at, MobData.area_of(at)])
+ 	scenery.sort_custom(func(a, b): return a[0].x + a[0].y < b[0].x + b[0].y)
++	if _here():
++		var button := _nav("Zoom", Vector2(1024, 12), 160)
++		button.pressed.connect(func():
++			zoomed = not zoomed
++			button.text = "Full map" if zoomed else "Zoom")
+ 
+ 
+ # Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
+@@ -95,6 +102,11 @@ func _panel(rect: Rect2, edge: Color) -> void:
+ 
+ 
+ func _draw_board() -> void:
++	if zoomed:
++		_draw_zoom()
++		_draw_compass()
++		_draw_panels()
++		return
+ 	_draw_land()
+ 	for item in scenery:
+ 		_draw_scenery(item[0], item[1])
+@@ -104,9 +116,75 @@ func _draw_board() -> void:
+ 	_draw_route()
+ 	_draw_hero()
+ 	_draw_names()
++	_draw_compass()
+ 	_draw_panels()
+ 
+ 
++func _hero_at() -> Vector2:
++	return Vector2(battle.hero.position.x, battle.hero.position.z)
++
++
++# Metro sa mundo papunta sa naka-zoom na diamond.
++func _near(at: Vector2) -> Vector2:
++	return _iso((at - _hero_at()) / REACH)
++
++
++# Bahagi lang ng parihaba (metro) na abot ng zoom.
++func _patch(area: Rect2, tint: Color, lift := 0.0) -> void:
++	var seen := area.intersection(Rect2(_hero_at() - Vector2.ONE * REACH, Vector2.ONE * REACH * 2))
++	if not seen.has_area():
++		return
++	var points := _tile((seen.position - _hero_at()) / REACH, (seen.end - _hero_at()) / REACH)
++	for i in points.size():
++		points[i].y -= lift
++	board.draw_colored_polygon(points, tint)
++
++
++func _draw_zoom() -> void:
++	var here := _hero_at()
++	var core: Vector2 = half * MobData.CORE
++	_patch(Rect2(-half.x, -half.y, half.x, half.y * 2), GROUND[1])
++	_patch(Rect2(0, -half.y, half.x, half.y * 2), GROUND[2])
++	_patch(Rect2(-core, core * 2), GROUND[0])
++	_patch(Rect2(-half.x, -1.25, half.x * 2, 2.5), Color("c2a675"))
++	_patch(Rect2(-1.25, -half.y, 2.5, half.y * 2), Color("c2a675"))
++	for i in range(-3, 4):  # guhit kada 10 m, sumasabay sa lakad
++		var x := (snappedf(here.x, 10) + i * 10 - here.x) / REACH
++		var z := (snappedf(here.y, 10) + i * 10 - here.y) / REACH
++		if absf(x) <= 1:
++			board.draw_line(_iso(Vector2(x, -1)), _iso(Vector2(x, 1)), Color(1, 1, 1, 0.12), 1, true)
++		if absf(z) <= 1:
++			board.draw_line(_iso(Vector2(-1, z)), _iso(Vector2(1, z)), Color(1, 1, 1, 0.12), 1, true)
++	var edge := _tile(-Vector2.ONE, Vector2.ONE)
++	edge.append(edge[0])
++	board.draw_polyline(edge, GOLD, 4, true)
++	for height in range(0, 33, 4):  # pinatong na patong = pader ng kastilyo
++		_patch(battle.castle, Color("e8e4dc") if height == 32 else Color("8f8a82"), height)
++	var box: Rect2 = battle.castle
++	for corner in [box.position, Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), box.end]:
++		if ((corner - here) / REACH).abs() <= Vector2.ONE:  # tore sa kanto
++			var base := _near(corner)
++			board.draw_rect(Rect2(base + Vector2(-11, -52), Vector2(11, 52)), Color("e8e4dc"))
++			board.draw_rect(Rect2(base + Vector2(0, -52), Vector2(11, 52)), Color("b9b4ab"))
++			board.draw_colored_polygon(PackedVector2Array([base + Vector2(-15, -52), base + Vector2(0, -74), base + Vector2(15, -52)]), Color("a8473f"))
++	var gate := Vector2(box.get_center().x, box.end.y)
++	if ((gate - here) / REACH).abs() <= Vector2.ONE:
++		board.draw_rect(Rect2(_near(gate) + Vector2(-7, -20), Vector2(14, 20)), Color("5a3a1e"))
++
++	var power: float = WorldData.place(0, continent).power
++	var near: Array = battle.mobs.filter(func(mob): return ((Vector2(mob.position.x, mob.position.z) - here) / REACH).abs() <= Vector2.ONE)
++	near.sort_custom(func(a, b): return a.position.x + a.position.z < b.position.x + b.position.z)
++	for mob in near:
++		var p := _near(Vector2(mob.position.x, mob.position.z))
++		board.draw_circle(p, 12, Color(0.85, 0.2, 0.2, 0.55))
++		for data in MobData.MOBS:
++			if is_equal_approx(mob.max_hp, data.hp * power):
++				board.draw_texture_rect(data.sprite, Rect2(p + Vector2(-24, -42), Vector2(48, 48)), false)
++	_draw_route()
++	_draw_hero()
++	_write(Vector2(640, 626), "%.0f x %.0f m around you" % [REACH * 2, REACH * 2], 18, MUTED)
++
++
+ func _draw_land() -> void:
+ 	# Gilid ng lupa sa harap.
+ 	var drop := Vector2(0, DEPTH)
+@@ -191,12 +269,20 @@ func _here() -> bool:
+ 	return battle.world == 0 and battle.continent == continent
+ 
+ 
++# Metro sa mundo papunta sa screen; sa zoom, ang malayo ay nasa gilid sa tamang direksyon.
++func _spot(at: Vector2) -> Vector2:
++	if not zoomed:
++		return _iso(at / half)
++	var local := (at - _hero_at()) / REACH
++	return _iso(local / maxf(1.0, maxf(absf(local.x), absf(local.y))))
++
++
+ # Linya mula sa hero papunta sa pupuntahan.
+ func _draw_route() -> void:
+ 	if not _here() or battle.move_to == Vector3.INF:
+ 		return
+-	var from := _iso(Vector2(battle.hero.position.x, battle.hero.position.z) / half)
+-	var to := _iso(Vector2(battle.move_to.x, battle.move_to.z) / half)
++	var from := _spot(_hero_at())
++	var to := _spot(Vector2(battle.move_to.x, battle.move_to.z))
+ 	board.draw_dashed_line(from, to, Color("8fe0ff"), 3, 10)
+ 	board.draw_circle(to, 6, Color("ffd84a"))
+ 	board.draw_arc(to, 11, 0, TAU, 24, Color("ffd84a"), 2, true)
+@@ -205,7 +291,7 @@ func _draw_route() -> void:
+ func _draw_hero() -> void:
+ 	if not _here():
+ 		return
+-	var p := _iso(Vector2(battle.hero.position.x, battle.hero.position.z) / half)
++	var p := _spot(_hero_at())
+ 	board.draw_arc(p, 14 + sin(time * 4) * 2, 0, TAU, 32, Color("8fe0ff"), 3, true)
+ 	board.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, -16), p + Vector2(8, -16), p]), Color("8fe0ff"))
+ 	board.draw_circle(p + Vector2(0, -20), 9, Color("8fe0ff"))
+@@ -215,6 +301,9 @@ func _draw_hero() -> void:
+ func _draw_names() -> void:
+ 	for spot in [[0, Vector2(0.27, 0.27)], [1, Vector2(-0.62, 0.66)], [2, Vector2(0.78, -0.22)]]:
+ 		_write(_iso(spot[1]) + Vector2(0, 12), ZONES[spot[0]], 22)
++
++
++func _draw_compass() -> void:
+ 	var north := Vector2(880, 170)  # pahilaga = -z, pataas-pakanan sa isometric
+ 	var way := (_iso(Vector2(0, -1)) - CENTER).normalized()
+ 	board.draw_circle(north, 22, PANEL)
+@@ -279,6 +368,8 @@ func _on_input(event: InputEvent) -> void:
+ 		var point := _from_iso(event.position)
+ 		if absf(point.x) > 1 or absf(point.y) > 1:
+ 			return
++		if zoomed:  # galing sa paligid ng hero papunta sa hati ng buong mapa
++			point = ((_hero_at() + point * REACH) / half).clamp(-Vector2.ONE, Vector2.ONE)
+ 		area = MobData.area_of(point)
+ 		at = point
+ 	get_tree().paused = false
+-- 
+2.43.0
+

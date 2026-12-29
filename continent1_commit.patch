@@ -1,0 +1,315 @@
+From 33e804d516dd5bc2a2a1a93d7928a3e9c9b36554 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:14:59 +0800
+Subject: [PATCH] task 1 : An overhead isometric fantasy MMORPG map screen
+ showing a detailed mob hunting area and quest zone, styled as a modern
+ fantasy video game UI and tactical map. sa continent 1.
+
+---
+ scripts/battle.gd           |   3 +-
+ scripts/tactical_map.gd     | 263 ++++++++++++++++++++++++++++++++++++
+ scripts/tactical_map.gd.uid |   1 +
+ 3 files changed, 266 insertions(+), 1 deletion(-)
+ create mode 100644 scripts/tactical_map.gd
+ create mode 100644 scripts/tactical_map.gd.uid
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 6f7f3fb..0d97853 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -17,6 +17,7 @@ const MobData := preload("res://scripts/mob_data.gd")
+ const WorldData := preload("res://scripts/world_data.gd")
+ const WorldMap := preload("res://scripts/world_map.gd")
+ const AreaMap := preload("res://scripts/area_map.gd")
++const TacticalMap := preload("res://scripts/tactical_map.gd")
+ const WorldSelect := preload("res://scripts/world_select.gd")
+ const ItemData := preload("res://scripts/item_data.gd")
+ const Equipment := preload("res://scripts/equipment.gd")
+@@ -425,7 +426,7 @@ func _open_screen(screen: Control) -> void:
+ 
+ # Buong tanaw ng isang kontinente.
+ func _area_menu(to_continent: int) -> void:
+-	var screen := AreaMap.new()
++	var screen: Control = (TacticalMap if to_continent == 0 else AreaMap).new()  # Continent 1: isometric
+ 	screen.continent = to_continent
+ 	_open_screen(screen)
+ 
+diff --git a/scripts/tactical_map.gd b/scripts/tactical_map.gd
+new file mode 100644
+index 0000000..fa13699
+--- /dev/null
++++ b/scripts/tactical_map.gd
+@@ -0,0 +1,263 @@
++extends "res://scripts/area_map.gd"
++# Isometric na tactical map ng Continent 1: hunting areas at quest zone. I-tap ang area o card para pumunta.
++# Ang hati ng area at ang pagpunta ay galing sa MobData at battle, kapareho ng area_map.
++
++const HudStyle := preload("res://scripts/hud_style.gd")
++
++const CENTER := Vector2(640, 372)
++const ISO := Vector2(712, 436)  # lapad at taas ng diamond
++const DEPTH := 24.0  # kapal ng lupa
++const INK := Color("101a2b")
++const PANEL := Color("18263d")
++const GOLD := Color("d9c08a")
++const MUTED := Color("9fb0c8")
++const GROUND := [Color("6fa552"), Color("7d5a86"), Color("8a7357")]  # gitna, kanluran, silangan
++const ZONES := ["Slime Meadow", "Mushroom Grove", "Wolf Ridge"]
++# Pwesto ng mga kawan sa mapa, hinati sa kalahati ng mapa (-1 hanggang 1).
++const PACKS := [
++	[Vector2(-0.19, 0.11), Vector2(0.18, 0.17), Vector2(0.14, -0.08)],
++	[Vector2(-0.74, -0.52), Vector2(-0.34, 0.5), Vector2(-0.78, 0.34)],
++	[Vector2(0.72, -0.44), Vector2(0.38, 0.56), Vector2(0.76, 0.42)],
++]
++# Palabas lang muna: wala pang quest system (walang bilang at pabuya).
++const QUEST := {"name": "Spore Cleanup", "at": Vector2(-0.56, -0.16), "area": 1}
++
++var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
++var quest_card := Rect2(16, 96, 240, 164)
++var scenery := []  # [pwesto, area], nakaayos mula likod papuntang harap
++var time := 0.0
++
++
++func _ready() -> void:
++	theme = HudStyle.theme()
++	super()
++	color = INK
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 7  # pareho ang itsura tuwing bubuksan
++	for i in 260:
++		var at := Vector2(rng.randf_range(-0.95, 0.95), rng.randf_range(-0.95, 0.95))
++		if _clear(at):
++			scenery.append([at, MobData.area_of(at)])
++	scenery.sort_custom(func(a, b): return a[0].x + a[0].y < b[0].x + b[0].y)
++
++
++# Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
++func _clear(at: Vector2) -> bool:
++	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or at.distance_to(Vector2(0, -0.17)) < 0.14:
++		return false
++	if at.distance_to(QUEST.at) < 0.16:
++		return false
++	for pack in PACKS:
++		for spot in pack:
++			if at.distance_to(spot) < 0.13:
++				return false
++	return true
++
++
++func _process(delta: float) -> void:
++	time += delta
++	board.queue_redraw()
++
++
++func _iso(at: Vector2) -> Vector2:
++	return CENTER + Vector2((at.x - at.y) * ISO.x, (at.x + at.y) * ISO.y) / 4
++
++
++func _from_iso(point: Vector2) -> Vector2:
++	var d := (point - CENTER) * 4 / ISO
++	return Vector2(d.x + d.y, d.y - d.x) / 2
++
++
++func _tile(from: Vector2, to: Vector2) -> PackedVector2Array:
++	return PackedVector2Array([_iso(from), _iso(Vector2(to.x, from.y)), _iso(to), _iso(Vector2(from.x, to.y))])
++
++
++func _write(at: Vector2, text: String, font_size: int, tint := Color.WHITE, width := 0.0) -> void:
++	var font := theme.default_font
++	var align := HORIZONTAL_ALIGNMENT_LEFT
++	if width == 0.0:  # walang lapad = nakagitna sa "at"
++		width = 320.0
++		at.x -= 160
++		align = HORIZONTAL_ALIGNMENT_CENTER
++	board.draw_string_outline(font, at, text, align, width, font_size, 6, INK)
++	board.draw_string(font, at, text, align, width, font_size, tint)
++
++
++func _panel(rect: Rect2, edge: Color) -> void:
++	var style := StyleBoxFlat.new()
++	style.bg_color = PANEL
++	style.border_color = edge
++	style.set_border_width_all(2)
++	style.set_corner_radius_all(12)
++	style.shadow_color = Color(0, 0, 0, 0.4)
++	style.shadow_size = 6
++	board.draw_style_box(style, rect)
++
++
++func _draw_board() -> void:
++	_draw_land()
++	for item in scenery:
++		_draw_scenery(item[0], item[1])
++	_draw_castle()
++	_draw_quest_zone()
++	_draw_packs()
++	_draw_hero()
++	_draw_names()
++	_draw_panels()
++
++
++func _draw_land() -> void:
++	# Gilid ng lupa sa harap.
++	var drop := Vector2(0, DEPTH)
++	var left := _iso(Vector2(-1, 1))
++	var front := _iso(Vector2(1, 1))
++	var right := _iso(Vector2(1, -1))
++	board.draw_colored_polygon(PackedVector2Array([left, front, front + drop, left + drop]), Color("5a4330"))
++	board.draw_colored_polygon(PackedVector2Array([front, right, right + drop, front + drop]), Color("45331f"))
++
++	var core := MobData.CORE
++	board.draw_colored_polygon(_tile(Vector2(-1, -1), Vector2(0, 1)), GROUND[1])
++	board.draw_colored_polygon(_tile(Vector2(0, -1), Vector2(1, 1)), GROUND[2])
++	board.draw_colored_polygon(_tile(Vector2(-core, -core), Vector2(core, core)), GROUND[0])
++	for i in range(-4, 5):  # tactical grid
++		var t := i / 5.0
++		board.draw_line(_iso(Vector2(t, -1)), _iso(Vector2(t, 1)), Color(1, 1, 1, 0.1), 1, true)
++		board.draw_line(_iso(Vector2(-1, t)), _iso(Vector2(1, t)), Color(1, 1, 1, 0.1), 1, true)
++	for road in [[Vector2(-1, 0), Vector2(1, 0)], [Vector2(0, -1), Vector2(0, 1)]]:
++		board.draw_line(_iso(road[0]), _iso(road[1]), Color("c2a675"), 7, true)
++	var safe := _tile(Vector2(-core, -core), Vector2(core, core))
++	safe.append(safe[0])
++	board.draw_polyline(safe, Color.WHITE, 2, true)
++	var edge := _tile(-Vector2.ONE, Vector2.ONE)
++	edge.append(edge[0])
++	board.draw_polyline(edge, GOLD, 4, true)
++
++
++# Puno sa gitna, kabute sa kanluran, bato sa silangan.
++func _draw_scenery(at: Vector2, area: int) -> void:
++	var p := _iso(at)
++	board.draw_circle(p, 5, Color(0, 0, 0, 0.2))
++	if area == 0:
++		board.draw_line(p, p - Vector2(0, 6), Color("7a4a21"), 3)
++		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -4), p + Vector2(0, -20), p + Vector2(7, -4)]), Color("2f6b3a"))
++	elif area == 1:
++		board.draw_line(p, p - Vector2(0, 8), Color("e8dcc8"), 3)
++		board.draw_circle(p - Vector2(0, 10), 6, Color("c96a8a"))
++		board.draw_circle(p - Vector2(2, 11), 1.5, Color.WHITE)
++	else:
++		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 0), p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(9, 0)]), Color("5f5a57"))
++		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(0, -3)]), Color("8b8580"))
++
++
++func _draw_castle() -> void:
++	var at := _iso(Vector2(0, -0.17))  # pinalaki para makita; sa laro ay 22 x 14 m lang
++	for x in [-24.0, 24.0, 0.0]:
++		var height := 40.0 if x == 0.0 else 28.0
++		var base := at + Vector2(x, 0 if x == 0.0 else 6)
++		board.draw_rect(Rect2(base + Vector2(-10, -height), Vector2(10, height)), Color("e8e4dc"))
++		board.draw_rect(Rect2(base + Vector2(0, -height), Vector2(10, height)), Color("b9b4ab"))
++		board.draw_colored_polygon(PackedVector2Array([base + Vector2(-13, -height), base + Vector2(0, -height - 18), base + Vector2(13, -height)]), Color("a8473f"))
++	board.draw_rect(Rect2(at + Vector2(-5, -12), Vector2(10, 12)), Color("5a3a1e"))
++
++
++func _draw_quest_zone() -> void:
++	var points := PackedVector2Array()
++	for i in 33:
++		points.append(_iso(QUEST.at + Vector2.from_angle(TAU * i / 32) * 0.15))
++	var glow := 0.18 + 0.1 * sin(time * 3)
++	board.draw_colored_polygon(points.slice(0, 32), Color(1, 0.82, 0.2, glow))
++	for i in range(0, 32, 2):  # putol-putol na gilid
++		board.draw_line(points[i], points[i + 1], Color("ffd84a"), 3, true)
++	var pin := _iso(QUEST.at) + Vector2(0, -26 + sin(time * 3) * 3)
++	board.draw_colored_polygon(PackedVector2Array([pin + Vector2(-9, 7), pin + Vector2(9, 7), pin + Vector2(0, 24)]), Color("ffd84a"))
++	board.draw_circle(pin, 13, Color("ffd84a"))
++	_write(pin + Vector2(0, 8), "!", 22)
++
++
++func _draw_packs() -> void:
++	for area in PACKS.size():
++		var sprite: Texture2D = MobData.MOBS[area].sprite
++		for n in PACKS[area].size():
++			var p := _iso(PACKS[area][n])
++			var pulse := fmod(time * 0.7 + n * 0.33, 1.0)
++			board.draw_arc(p, 8 + pulse * 18, 0, TAU, 32, Color(1, 0.42, 0.37, 1.0 - pulse), 2, true)
++			board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
++			board.draw_texture_rect(sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false)
++
++
++func _draw_hero() -> void:
++	if battle.world != 0 or battle.continent != continent:
++		return
++	var p := _iso(Vector2(battle.hero.position.x, battle.hero.position.z) / half)
++	board.draw_arc(p, 14 + sin(time * 4) * 2, 0, TAU, 32, Color("8fe0ff"), 3, true)
++	board.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, -16), p + Vector2(8, -16), p]), Color("8fe0ff"))
++	board.draw_circle(p + Vector2(0, -20), 9, Color("8fe0ff"))
++	_write(p + Vector2(0, 32), "You", 18, Color("8fe0ff"))
++
++
++func _draw_names() -> void:
++	for spot in [[0, Vector2(0.27, 0.27)], [1, Vector2(-0.62, 0.66)], [2, Vector2(0.78, -0.22)]]:
++		_write(_iso(spot[1]) + Vector2(0, 12), ZONES[spot[0]], 22)
++	var north := Vector2(880, 170)  # pahilaga = -z, pataas-pakanan sa isometric
++	var way := (_iso(Vector2(0, -1)) - CENTER).normalized()
++	board.draw_circle(north, 22, PANEL)
++	board.draw_arc(north, 22, 0, TAU, 32, GOLD, 2, true)
++	board.draw_line(north - way * 14, north + way * 14, Color("ff6b5e"), 4, true)
++	board.draw_circle(north + way * 14, 5, Color("ff6b5e"))
++	_write(north + Vector2(0, -28), "N", 18, GOLD)
++
++
++func _draw_panels() -> void:
++	_panel(Rect2(370, 10, 540, 70), GOLD)
++	_write(Vector2(640, 42), "Continent %d  Tactical Map" % [continent + 1], 28, GOLD)
++	_write(Vector2(640, 68), "%.0f x %.0f km  |  Tap an area or card to travel" % [half.x / 500, half.y / 500], 16, MUTED)
++
++	var hero_area: int = battle._area_of(battle.hero.position) if battle.world == 0 and battle.continent == continent else -1
++	for i in cards.size():
++		var card := cards[i]
++		var data: Dictionary = MobData.MOBS[i]
++		_panel(card, Color("8fe0ff") if i == hero_area else GROUND[i].lightened(0.2))
++		var at := card.position
++		board.draw_rect(Rect2(at + Vector2(10, 10), Vector2(6, 22)), GROUND[i])
++		_write(at + Vector2(24, 29), ZONES[i], 20, Color.WHITE, 210)
++		board.draw_texture_rect(data.sprite, Rect2(at + Vector2(10, 46), Vector2(56, 56)), false)
++		var power: float = WorldData.place(0, continent).power
++		_write(at + Vector2(76, 58), "%s  Lv %d+" % [data.name, maxi(i * 3, 1)], 18, Color.WHITE, 160)
++		_write(at + Vector2(76, 82), "HP %d   ATK %d" % [roundi(data.hp * power), roundi(data.atk * power)], 16, MUTED, 160)
++		_write(at + Vector2(76, 104), "EXP %d" % roundi(data.exp * power), 16, Color("e0b341"), 160)
++		if i == hero_area:
++			_write(at + Vector2(10, 124), "You are here", 14, Color("8fe0ff"), 220)
++
++	_panel(quest_card, Color("ffd84a"))
++	var top := quest_card.position
++	_write(top + Vector2(14, 28), "QUEST ZONE", 16, Color("ffd84a"), 220)
++	_write(top + Vector2(14, 56), QUEST.name, 22, Color.WHITE, 220)
++	_write(top + Vector2(14, 84), "Hunt mushrooms in the", 16, MUTED, 220)
++	_write(top + Vector2(14, 104), "marked ring of the Grove.", 16, MUTED, 220)
++	_write(top + Vector2(14, 144), "Tap to travel", 18, Color("ffd84a"), 220)
++
++	_panel(Rect2(16, 516, 240, 188), GOLD)
++	_write(Vector2(30, 544), "LEGEND", 16, GOLD, 200)
++	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", Color("c2a675")], ["Slime area border", Color.WHITE]]
++	for i in rows.size():
++		var y := 570.0 + i * 28
++		board.draw_circle(Vector2(40, y - 6), 7, rows[i][1])
++		_write(Vector2(58, y), rows[i][0], 17, Color.WHITE, 190)
++
++
++func _on_input(event: InputEvent) -> void:
++	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
++		return
++	var area := -1
++	for i in cards.size():
++		if cards[i].has_point(event.position):
++			area = i
++	if quest_card.has_point(event.position):
++		area = QUEST.area
++	var at := _from_iso(event.position)
++	if area < 0 and absf(at.x) <= 1 and absf(at.y) <= 1:
++		area = MobData.area_of(at)
++	if area < 0:
++		return
++	get_tree().paused = false
++	battle._enter(continent, area)
+diff --git a/scripts/tactical_map.gd.uid b/scripts/tactical_map.gd.uid
+new file mode 100644
+index 0000000..da769f5
+--- /dev/null
++++ b/scripts/tactical_map.gd.uid
+@@ -0,0 +1 @@
++uid://d0qsbtf4kikbp
+-- 
+2.43.0
+
