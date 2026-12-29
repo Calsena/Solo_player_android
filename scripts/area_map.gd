@@ -38,7 +38,7 @@ func _ready() -> void:
 	prev.disabled = continent == 0
 	prev.pressed.connect(_show_continent.bind(continent - 1))
 	var next := _nav(">", Vector2(94, 12), 70)
-	next.disabled = continent + 1 >= WorldData.CONTINENTS or battle.level < WorldData.continent_level(continent + 1)
+	next.disabled = continent + 1 >= WorldData.CONTINENTS
 	next.pressed.connect(_show_continent.bind(continent + 1))
 	_nav("Worlds", Vector2(172, 12), 160).pressed.connect(func():
 		queue_free()

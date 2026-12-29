@@ -99,9 +99,8 @@ func _pick(i: int) -> void:
 	picked = i
 	var need := WorldData.continent_level(i)
 	var here: bool = battle.world == 0 and battle.continent == i
-	var note := "you are here" if here else "Lv %d" % need if battle.level >= need else "locked, Lv %d" % need
+	var note := "you are here" if here else "Lv %d" % need
 	info.text = "Continent %d  (%s)" % [i + 1, note]
 	board.queue_redraw()
-	if battle.level >= need:
-		queue_free()
-		battle._area_menu(i)
+	queue_free()  # walang lock: puwedeng pasukin kahit kulang pa ang level
+	battle._area_menu(i)

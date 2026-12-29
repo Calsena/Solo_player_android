@@ -1,11 +1,13 @@
 # FILE: target_frame.gd
-# PURPOSE: Enemy frame: pangalan at HP ng tina-target, may ilang layout.
-# DEPENDS: hud_style.gd
-# VERSION: v2 | 2026-12-29 | Classic, Card, Boss, Side
+# PURPOSE: Enemy frame: larawan, pangalan at HP ng tina-target, may ilang layout.
+# DEPENDS: hud_style.gd, models.gd
+# VERSION: v3 | 2026-12-29 | may larawan ng mob
 extends VBoxContainer
 
 const HudStyle := preload("res://scripts/hud_style.gd")
+const Models := preload("res://scripts/models.gd")
 const NAMES := ["Classic", "Card", "Boss", "Side"]
+const PICTURE := Vector2(80, 80)
 
 var battle: Node
 var title := Label.new()
@@ -13,6 +15,11 @@ var bar := ProgressBar.new()
 var amount := Label.new()
 var style := 0
 var panel: StyleBoxFlat  # kahon sa likod; null kung walang kahon
+var picture := SubViewportContainer.new()
+var stage := SubViewport.new()
+var camera := Camera3D.new()
+var model: Node3D
+var shown := 0  # instance id ng mob na nasa larawan
 
 
 func _init() -> void:
@@ -44,6 +51,60 @@ func _init() -> void:
 	add_child(bar)
 	bar.add_child(amount)
 	amount.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_build_picture()
+
+
+# 3D model ng mob sa sariling viewport, gaya ng character sa player frame.
+func _build_picture() -> void:
+	picture.top_level = true  # hindi isinasama sa ayos ng VBox
+	picture.size = PICTURE
+	picture.stretch = true
+	picture.mouse_filter = MOUSE_FILTER_IGNORE
+	stage.own_world_3d = true
+	stage.transparent_bg = true
+	picture.add_child(stage)
+	camera.fov = 35
+	camera.environment = Environment.new()  # dagdag liwanag para kita sa maliit na larawan
+	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	camera.environment.ambient_light_color = Color.WHITE
+	camera.environment.ambient_light_energy = 0.35
+	stage.add_child(camera)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 25, 0)
+	stage.add_child(sun)
+	add_child(picture)
+	var back := Control.new()  # bilog na background, nasa likod ng mob
+	back.show_behind_parent = true
+	back.mouse_filter = MOUSE_FILTER_IGNORE
+	back.size = PICTURE
+	back.draw.connect(func():
+		back.draw_circle(PICTURE / 2, PICTURE.x / 2, Color(0, 0, 0, 0.55))
+		back.draw_arc(PICTURE / 2, PICTURE.x / 2 - 1, 0, TAU, 48, Color("c0504d"), 2, true))
+	picture.add_child(back)
+
+
+# Kasya ang buong mob kahit maliit (slime) o malaki (mini boss).
+func _show_mob(mob: Node) -> void:
+	if model:
+		model.free()
+	model = Models.make(mob.data.name, mob.data)
+	model.rotation.y = 0.4
+	stage.add_child(model)
+	var bounds := AABB()
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var part: AABB = model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		bounds = bounds.merge(part) if bounds.has_volume() else part
+	var center := model.transform * bounds.get_center()
+	var distance := maxf(bounds.size.length(), 0.5) * 1.45
+	camera.look_at_from_position(center + Vector3(0, 0.25, 1).normalized() * distance, center)
+
+
+# Kaliwa ng frame; sa Boss ay nasa ilalim para hindi tumama sa player frame.
+func _place_picture() -> void:
+	if style == 2:
+		picture.position = global_position + Vector2((size.x - PICTURE.x) / 2, size.y + 8)
+	else:
+		picture.position = global_position - Vector2(PICTURE.x + 20, 4)
 
 
 # Classic = dating itsura; ang iba ay binabago lang ang puwesto, laki at kahon.
@@ -82,6 +143,10 @@ func _process(_delta: float) -> void:
 	visible = is_instance_valid(mob) and mob.hp > 0
 	if not visible:
 		return
+	if mob.get_instance_id() != shown:
+		shown = mob.get_instance_id()
+		_show_mob(mob)
+	_place_picture()
 	title.text = mob.get_meta("title")
 	bar.max_value = mob.max_hp
 	bar.value = mob.hp

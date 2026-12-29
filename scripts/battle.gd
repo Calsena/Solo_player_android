@@ -73,7 +73,6 @@ var dragging := false
 var enemy_frame: TargetFrame
 var ui := CanvasLayer.new()
 var controls := Controls.new()
-var saved: Label
 var portrait: HudPortrait
 var sp := 100.0
 var sp_bar: ProgressBar
@@ -97,10 +96,6 @@ func _ready() -> void:
 	level = mini(level, WorldData.MAX_LEVEL)
 	if level == WorldData.MAX_LEVEL:
 		xp = 0
-	# Lumang save: kung naka-lock na ang kontinente, ilipat sa pinakamataas na bukas.
-	if continent > WorldData.highest_continent(level):
-		continent = WorldData.highest_continent(level)
-		save.set_value("player", "continent", continent)
 	if not WorldData.is_open(world):  # tapos na ang event habang wala ang player
 		world = 0
 		save.set_value("player", "world", world)
@@ -216,10 +211,6 @@ func _build_ui() -> void:
 	var show_xp := func(): xp_text.text = "XP %d%%" % int(xp_bar.ratio * 100)
 	xp_bar.changed.connect(show_xp)
 	xp_bar.value_changed.connect(func(_value): show_xp.call())
-	saved = Label.new()
-	saved.add_theme_font_size_override("font_size", 12)
-	_outline(saved)
-	box.add_child(saved)
 
 	var settings := _button(ui, "Settings", Vector2.ZERO)
 	_pin(settings, 224)
@@ -838,5 +829,3 @@ func _store() -> void:
 	if save.save(path + ".tmp") != OK or DirAccess.rename_absolute(path + ".tmp", path) != OK:
 		return
 	last_saved = data
-	if saved:
-		saved.text = "Auto-saved " + Time.get_time_string_from_system()
