@@ -23,6 +23,7 @@ const PACKS := [
 ]
 # Palabas lang muna: wala pang quest system (walang bilang at pabuya).
 const Mob := preload("res://scripts/mobs/mob.gd")
+const MapLayout := preload("res://scripts/map_layout.gd")
 const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.0, 0.22), "area": 0}  # nasa gitna ang Mushroom
 
 var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
@@ -30,12 +31,14 @@ var quest_card := Rect2(16, 96, 240, 164)
 var scenery := []  # [pwesto, area], nakaayos mula likod papuntang harap
 var time := 0.0
 var zoomed := false  # malapitan sa paligid ng hero
+var layout := {}  # anyong-lupa ayon sa pangalan ng kontinente
 
 
 func _ready() -> void:
 	theme = HudStyle.theme()
 	super()
 	color = INK
+	layout = MapLayout.of(WorldData.continent_name(continent))
 	# Live ang laro habang bukas ang map para makita ang lakad.
 	add_to_group("tactical_map")
 	get_tree().paused = false
@@ -80,6 +83,12 @@ func _clear(at: Vector2) -> bool:
 		return false
 	if at.distance_to(QUEST.at) < 0.16:
 		return false
+	for shape in layout.shapes:  # walang puno o bato sa tubig, lava, atbp.
+		if Geometry2D.is_point_in_polygon(at, shape.points):
+			return false
+	for peak in layout.peaks:
+		if at.distance_to(peak[0]) < 0.06 * peak[1]:
+			return false
 	for pack in PACKS:
 		for spot in pack:
 			if at.distance_to(spot) < 0.13:
@@ -146,6 +155,7 @@ func _draw_board() -> void:
 	_draw_land()
 	for item in scenery:
 		_draw_scenery(item[0], item[1])
+	_draw_peaks()
 	if WorldData.has_castle(continent):
 		_draw_castle()
 	_draw_quest_zone()
@@ -193,6 +203,7 @@ func _draw_zoom() -> void:
 	_patch(Rect2(-half.x, -half.y, half.x, half.y * 2), GROUND[1])
 	_patch(Rect2(0, -half.y, half.x, half.y * 2), GROUND[2])
 	_patch(Rect2(-core, core * 2), _ground(0))
+	_draw_features()
 	_patch(Rect2(-half.x, -1.25, half.x * 2, 2.5), _road())
 	_patch(Rect2(-1.25, -half.y, 2.5, half.y * 2), _road())
 	for i in range(-3, 4):  # guhit kada 10 m, sumasabay sa lakad
@@ -224,6 +235,7 @@ func _draw_zoom() -> void:
 		var p := _near(Vector2(mob.position.x, mob.position.z))
 		board.draw_circle(p, 12, Color(0.85, 0.2, 0.2, 0.55))
 		board.draw_texture_rect(mob.get_meta("sprite"), Rect2(p + Vector2(-24, -42), Vector2(48, 48)), false, mob.get_meta("tint"))
+	_draw_peaks()
 	_draw_route()
 	_draw_hero()
 	_write(Vector2(640, 626), "%.0f x %.0f m around you" % [REACH * 2, REACH * 2], 18, MUTED)
@@ -242,6 +254,7 @@ func _draw_land() -> void:
 	board.draw_colored_polygon(_tile(Vector2(-1, -1), Vector2(0, 1)), GROUND[1])
 	board.draw_colored_polygon(_tile(Vector2(0, -1), Vector2(1, 1)), GROUND[2])
 	board.draw_colored_polygon(_tile(Vector2(-core, -core), Vector2(core, core)), _ground(0))
+	_draw_features()
 	for i in range(-4, 5):  # tactical grid
 		var t := i / 5.0
 		board.draw_line(_iso(Vector2(t, -1)), _iso(Vector2(t, 1)), Color(1, 1, 1, 0.1), 1, true)
@@ -254,6 +267,36 @@ func _draw_land() -> void:
 	var edge := _tile(-Vector2.ONE, Vector2.ONE)
 	edge.append(edge[0])
 	board.draw_polyline(edge, GOLD, 4, true)
+
+
+# Tubig, lava, yelo, atbp. ng kontinente; sa zoom, pinuputol sa abot ng tanaw.
+func _draw_features() -> void:
+	var view := PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)])
+	for shape in layout.shapes:
+		var local := PackedVector2Array()
+		for point in shape.points:
+			local.append((point * half - _hero_at()) / REACH if zoomed else point)
+		for part in Geometry2D.intersect_polygons(local, view):
+			for i in part.size():
+				part[i] = _iso(part[i])
+			if not Geometry2D.triangulate_polygon(part).is_empty():  # laktawan ang sobrang nipis
+				board.draw_colored_polygon(part, shape.color)
+
+
+func _draw_peaks() -> void:
+	for peak in layout.peaks:
+		var local: Vector2 = (peak[0] * half - _hero_at()) / REACH if zoomed else peak[0]
+		if absf(local.x) > 1 or absf(local.y) > 1:
+			continue
+		var p := _iso(local)
+		var size: float = peak[1]
+		var top := p + Vector2(0, -22 * size)
+		var left := p + Vector2(-13 * size, 0)
+		var right := p + Vector2(13 * size, 0)
+		board.draw_colored_polygon(PackedVector2Array([left, top, p]), peak[2].lightened(0.15))
+		board.draw_colored_polygon(PackedVector2Array([p, top, right]), peak[2].darkened(0.2))
+		if peak[3]:  # niyebe sa tuktok
+			board.draw_colored_polygon(PackedVector2Array([top.lerp(left, 0.35), top, top.lerp(right, 0.35), top.lerp(p, 0.25)]), Color.WHITE)
 
 
 # Puno sa gitna, kabute sa kanluran, bato sa silangan.
