@@ -1,0 +1,108 @@
+From a9c80761db92422b20bca567dee2b35ecad908d4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 13:59:47 +0000
+Subject: [PATCH] Add names to the 33 continents
+
+---
+ scripts/area_map.gd     |  2 +-
+ scripts/tactical_map.gd |  4 ++--
+ scripts/world_data.gd   | 16 +++++++++++++++-
+ scripts/world_map.gd    |  6 +++++-
+ 4 files changed, 23 insertions(+), 5 deletions(-)
+
+diff --git a/scripts/area_map.gd b/scripts/area_map.gd
+index 9feabe8..ca97329 100644
+--- a/scripts/area_map.gd
++++ b/scripts/area_map.gd
+@@ -106,7 +106,7 @@ func _draw_board() -> void:
+ 		board.draw_circle(here, 7, Color("3f6fa8"))
+ 
+ 	var km := "%.0f x %.0f km" % [half.x / 500, half.y / 500] if half.x >= 500 else "%.0f x %.0f m" % [half.x * 2, half.y * 2]
+-	_text(Vector2(640, 44), "Continent %d  (%s)" % [continent + 1, km], 30)
++	_text(Vector2(640, 44), "%d. %s  (%s)" % [continent + 1, WorldData.continent_name(continent), km], 30)
+ 	_text(Vector2(640, 76), "Tap an area to go there", 20)
+ 
+ 
+diff --git a/scripts/tactical_map.gd b/scripts/tactical_map.gd
+index 0f55bbe..158a3d2 100644
+--- a/scripts/tactical_map.gd
++++ b/scripts/tactical_map.gd
+@@ -109,7 +109,7 @@ func _write(at: Vector2, text: String, font_size: int, tint := Color.WHITE, widt
+ 	var font := theme.default_font
+ 	var align := HORIZONTAL_ALIGNMENT_LEFT
+ 	if width == 0.0:  # walang lapad = nakagitna sa "at"
+-		width = 520.0  # kasya ang "Continent 33  Tactical Map"
++		width = 520.0  # kasya ang "31. Glacierfang  Tactical Map"
+ 		at.x -= 260
+ 		align = HORIZONTAL_ALIGNMENT_CENTER
+ 	board.draw_string_outline(font, at, text, align, width, font_size, 6, INK)
+@@ -364,7 +364,7 @@ func _draw_compass() -> void:
+ 
+ func _draw_panels() -> void:
+ 	_panel(Rect2(370, 10, 540, 70), GOLD)
+-	_write(Vector2(640, 42), "Continent %d  Tactical Map" % [continent + 1], 28, GOLD)
++	_write(Vector2(640, 42), "%d. %s  Tactical Map" % [continent + 1, WorldData.continent_name(continent)], 28, GOLD)
+ 	_write(Vector2(640, 68), "%s  |  Tap map or card to %s" % ["%.0f x %.0f km" % [half.x / 500, half.y / 500] if continent == 0 else "%.0f x %.0f m" % [half.x * 2, half.y * 2], "walk" if _here() else "travel"], 16, MUTED)
+ 
+ 	var hero_area: int = battle._area_of(battle.hero.position) if _here() else -1
+diff --git a/scripts/world_data.gd b/scripts/world_data.gd
+index 0ee418d..0e9cb00 100644
+--- a/scripts/world_data.gd
++++ b/scripts/world_data.gd
+@@ -94,6 +94,20 @@ static func continent_last_level(i: int) -> int:
+ 	return continent_level(i + 1) - 1 if i + 1 < CONTINENTS else MAX_LEVEL
+ 
+ 
++# Pangalan ng 33 kontinente, ayon sa pagkakasunod. Bagay sa tema: Earth, Desert, Snow, Swamp, Volcano, Night Forest, Sky.
++const NAMES := [
++	"Greenvale", "Sunscar", "Frostholm", "Mirefen", "Emberfall", "Duskwood", "Skyreach",
++	"Oakheart", "Dunemar", "Whitepeak", "Bogmoor", "Ashcrag", "Moonshade", "Cloudrest",
++	"Fernhollow", "Goldsand", "Icevein", "Blackmarsh", "Cinderholm", "Nightbloom", "Starspire",
++	"Elderglen", "Mirage Reach", "Snowmere", "Rotwater", "Magmaris", "Gloomroot", "Halocrest",
++	"Willowmere", "Amberwaste", "Glacierfang", "Venomfen", "Dragonmaw",
++]
++
++
++static func continent_name(i: int) -> String:
++	return NAMES[i]
++
++
+ static func has_castle(continent: int) -> bool:
+ 	return continent in CASTLES
+ 
+@@ -120,7 +134,7 @@ static func place(world: int, continent: int) -> Dictionary:
+ 	if world != 0:
+ 		return WORLDS[world]
+ 	var area: Dictionary = THEMES[continent % THEMES.size()].duplicate()
+-	area.name = "Continent %d" % (continent + 1)
++	area.name = continent_name(continent)
+ 	area.level = continent_level(continent)
+ 	area.power = 1.0  # sa level ng mob na galing ang lakas
+ 	return area
+diff --git a/scripts/world_map.gd b/scripts/world_map.gd
+index 9f27fa2..3ee4d9f 100644
+--- a/scripts/world_map.gd
++++ b/scripts/world_map.gd
+@@ -83,6 +83,10 @@ func _draw_board() -> void:
+ 		board.draw_circle(SPOTS[i], radius + 3, Color.WHITE)
+ 		board.draw_circle(SPOTS[i], radius, tint)
+ 		board.draw_string(font, SPOTS[i] + Vector2(-radius, 7), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, radius * 2, 20)
++		var label := WorldData.continent_name(i)
++		var below: Vector2 = SPOTS[i] + Vector2(-70, radius + 20)
++		board.draw_string_outline(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, 6, Color("14202e"))
++		board.draw_string(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color.WHITE)
+ 
+ 
+ # Kahit saang parte ng isla pindutin, ang pinakamalapit ang pipiliin.
+@@ -100,7 +104,7 @@ func _pick(i: int) -> void:
+ 	var need := WorldData.continent_level(i)
+ 	var here: bool = battle.world == 0 and battle.continent == i
+ 	var note := "you are here" if here else "Lv %d" % need
+-	info.text = "Continent %d  (%s)" % [i + 1, note]
++	info.text = "%d. %s  (%s)" % [i + 1, WorldData.continent_name(i), note]
+ 	board.queue_redraw()
+ 	queue_free()  # walang lock: puwedeng pasukin kahit kulang pa ang level
+ 	battle._area_menu(i)
+-- 
+2.43.0
+

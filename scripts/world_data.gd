@@ -40,6 +40,10 @@ const THEMES := [
 # Ang Earth (World 1) ay may 33 kontinente. Hiram muna ang itsura ng 7 mundo, paulit-ulit.
 const CONTINENTS := 33
 
+# Mga kontinenteng may kastilyo (0 = Continent 1): 1, 6, 11, 16, 21, 26, 31.
+# Kada 5 kontinente, kaya tig-isang kastilyo ang 7 tema.
+const CASTLES := [0, 5, 10, 15, 20, 25, 30]
+
 
 # Petsa ng launch ng laro: dito nagsisimula ang pagbilang ng buwan. Palitan bago i-release.
 const LAUNCH := {"year": 2027, "month": 1, "day": 1}
@@ -90,6 +94,24 @@ static func continent_last_level(i: int) -> int:
 	return continent_level(i + 1) - 1 if i + 1 < CONTINENTS else MAX_LEVEL
 
 
+# Pangalan ng 33 kontinente, ayon sa pagkakasunod. Bagay sa tema: Earth, Desert, Snow, Swamp, Volcano, Night Forest, Sky.
+const NAMES := [
+	"Greenvale", "Sunscar", "Frostholm", "Mirefen", "Emberfall", "Duskwood", "Skyreach",
+	"Oakheart", "Dunemar", "Whitepeak", "Bogmoor", "Ashcrag", "Moonshade", "Cloudrest",
+	"Fernhollow", "Goldsand", "Icevein", "Blackmarsh", "Cinderholm", "Nightbloom", "Starspire",
+	"Elderglen", "Mirage Reach", "Snowmere", "Rotwater", "Magmaris", "Gloomroot", "Halocrest",
+	"Willowmere", "Amberwaste", "Glacierfang", "Venomfen", "Dragonmaw",
+]
+
+
+static func continent_name(i: int) -> String:
+	return NAMES[i]
+
+
+static func has_castle(continent: int) -> bool:
+	return continent in CASTLES
+
+
 # Pinakamataas na kontinenteng bukas na sa level na ito.
 static func highest_continent(level: int) -> int:
 	var i := 0
@@ -112,7 +134,7 @@ static func place(world: int, continent: int) -> Dictionary:
 	if world != 0:
 		return WORLDS[world]
 	var area: Dictionary = THEMES[continent % THEMES.size()].duplicate()
-	area.name = "Continent %d" % (continent + 1)
+	area.name = continent_name(continent)
 	area.level = continent_level(continent)
 	area.power = 1.0  # sa level ng mob na galing ang lakas
 	return area

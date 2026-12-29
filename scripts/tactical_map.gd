@@ -76,7 +76,7 @@ func _cover(on: bool) -> void:
 
 # Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
 func _clear(at: Vector2) -> bool:
-	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (continent == 0 and at.distance_to(Vector2(0, -0.17)) < 0.14):
+	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (WorldData.has_castle(continent) and at.distance_to(_castle_icon()) < 0.14):
 		return false
 	if at.distance_to(QUEST.at) < 0.16:
 		return false
@@ -109,7 +109,7 @@ func _write(at: Vector2, text: String, font_size: int, tint := Color.WHITE, widt
 	var font := theme.default_font
 	var align := HORIZONTAL_ALIGNMENT_LEFT
 	if width == 0.0:  # walang lapad = nakagitna sa "at"
-		width = 520.0  # kasya ang "Continent 33  Tactical Map"
+		width = 520.0  # kasya ang "31. Glacierfang  Tactical Map"
 		at.x -= 260
 		align = HORIZONTAL_ALIGNMENT_CENTER
 	board.draw_string_outline(font, at, text, align, width, font_size, 6, INK)
@@ -146,7 +146,7 @@ func _draw_board() -> void:
 	_draw_land()
 	for item in scenery:
 		_draw_scenery(item[0], item[1])
-	if continent == 0:  # Continent 1 lang ang may kastilyo
+	if WorldData.has_castle(continent):
 		_draw_castle()
 	_draw_quest_zone()
 	_draw_packs()
@@ -209,13 +209,13 @@ func _draw_zoom() -> void:
 		_patch(battle.castle, Color("e8e4dc") if height == 32 else Color("8f8a82"), height)
 	var box: Rect2 = battle.castle
 	for corner in [box.position, Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), box.end]:
-		if ((corner - here) / REACH).abs() <= Vector2.ONE:  # tore sa kanto
+		if box.has_area() and ((corner - here) / REACH).abs() <= Vector2.ONE:  # tore sa kanto
 			var base := _near(corner)
 			board.draw_rect(Rect2(base + Vector2(-11, -52), Vector2(11, 52)), Color("e8e4dc"))
 			board.draw_rect(Rect2(base + Vector2(0, -52), Vector2(11, 52)), Color("b9b4ab"))
 			board.draw_colored_polygon(PackedVector2Array([base + Vector2(-15, -52), base + Vector2(0, -74), base + Vector2(15, -52)]), Color("a8473f"))
 	var gate := Vector2(box.get_center().x, box.end.y)
-	if ((gate - here) / REACH).abs() <= Vector2.ONE:
+	if box.has_area() and ((gate - here) / REACH).abs() <= Vector2.ONE:
 		board.draw_rect(Rect2(_near(gate) + Vector2(-7, -20), Vector2(14, 20)), Color("5a3a1e"))
 
 	var near: Array = battle.mobs.filter(func(mob): return ((Vector2(mob.position.x, mob.position.z) - here) / REACH).abs() <= Vector2.ONE)
@@ -272,8 +272,13 @@ func _draw_scenery(at: Vector2, area: int) -> void:
 		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(0, -3)]), Color("8b8580"))
 
 
+# Puwesto ng kastilyo sa mapa; sa maliit na kontinente ay mas malayo sa gitna.
+func _castle_icon() -> Vector2:
+	return Vector2(0, -0.17 if continent == 0 else -0.53)
+
+
 func _draw_castle() -> void:
-	var at := _iso(Vector2(0, -0.17))  # pinalaki para makita; sa laro ay 22 x 14 m lang
+	var at := _iso(_castle_icon())  # pinalaki para makita; sa laro ay 22 x 14 m lang
 	for x in [-24.0, 24.0, 0.0]:
 		var height := 40.0 if x == 0.0 else 28.0
 		var base := at + Vector2(x, 0 if x == 0.0 else 6)
@@ -359,7 +364,7 @@ func _draw_compass() -> void:
 
 func _draw_panels() -> void:
 	_panel(Rect2(370, 10, 540, 70), GOLD)
-	_write(Vector2(640, 42), "Continent %d  Tactical Map" % [continent + 1], 28, GOLD)
+	_write(Vector2(640, 42), "%d. %s  Tactical Map" % [continent + 1, WorldData.continent_name(continent)], 28, GOLD)
 	_write(Vector2(640, 68), "%s  |  Tap map or card to %s" % ["%.0f x %.0f km" % [half.x / 500, half.y / 500] if continent == 0 else "%.0f x %.0f m" % [half.x * 2, half.y * 2], "walk" if _here() else "travel"], 16, MUTED)
 
 	var hero_area: int = battle._area_of(battle.hero.position) if _here() else -1

@@ -95,7 +95,7 @@ func _draw_board() -> void:
 			_text(at + Vector2(16, 0), "%s  Lv %d" % [found[n].name, levels[n]], 20)
 			board.draw_texture_rect(found[n].sprite, Rect2(at + Vector2(-110, -22), Vector2(30, 30)), false, found[n].tint)
 
-	if continent == 0:  # markang kastilyo sa hilaga ng gitna
+	if WorldData.has_castle(continent):  # markang kastilyo sa hilaga ng gitna
 		var at := middle - Vector2(0, 40)
 		board.draw_rect(Rect2(at - Vector2(16, 8), Vector2(32, 18)), Color("e8e4dc"))
 		for x in [-16.0, 16.0]:
@@ -106,7 +106,7 @@ func _draw_board() -> void:
 		board.draw_circle(here, 7, Color("3f6fa8"))
 
 	var km := "%.0f x %.0f km" % [half.x / 500, half.y / 500] if half.x >= 500 else "%.0f x %.0f m" % [half.x * 2, half.y * 2]
-	_text(Vector2(640, 44), "Continent %d  (%s)" % [continent + 1, km], 30)
+	_text(Vector2(640, 44), "%d. %s  (%s)" % [continent + 1, WorldData.continent_name(continent), km], 30)
 	_text(Vector2(640, 76), "Tap an area to go there", 20)
 
 

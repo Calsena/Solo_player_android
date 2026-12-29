@@ -1,0 +1,43 @@
+From 6996063646f6b318778175c6bfd2f46f773b551a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 14:01:35 +0000
+Subject: [PATCH] Show castle icon on world map for continents with castles
+
+---
+ scripts/world_map.gd | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/scripts/world_map.gd b/scripts/world_map.gd
+index 3ee4d9f..eed43e5 100644
+--- a/scripts/world_map.gd
++++ b/scripts/world_map.gd
+@@ -87,6 +87,26 @@ func _draw_board() -> void:
+ 		var below: Vector2 = SPOTS[i] + Vector2(-70, radius + 20)
+ 		board.draw_string_outline(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, 6, Color("14202e"))
+ 		board.draw_string(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color.WHITE)
++		if WorldData.has_castle(i):
++			_draw_castle(SPOTS[i] + Vector2(radius + 6, -8))
++
++
++# Maliit na kastilyo sa kanang-itaas ng numero; "at" = gitna ng ibaba nito.
++func _draw_castle(at: Vector2) -> void:
++	var ink := Color("14202e")
++	var stone := Color("e8e4dc")
++	var roof := Color("a8473f")
++	board.draw_rect(Rect2(at + Vector2(-16, -16), Vector2(32, 18)), ink)
++	board.draw_rect(Rect2(at + Vector2(-14, -14), Vector2(28, 14)), Color("b9b4ab"))
++	for x in [-12.0, 12.0, 0.0]:  # huli ang gitnang tore para nasa harap
++		var height := 28.0 if x == 0.0 else 22.0
++		board.draw_rect(Rect2(at + Vector2(x - 7, -height - 2), Vector2(14, height + 4)), ink)
++		board.draw_rect(Rect2(at + Vector2(x - 5, -height), Vector2(10, height)), stone)
++		var tip := PackedVector2Array([at + Vector2(x - 9, -height), at + Vector2(x, -height - 13), at + Vector2(x + 9, -height)])
++		board.draw_colored_polygon(tip, roof)
++		tip.append(tip[0])
++		board.draw_polyline(tip, ink, 2, true)
++	board.draw_rect(Rect2(at + Vector2(-4, -10), Vector2(8, 10)), Color("5a3a1e"))
+ 
+ 
+ # Kahit saang parte ng isla pindutin, ang pinakamalapit ang pipiliin.
+-- 
+2.43.0
+

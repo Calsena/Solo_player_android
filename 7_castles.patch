@@ -1,0 +1,125 @@
+From 4168b07e9b564ae3aac7f55ec1022e60e2724e22 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 13:55:39 +0000
+Subject: [PATCH] Add castles to exactly 7 of 33 continents (1, 6, 11, 16, 21,
+ 26, 31)
+
+---
+ scripts/area_map.gd     |  2 +-
+ scripts/battle.gd       |  5 ++++-
+ scripts/tactical_map.gd | 15 ++++++++++-----
+ scripts/world_data.gd   |  8 ++++++++
+ 4 files changed, 23 insertions(+), 7 deletions(-)
+
+diff --git a/scripts/area_map.gd b/scripts/area_map.gd
+index cb945ec..9feabe8 100644
+--- a/scripts/area_map.gd
++++ b/scripts/area_map.gd
+@@ -95,7 +95,7 @@ func _draw_board() -> void:
+ 			_text(at + Vector2(16, 0), "%s  Lv %d" % [found[n].name, levels[n]], 20)
+ 			board.draw_texture_rect(found[n].sprite, Rect2(at + Vector2(-110, -22), Vector2(30, 30)), false, found[n].tint)
+ 
+-	if continent == 0:  # markang kastilyo sa hilaga ng gitna
++	if WorldData.has_castle(continent):  # markang kastilyo sa hilaga ng gitna
+ 		var at := middle - Vector2(0, 40)
+ 		board.draw_rect(Rect2(at - Vector2(16, 8), Vector2(32, 18)), Color("e8e4dc"))
+ 		for x in [-16.0, 16.0]:
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index c409a06..eb6b0ea 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -129,8 +129,11 @@ func _ready() -> void:
+ 		half = SMALL_HALF
+ 		if continent == 0:
+ 			half = BIG_HALF
++		if WorldData.has_castle(continent):
+ 			# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
+-			castle = Rect2(-7 * CASTLE_SCALE, -16 - 9 * CASTLE_SCALE, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
++			# Sa maliit na mapa, may 4 m na daanan sa likod para hindi lumampas sa gilid.
++			var north := minf(16 + 9 * CASTLE_SCALE, half.y - 4)
++			castle = Rect2(-7 * CASTLE_SCALE, -north, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
+ 	var ground := PlaneMesh.new()
+ 	# Sa 5 km, maliit na piraso lang ang iginuguhit at sumusunod sa hero (nasisira ang daan kapag sobrang laki).
+ 	var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))
+diff --git a/scripts/tactical_map.gd b/scripts/tactical_map.gd
+index 66a2e3f..0f55bbe 100644
+--- a/scripts/tactical_map.gd
++++ b/scripts/tactical_map.gd
+@@ -76,7 +76,7 @@ func _cover(on: bool) -> void:
+ 
+ # Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
+ func _clear(at: Vector2) -> bool:
+-	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (continent == 0 and at.distance_to(Vector2(0, -0.17)) < 0.14):
++	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (WorldData.has_castle(continent) and at.distance_to(_castle_icon()) < 0.14):
+ 		return false
+ 	if at.distance_to(QUEST.at) < 0.16:
+ 		return false
+@@ -146,7 +146,7 @@ func _draw_board() -> void:
+ 	_draw_land()
+ 	for item in scenery:
+ 		_draw_scenery(item[0], item[1])
+-	if continent == 0:  # Continent 1 lang ang may kastilyo
++	if WorldData.has_castle(continent):
+ 		_draw_castle()
+ 	_draw_quest_zone()
+ 	_draw_packs()
+@@ -209,13 +209,13 @@ func _draw_zoom() -> void:
+ 		_patch(battle.castle, Color("e8e4dc") if height == 32 else Color("8f8a82"), height)
+ 	var box: Rect2 = battle.castle
+ 	for corner in [box.position, Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), box.end]:
+-		if ((corner - here) / REACH).abs() <= Vector2.ONE:  # tore sa kanto
++		if box.has_area() and ((corner - here) / REACH).abs() <= Vector2.ONE:  # tore sa kanto
+ 			var base := _near(corner)
+ 			board.draw_rect(Rect2(base + Vector2(-11, -52), Vector2(11, 52)), Color("e8e4dc"))
+ 			board.draw_rect(Rect2(base + Vector2(0, -52), Vector2(11, 52)), Color("b9b4ab"))
+ 			board.draw_colored_polygon(PackedVector2Array([base + Vector2(-15, -52), base + Vector2(0, -74), base + Vector2(15, -52)]), Color("a8473f"))
+ 	var gate := Vector2(box.get_center().x, box.end.y)
+-	if ((gate - here) / REACH).abs() <= Vector2.ONE:
++	if box.has_area() and ((gate - here) / REACH).abs() <= Vector2.ONE:
+ 		board.draw_rect(Rect2(_near(gate) + Vector2(-7, -20), Vector2(14, 20)), Color("5a3a1e"))
+ 
+ 	var near: Array = battle.mobs.filter(func(mob): return ((Vector2(mob.position.x, mob.position.z) - here) / REACH).abs() <= Vector2.ONE)
+@@ -272,8 +272,13 @@ func _draw_scenery(at: Vector2, area: int) -> void:
+ 		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(0, -3)]), Color("8b8580"))
+ 
+ 
++# Puwesto ng kastilyo sa mapa; sa maliit na kontinente ay mas malayo sa gitna.
++func _castle_icon() -> Vector2:
++	return Vector2(0, -0.17 if continent == 0 else -0.53)
++
++
+ func _draw_castle() -> void:
+-	var at := _iso(Vector2(0, -0.17))  # pinalaki para makita; sa laro ay 22 x 14 m lang
++	var at := _iso(_castle_icon())  # pinalaki para makita; sa laro ay 22 x 14 m lang
+ 	for x in [-24.0, 24.0, 0.0]:
+ 		var height := 40.0 if x == 0.0 else 28.0
+ 		var base := at + Vector2(x, 0 if x == 0.0 else 6)
+diff --git a/scripts/world_data.gd b/scripts/world_data.gd
+index 2909b72..0ee418d 100644
+--- a/scripts/world_data.gd
++++ b/scripts/world_data.gd
+@@ -40,6 +40,10 @@ const THEMES := [
+ # Ang Earth (World 1) ay may 33 kontinente. Hiram muna ang itsura ng 7 mundo, paulit-ulit.
+ const CONTINENTS := 33
+ 
++# Mga kontinenteng may kastilyo (0 = Continent 1): 1, 6, 11, 16, 21, 26, 31.
++# Kada 5 kontinente, kaya tig-isang kastilyo ang 7 tema.
++const CASTLES := [0, 5, 10, 15, 20, 25, 30]
++
+ 
+ # Petsa ng launch ng laro: dito nagsisimula ang pagbilang ng buwan. Palitan bago i-release.
+ const LAUNCH := {"year": 2027, "month": 1, "day": 1}
+@@ -90,6 +94,10 @@ static func continent_last_level(i: int) -> int:
+ 	return continent_level(i + 1) - 1 if i + 1 < CONTINENTS else MAX_LEVEL
+ 
+ 
++static func has_castle(continent: int) -> bool:
++	return continent in CASTLES
++
++
+ # Pinakamataas na kontinenteng bukas na sa level na ito.
+ static func highest_continent(level: int) -> int:
+ 	var i := 0
+-- 
+2.43.0
+

@@ -129,8 +129,11 @@ func _ready() -> void:
 		half = SMALL_HALF
 		if continent == 0:
 			half = BIG_HALF
+		if WorldData.has_castle(continent):
 			# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
-			castle = Rect2(-7 * CASTLE_SCALE, -16 - 9 * CASTLE_SCALE, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
+			# Sa maliit na mapa, may 4 m na daanan sa likod para hindi lumampas sa gilid.
+			var north := minf(16 + 9 * CASTLE_SCALE, half.y - 4)
+			castle = Rect2(-7 * CASTLE_SCALE, -north, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
 	var ground := PlaneMesh.new()
 	# Sa 5 km, maliit na piraso lang ang iginuguhit at sumusunod sa hero (nasisira ang daan kapag sobrang laki).
 	var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))

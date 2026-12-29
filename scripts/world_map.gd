@@ -83,6 +83,30 @@ func _draw_board() -> void:
 		board.draw_circle(SPOTS[i], radius + 3, Color.WHITE)
 		board.draw_circle(SPOTS[i], radius, tint)
 		board.draw_string(font, SPOTS[i] + Vector2(-radius, 7), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, radius * 2, 20)
+		var label := WorldData.continent_name(i)
+		var below: Vector2 = SPOTS[i] + Vector2(-70, radius + 20)
+		board.draw_string_outline(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, 6, Color("14202e"))
+		board.draw_string(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color.WHITE)
+		if WorldData.has_castle(i):
+			_draw_castle(SPOTS[i] + Vector2(radius + 6, -8))
+
+
+# Maliit na kastilyo sa kanang-itaas ng numero; "at" = gitna ng ibaba nito.
+func _draw_castle(at: Vector2) -> void:
+	var ink := Color("14202e")
+	var stone := Color("e8e4dc")
+	var roof := Color("a8473f")
+	board.draw_rect(Rect2(at + Vector2(-16, -16), Vector2(32, 18)), ink)
+	board.draw_rect(Rect2(at + Vector2(-14, -14), Vector2(28, 14)), Color("b9b4ab"))
+	for x in [-12.0, 12.0, 0.0]:  # huli ang gitnang tore para nasa harap
+		var height := 28.0 if x == 0.0 else 22.0
+		board.draw_rect(Rect2(at + Vector2(x - 7, -height - 2), Vector2(14, height + 4)), ink)
+		board.draw_rect(Rect2(at + Vector2(x - 5, -height), Vector2(10, height)), stone)
+		var tip := PackedVector2Array([at + Vector2(x - 9, -height), at + Vector2(x, -height - 13), at + Vector2(x + 9, -height)])
+		board.draw_colored_polygon(tip, roof)
+		tip.append(tip[0])
+		board.draw_polyline(tip, ink, 2, true)
+	board.draw_rect(Rect2(at + Vector2(-4, -10), Vector2(8, 10)), Color("5a3a1e"))
 
 
 # Kahit saang parte ng isla pindutin, ang pinakamalapit ang pipiliin.
@@ -100,7 +124,7 @@ func _pick(i: int) -> void:
 	var need := WorldData.continent_level(i)
 	var here: bool = battle.world == 0 and battle.continent == i
 	var note := "you are here" if here else "Lv %d" % need
-	info.text = "Continent %d  (%s)" % [i + 1, note]
+	info.text = "%d. %s  (%s)" % [i + 1, WorldData.continent_name(i), note]
 	board.queue_redraw()
 	queue_free()  # walang lock: puwedeng pasukin kahit kulang pa ang level
 	battle._area_menu(i)
