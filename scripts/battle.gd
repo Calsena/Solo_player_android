@@ -58,6 +58,7 @@ var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
 var equip := {}  # slot -> pangalan ng gamit
 var bag := []
 var loot := {}  # potions at materials mula sa chest: pangalan -> bilang
+var bags := {}  # uri ng bag -> capacity ng bawat slot
 var pending_loot: Array = []  # drop na hindi pa nakukuha
 var xp := 0
 var gold := 0
@@ -115,6 +116,7 @@ func _ready() -> void:
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
 	loot = save.get_value(id, "loot", {}).duplicate()
+	bags = save.get_value(id, "bag_slots", ItemData.starting_bags()).duplicate(true)
 	# Tinanggal na ang Golden Aura; nililinis ito sa mga lumang save.
 	equip.erase("aura")
 	bag = bag.filter(func(entry): return entry.slot != "aura")
@@ -902,17 +904,53 @@ func collect(drop: Loot) -> void:
 	gold += drop.gold
 	_popup(hero.position, "+%dg  +%d XP" % [drop.gold, drop.xp], Color("ffd84a"))
 	var found := {}
+	var full := {}  # uri ng bag na puno na
 	for i in drop.items:
 		var item: String = Loot.ITEMS[i][0]
+		# Kasya kung may bakanteng puwesto pa sa stack nito o sa bag.
+		var type := ItemData.bag_of(item)
+		if not add_item(item, 1):
+			full[type] = true
+			continue
 		found[item] = found.get(item, 0) + 1
-		loot[item] = loot.get(item, 0) + 1
 	var line := 0
 	for item in found:
 		line += 1
 		_popup(hero.position + Vector3(0, line * 0.5, 0), "+%d %s" % [found[item], item], Color("8fe0ff"))
+	for type in full:
+		line += 1
+		_popup(hero.position + Vector3(0, line * 0.5, 0), "%s bag full!" % ItemData.BAG_TYPES[type].label, Color("ff6b5e"))
 	_gain_xp(drop.xp)
 	_store()
 	_refresh()
+
+
+func bag_capacity(type: String) -> int:
+	return bags[type].reduce(func(total, size): return total + size, 0)
+
+
+func bag_used(type: String) -> int:
+	return ItemData.used(type, bag, loot)
+
+
+# Ilagay sa bag hangga't kasya; ibinabalik kung ilan ang nailagay.
+func add_item(item: String, count: int) -> int:
+	var type := ItemData.bag_of(item)
+	var have: int = loot.get(item, 0)
+	var room: int = maxi(bag_capacity(type) - bag_used(type), 0) * ItemData.STACK + posmod(-have, ItemData.STACK)
+	var added := mini(count, room)
+	if added > 0:
+		loot[item] = have + added
+	return added
+
+
+# Magkabit o magpalit ng bag sa isang slot (0 = alisin). Hindi puwede kung hindi na kakasya ang laman.
+func equip_bag(type: String, slot: int, size: int) -> bool:
+	if bag_capacity(type) - bags[type][slot] + size < bag_used(type):
+		return false
+	bags[type][slot] = size
+	_store()
+	return true
 
 
 # Kunin agad ang mga drop bago umalis o ma-minimize, para walang mawala.
@@ -950,6 +988,7 @@ func _store() -> void:
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "bag", bag)
 	save.set_value(id, "loot", loot)
+	save.set_value(id, "bag_slots", bags)
 	# Kung naglalakad pa, itala ang pupuntahan at oras para matuloy kahit isara ang app.
 	var walking := hero != null and not new_area and move_to != Vector3.INF
 	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)

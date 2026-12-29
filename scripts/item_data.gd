@@ -17,6 +17,45 @@ static func label(item: String) -> String:
 	return LABELS.get(item, item)
 
 
+# Apat na uri ng bag, bawat isa may sariling slot. Ang unang slot lang ang may bag sa panimula.
+const BAG_TYPES := {
+	"gem": {"label": "Gem & Ore", "slots": 5},  # gem, ore, at bato
+	"gear": {"label": "Gear", "slots": 10},
+	"potion": {"label": "Potion & Food", "slots": 3},
+	"other": {"label": "Others", "slots": 5},
+}
+# Saang bag napupunta ang bawat item; ang wala rito ay sa "other".
+const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "HP Potion": "potion", "SP Potion": "potion"}
+const DEFAULT_BAG := 99  # capacity ng panimulang bag
+const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hindi nagpapatong
+
+
+# uri -> capacity ng bawat slot; 0 = walang bag.
+static func starting_bags() -> Dictionary:
+	var bags := {}
+	for type in BAG_TYPES:
+		var slots: Array = [DEFAULT_BAG]
+		for i in range(1, BAG_TYPES[type].slots):
+			slots.append(0)
+		bags[type] = slots
+	return bags
+
+
+static func bag_of(item: String) -> String:
+	return BAG_OF.get(item, "other")
+
+
+# Nagamit na puwesto ng isang uri: isa bawat gear, at isa bawat stack ng item.
+static func used(type: String, gear: Array, loot: Dictionary) -> int:
+	if type == "gear":
+		return gear.size()
+	var total := 0
+	for item in loot:
+		if bag_of(item) == type:
+			total += ceili(loot[item] / float(STACK))
+	return total
+
+
 const STARTING := {
 	"squire": {"weapon_r": "Espada", "weapon_l": "Shield"},
 	"thief": {"weapon_r": "Dagger", "weapon_l": "Dagger"},

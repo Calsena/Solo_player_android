@@ -1,10 +1,11 @@
 # FILE: offline_gain.gd
 # PURPOSE: Kuwenta ng napatay ng Auto Battle habang sarado o naka-minimize ang app.
-# DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd
-# VERSION: v3 | 2026-12-30 | hindi binibilang ang oras ng paglalakad
+# DEPENDS: battle.gd, hero_data.gd, mobs/mob.gd, loot.gd
+# VERSION: v4 | 2026-12-30 | listahan ng loot sa reward popup
 extends RefCounted
 
 const HudStyle := preload("res://scripts/hud_style.gd")
+const Loot := preload("res://scripts/loot.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
@@ -48,7 +49,7 @@ static func _mob_here(battle: Node) -> Dictionary:
 		info = MobRoster.area(battle.continent, zone / 3)[zone % 3]
 		level = WorldData.area_levels(battle.continent, zone / 3)[zone % 3]
 	var mob := Mob.stats(info, level, power)
-	mob.merge({"cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE)})
+	mob.merge({"cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE), "boss": info.get("boss", false)})
 	return mob
 
 
@@ -66,6 +67,19 @@ static func apply(battle: Node, walked := 0) -> void:
 		gain.xp = 0  # Gold na lang sa max level
 	battle.gold += gain.gold
 	battle._gain_xp(gain.xp)
+	# Laman ng chest ng bawat napatay; ang hindi kasya sa bag ay hindi nakukuha.
+	var rolled := {}
+	for n in gain.kills:
+		for i in Loot.roll(mob.boss):
+			var item: String = Loot.ITEMS[i][0]
+			rolled[item] = rolled.get(item, 0) + 1
+	gain.items = {}
+	gain.lost = 0
+	for item in rolled:
+		var added: int = battle.add_item(item, rolled[item])
+		if added > 0:
+			gain.items[item] = added
+		gain.lost += rolled[item] - added
 	battle._store()  # bagong "seen", para hindi maulit ang reward
 	battle._refresh()
 	_show(battle, away, gain, before, mob)
@@ -148,6 +162,9 @@ static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: D
 	else:
 		_label(column, "Move to an easier zone to earn rewards.", 22, MUTED)
 
+	if gain.kills > 0 and (gain.items or gain.lost):
+		_loot_list(column, gain.items, gain.lost)
+
 	var ok := Button.new()
 	ok.text = "COLLECT" if gain.kills > 0 else "OK"
 	ok.custom_minimum_size.y = 76
@@ -163,6 +180,45 @@ static func _show(battle: Node, away: int, gain: Dictionary, before: int, mob: D
 	tween.tween_property(shade, "modulate:a", 1.0, 0.25)
 	for count in counts:
 		tween.parallel().tween_method(func(value: float): count[0].text = count[2] + _commas(roundi(value)), 0.0, float(count[1]), 0.8)
+
+
+# Mga nakuha sa chest; naka-scroll para kahit marami ay hindi lumalaki ang card.
+static func _loot_list(parent: Control, items: Dictionary, lost: int) -> void:
+	_label(parent, "LOOT", 20, GOLD)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 80 if lost else 120  # kasya pa rin kapag may babala
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	for entry in Loot.ITEMS:  # pareho palagi ang pagkakasunod
+		if not items.has(entry[0]):
+			continue
+		var panel := PanelContainer.new()
+		panel.mouse_filter = Control.MOUSE_FILTER_PASS  # para ma-swipe
+		var style := _box(INK, Color(GOLD, 0.25), 1, 10)
+		style.set_content_margin_all(6)
+		style.content_margin_left = 14
+		style.content_margin_right = 18
+		panel.add_theme_stylebox_override("panel", style)
+		list.add_child(panel)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		panel.add_child(row)
+		var swatch := Panel.new()
+		swatch.custom_minimum_size = Vector2(22, 22)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		swatch.mouse_filter = Control.MOUSE_FILTER_PASS
+		swatch.add_theme_stylebox_override("panel", _box(Color(entry[2]), INK, 0, 6))
+		row.add_child(swatch)
+		var title := _label(row, entry[0], 20, Color.WHITE)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(row, "x" + _commas(items[entry[0]]), 22, Color("8fe0ff"))
+	if lost:
+		_label(parent, "Bag full: %s item(s) not collected" % _commas(lost), 18, Color("ff6b5e"))
 
 
 static func _box(fill: Color, edge: Color, border: int, radius: int) -> StyleBoxFlat:
