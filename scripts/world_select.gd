@@ -1,5 +1,5 @@
 extends ColorRect
-# 7 mundo na nakaayos na gulong: Earth sa gitna. I-tap ang planeta, tapos "Go".
+# 7 mundo na nakaayos na gulong: Earth sa gitna. I-tap ang planeta para pumunta agad.
 # Meshy model: ilagay sa assets/planets/. Kung wala pa, gawa sa code ang planeta.
 
 const WorldData := preload("res://scripts/world_data.gd")
@@ -21,7 +21,6 @@ var picked := -1
 var board := Control.new()
 var balls := []
 var info: Label
-var go: Button
 
 
 func _ready() -> void:
@@ -54,9 +53,6 @@ func _ready() -> void:
 	info = _label("Choose a world", 26)
 	info.position = Vector2(16, 596)
 	info.size = Vector2(380, 40)
-	go = _button("Go", Vector2(96, 644))
-	go.disabled = true
-	go.pressed.connect(_go)
 
 
 # Petsa ng susunod na event, para sa mga saradong mundo.
@@ -193,8 +189,9 @@ func _pick(i: int) -> void:
 	picked = i
 	var open := WorldData.is_open(i)
 	info.text = WorldData.WORLDS[i].name if open else "Closed: %s" % _when(i)
-	go.disabled = not open or (i == battle.world and i != 0)  # Earth: bukas para sa mapa
 	board.queue_redraw()
+	if open and (i == 0 or i != battle.world):  # Earth: bukas para sa mapa
+		_go()
 
 
 func _go() -> void:

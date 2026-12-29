@@ -26,10 +26,6 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 36)
 	box.add_child(title)
-	var save := _button(box, "Save now", Color("2f8a4a"))
-	save.pressed.connect(func():
-		battle._store()
-		save.text = "Saved")
 	_button(box, "Close", Color("5a6072")).pressed.connect(func():
 		get_tree().paused = false
 		queue_free())

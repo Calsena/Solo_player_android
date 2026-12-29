@@ -1,7 +1,5 @@
 extends Control
 
-const HALF := Vector2(22, 16)  # kalahati ng laki ng map
-
 var battle: Node
 
 
@@ -21,7 +19,11 @@ func _has_point(point: Vector2) -> bool:
 
 # Kasya ang buong mapa (pati mga kanto) sa loob ng bilog.
 func _dot(at: Vector3, color: Color, radius: float) -> void:
-	draw_circle(size / 2 + Vector2(at.x, at.z) / HALF.length() * (size.x / 2 - 6), radius, color)
+	# Sa malaking mapa, paligid lang ng hero (40 m) ang ipinapakita.
+	var big: bool = battle.half.length() > 100.0
+	var offset: Vector3 = at - (battle.hero.position if big else Vector3.ZERO)
+	var reach: float = 40.0 if big else battle.half.length()
+	draw_circle(size / 2 + (Vector2(offset.x, offset.z) / reach).limit_length(1.0) * (size.x / 2 - 6), radius, color)
 
 
 func _draw() -> void:

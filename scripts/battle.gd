@@ -6,11 +6,17 @@ const HudPortrait := preload("res://scripts/hud_portrait.gd")
 const Settings := preload("res://scripts/settings.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Minimap := preload("res://scripts/minimap.gd")
-const CAM := Vector3(0, 6.5, 9)
+const CASTLE_SCALE := 1.6
+const BIG_HALF := Vector2(2500, 2500)  # Continent 1: 5 km x 5 km (1 unit = 1 metro)
+const SMALL_HALF := Vector2(33, 24)  # ibang kontinente
+const GROUND_VIEW := 200.0  # kalahati ng lupang iginuguhit sa malaking mapa
+const CHUNK := 40.0  # laki ng bawat piraso ng palamuti sa malaking mapa
+const CAM := Vector3(0, 13.65, 18.9)  # naka-zoom out para mas malawak ang tanaw
 const Controls := preload("res://scripts/controls.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
+const AreaMap := preload("res://scripts/area_map.gd")
 const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
@@ -32,6 +38,11 @@ var hero_name := ""
 var level := 1
 var world := 0
 var continent := 0  # sa Earth lang
+var half := Vector2(22, 16)  # kalahati ng laki ng nalalakaran
+var castle := Rect2()  # x,z na hindi madadaanan; walang laman kung walang kastilyo
+var chunks := {}  # Vector2i -> Node3D, palamuti na malapit lang sa hero
+var chunk_at := Vector2i.MAX
+var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
 var equip := {}  # slot -> pangalan ng gamit
 var bag := []
 var xp := 0
@@ -42,6 +53,7 @@ var auto := true
 var spawn_timer := 0.0
 var down_timer := 0.0
 var save_timer := 0.0
+var last_saved := ""  # laman ng huling isinulat na save
 var clock := 0.0
 var camera: Camera3D
 var ui := CanvasLayer.new()
@@ -73,16 +85,17 @@ func _ready() -> void:
 		world = 0
 		save.set_value("player", "world", world)
 	var place := WorldData.place(world, continent)
+	auto = save.get_value("settings", "auto", true)
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
-	# Libreng aura sa bag ng bawat character, luma man o bago.
-	if not equip.has("aura") and not bag.any(func(entry): return entry.slot == "aura"):
-		bag.append({"slot": "aura", "name": ItemData.AURA})
+	# Tinanggal na ang Golden Aura; nililinis ito sa mga lumang save.
+	equip.erase("aura")
+	bag = bag.filter(func(entry): return entry.slot != "aura")
 
 	camera = Camera3D.new()
 	camera.fov = 45
 	add_child(camera)
-	camera.look_at_from_position(Vector3(0, 6.5, 10.5), Vector3(0, 0.3, 0))
+	camera.look_at_from_position(Vector3(0, 13.65, 22.05), Vector3(0, 0.63, 0))
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
 	sun.shadow_enabled = true
@@ -96,20 +109,33 @@ func _ready() -> void:
 	env.environment.ambient_light_color = Color.WHITE
 	env.environment.ambient_light_energy = 0.25
 	add_child(env)
+	if world == 0:  # mas malaki ang 33 kontinente ng Earth
+		half = SMALL_HALF
+		if continent == 0:
+			half = BIG_HALF
+			# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
+			castle = Rect2(-7 * CASTLE_SCALE, -16 - 9 * CASTLE_SCALE, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
 	var ground := PlaneMesh.new()
-	ground.size = Vector2(64, 48)
-	Unit.Models.part(self, ground, Color(place.ground), Vector3.ZERO)
-	for size in [Vector3(44, 0.02, 2.5), Vector3(2.5, 0.03, 32)]:
-		Unit.Models.part(self, Unit.Models.box(size), Color(place.path), Vector3.ZERO)
+	# Sa 5 km, maliit na piraso lang ang iginuguhit at sumusunod sa hero (nasisira ang daan kapag sobrang laki).
+	var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))
+	ground.size = (span + Vector2(10, 8)) * 2
+	floor_nodes.append(Unit.Models.part(self, ground, Color(place.ground), Vector3.ZERO))
+	for size in [Vector3(span.x * 2, 0.02, 2.5), Vector3(2.5, 0.03, span.y * 2)]:
+		floor_nodes.append(Unit.Models.part(self, Unit.Models.box(size), Color(place.path), Vector3.ZERO))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7  # pareho ang map tuwing bubuksan
-	for i in 170:
-		var spot := Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-22, 22))
-		if absf(spot.x) < 23 and spot.z > -17 and spot.z < 17:
-			var tint: Color = [Color("ffe066"), Color("ff9ecb"), Color.WHITE][i % 3]
-			Unit.Models.part(self, Unit.Models.ball(0.09), tint, spot + Vector3(0, 0.08, 0))
+	var flowers := [[], [], []]
+	for i in (0 if half == BIG_HALF else 380 if world == 0 else 170):  # ang malaking mapa ay naka-chunk
+		var spot := Vector3(rng.randf_range(-half.x - 6, half.x + 6), 0, rng.randf_range(-half.y - 6, half.y + 6))
+		if castle.has_point(Vector2(spot.x, spot.z)):
+			continue
+		if absf(spot.x) < half.x + 1 and absf(spot.z) < half.y + 1:
+			flowers[i % 3].append(spot + Vector3(0, 0.08, 0))
 		else:
 			_prop(place.prop, Color(place.leaf), spot)
+	_flowers(self, flowers)
+	if castle.has_area():
+		_build_castle()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.3
 	ring.outer_radius = 0.42
@@ -119,7 +145,7 @@ func _ready() -> void:
 
 	hero = Unit.new()
 	hero.setup(id, 1, 1, _look())
-	hero.position = Vector3(-4, 0, 0)
+	hero.position = _start()
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
 	_apply_stats()
@@ -173,13 +199,18 @@ func _build_ui() -> void:
 	_outline(saved)
 	box.add_child(saved)
 
-	var toggle := _button(ui, "Auto: ON", Vector2.ZERO)
+	var toggle := _button(ui, "", Vector2.ZERO)
 	_pin(toggle, 372)
 	HudStyle.button(toggle, "auto", AUTO_ON)
+	toggle.add_theme_font_size_override("font_size", 16)
+	var show_auto := func():
+		toggle.text = "Auto Battle: ON" if auto else "Auto Battle: OFF"
+		HudStyle.paint(toggle, AUTO_ON if auto else AUTO_OFF)
+	show_auto.call()
 	toggle.pressed.connect(func():
 		auto = not auto
-		toggle.text = "Auto: ON" if auto else "Auto: OFF"
-		HudStyle.paint(toggle, AUTO_ON if auto else AUTO_OFF))
+		show_auto.call()
+		_store())
 	var leave := _button(ui, "Leave", Vector2.ZERO)
 	_pin(leave, 520)
 	HudStyle.button(leave, "leave", Color("a8473f"))
@@ -216,24 +247,154 @@ func _pin(control: Control, right: float) -> void:
 	control.offset_bottom = 16 + box_size.y
 
 
+# Gumagawa ng palamuti sa paligid ng hero at binubura ang malayo, para magaan kahit 5 km ang mapa.
+func _update_chunks() -> void:
+	var here := Vector2i((Vector2(hero.position.x, hero.position.z) / CHUNK).floor())
+	if here == chunk_at:
+		return
+	chunk_at = here
+	var wanted := {}
+	for x in range(here.x - 3, here.x + 4):
+		for z in range(here.y - 3, here.y + 2):  # mas malayo ang tanaw sa unahan
+			wanted[Vector2i(x, z)] = true
+	for key in chunks.keys():
+		if not wanted.has(key):
+			chunks[key].queue_free()
+			chunks.erase(key)
+	for key in wanted:
+		if not chunks.has(key):
+			chunks[key] = _build_chunk(key)
+
+
+func _build_chunk(key: Vector2i) -> Node3D:
+	var chunk := Node3D.new()
+	add_child(chunk)
+	var place := WorldData.place(world, continent)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)  # pareho ang itsura tuwing babalikan
+	var flowers := [[], [], []]
+	var trees := 0
+	for i in 80:
+		var spot := Vector3((key.x + rng.randf()) * CHUNK, 0, (key.y + rng.randf()) * CHUNK)
+		if absf(spot.x) < half.x and absf(spot.z) < half.y:
+			if not castle.has_point(Vector2(spot.x, spot.z)):
+				flowers[i % 3].append(spot + Vector3(0, 0.08, 0))
+		elif absf(spot.x) < half.x + 8 and absf(spot.z) < half.y + 6 and trees < 20:
+			trees += 1
+			_prop(place.prop, Color(place.leaf), spot, chunk)
+	_flowers(chunk, flowers)
+	return chunk
+
+
+# MultiMesh: isang draw lang bawat kulay ng bulaklak, at kaunti ang triangle ng bawat isa.
+func _flowers(parent: Node3D, groups: Array) -> void:
+	for c in 3:
+		var mesh := Unit.Models.ball(0.09)
+		mesh.radial_segments = 6
+		mesh.rings = 2
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = [Color("ffe066"), Color("ff9ecb"), Color.WHITE][c]
+		mesh.material = mat
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = mesh
+		multi.instance_count = groups[c].size()
+		for n in groups[c].size():
+			multi.set_instance_transform(n, Transform3D(Basis.IDENTITY, groups[c][n]))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = multi
+		parent.add_child(node)
+
+
+# Susunod na pupuntahan para makaikot sa kastilyo imbes na bumangga.
+func _around(from: Vector3, to: Vector3) -> Vector3:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	if not castle.has_area() or not _crosses(a, b):
+		return to
+	var box := castle.grow(0.8)
+	var best := b
+	var cost := INF
+	for corner in [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]:
+		if a.distance_to(corner) < 0.2 or _crosses(a, corner):
+			continue
+		# Kapag hindi pa kita ang pupuntahan mula sa kantong ito, may isa pang liko.
+		var total: float = a.distance_to(corner) + corner.distance_to(b) + (box.size.x if _crosses(corner, b) else 0.0)
+		if total < cost:
+			cost = total
+			best = corner
+	return Vector3(best.x, 0, best.y)
+
+
+# Dumadaan ba sa loob ng kastilyo ang tuwid na linya?
+func _crosses(a: Vector2, b: Vector2) -> bool:
+	var box := castle.grow(-0.05)
+	var corners := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
+	for i in 4:
+		if Geometry2D.segment_intersects_segment(a, b, corners[i], corners[(i + 1) % 4]) != null:
+			return true
+	return false
+
+
+# Ibinabalik sa loob ng mapa at sa labas ng kastilyo.
+func _bounded(at: Vector3) -> Vector3:
+	at.x = clampf(at.x, -half.x, half.x)
+	at.z = clampf(at.z, -half.y, half.y)
+	if castle.has_point(Vector2(at.x, at.z)):
+		var left := at.x - castle.position.x
+		var right := castle.end.x - at.x
+		var front := castle.end.y - at.z
+		var back := at.z - castle.position.y
+		if minf(front, back) <= minf(left, right):
+			at.z = castle.end.y if front < back else castle.position.y
+		else:
+			at.x = castle.position.x if left < right else castle.end.x
+	return at
+
+
+# Kastilyo ng Continent 1: pader, 4 na tore, gitnang gusali, at gate na nakaharap sa daan.
+func _build_castle() -> void:
+	var models := Unit.Models
+	var root := Node3D.new()
+	root.position = Vector3(0, 0, castle.get_center().y)
+	root.scale = Vector3.ONE * CASTLE_SCALE
+	add_child(root)
+	var stone := Color("b9b4ab")
+	var roof := Color("a8473f")
+	var wood := Color("5a3a1e")
+	for wall in [[Vector3(12, 3, 0.8), Vector3(0, 1.5, 3.4)], [Vector3(12, 3, 0.8), Vector3(0, 1.5, -3.4)], [Vector3(0.8, 3, 6.8), Vector3(-6, 1.5, 0)], [Vector3(0.8, 3, 6.8), Vector3(6, 1.5, 0)]]:
+		models.part(root, models.box(wall[0]), stone, wall[1])
+	for x in range(-5, 6, 2):  # ngipin ng pader
+		models.part(root, models.box(Vector3(0.8, 0.6, 0.8)), stone, Vector3(x, 3.3, 3.4))
+	for x in [-6.0, 6.0]:
+		for z in [-3.4, 3.4]:
+			models.part(root, models.tube(1.0, 1.1, 4.6), stone, Vector3(x, 2.3, z))
+			models.part(root, models.tube(0.0, 1.35, 1.8), roof, Vector3(x, 5.5, z))
+	models.part(root, models.box(Vector3(5, 5, 3.4)), stone.darkened(0.08), Vector3(0, 2.5, -1.2))
+	models.part(root, models.tube(0.0, 3.4, 2.6), roof, Vector3(0, 6.3, -1.2))
+	models.part(root, models.box(Vector3(2.2, 2.2, 0.2)), wood, Vector3(0, 1.1, 3.85))
+	models.part(root, models.tube(0.06, 0.06, 1.6), wood, Vector3(0, 8.3, -1.2))
+	models.part(root, models.box(Vector3(1.1, 0.6, 0.05)), Color("ffd84a"), Vector3(0.6, 8.7, -1.2))
+
+
 # Palamuti sa gilid ng map, depende sa mundo.
-func _prop(kind: String, color: Color, spot: Vector3) -> void:
+func _prop(kind: String, color: Color, spot: Vector3, parent: Node3D = self) -> void:
 	var models := Unit.Models
 	if kind == "cactus":
-		models.part(self, models.tube(0.2, 0.22, 1.8), color, spot + Vector3(0, 0.9, 0))
+		models.part(parent, models.tube(0.2, 0.22, 1.8), color, spot + Vector3(0, 0.9, 0))
 		for x in [-0.4, 0.4]:
-			models.part(self, models.tube(0.12, 0.12, 0.6), color, spot + Vector3(x, 1.2 + x * 0.4, 0))
+			models.part(parent, models.tube(0.12, 0.12, 0.6), color, spot + Vector3(x, 1.2 + x * 0.4, 0))
 	elif kind == "dead":
-		models.part(self, models.tube(0.08, 0.22, 2.0), color, spot + Vector3(0, 1.0, 0))
-		models.part(self, models.tube(0.04, 0.08, 0.9), color, spot + Vector3(0.3, 1.5, 0), Vector3(0, 0, -50))
+		models.part(parent, models.tube(0.08, 0.22, 2.0), color, spot + Vector3(0, 1.0, 0))
+		models.part(parent, models.tube(0.04, 0.08, 0.9), color, spot + Vector3(0.3, 1.5, 0), Vector3(0, 0, -50))
 	elif kind == "rock":
-		models.part(self, models.ball(0.8, 1.1), color, spot + Vector3(0, 0.3, 0))
+		models.part(parent, models.ball(0.8, 1.1), color, spot + Vector3(0, 0.3, 0))
 	elif kind == "cloud":
 		for x in [-0.6, 0.0, 0.6]:
-			models.part(self, models.ball(0.6 if x == 0.0 else 0.4), color, spot + Vector3(x, 0.5, 0))
+			models.part(parent, models.ball(0.6 if x == 0.0 else 0.4), color, spot + Vector3(x, 0.5, 0))
 	else:
-		models.part(self, models.tube(0.15, 0.2, 1.0), Color("7a4a21"), spot + Vector3(0, 0.5, 0))
-		models.part(self, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
+		models.part(parent, models.tube(0.15, 0.2, 1.0), Color("7a4a21"), spot + Vector3(0, 0.5, 0))
+		models.part(parent, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
 
 
 func _open_items() -> void:
@@ -260,6 +421,28 @@ func _open_screen(screen: Control) -> void:
 	screen.battle = self
 	screen.tree_exited.connect(layer.queue_free)
 	layer.add_child(screen)
+
+
+# Buong tanaw ng isang kontinente.
+func _area_menu(to_continent: int) -> void:
+	var screen := AreaMap.new()
+	screen.continent = to_continent
+	_open_screen(screen)
+
+
+func _enter(to_continent: int, area: int) -> void:
+	save.set_value("player", "area", area)
+	_travel(0, to_continent)
+
+
+# Simulang puwesto sa napiling area.
+func _start() -> Vector3:
+	var area: int = save.get_value("player", "area", 0) if world == 0 else 0
+	return Vector3([-4.0, -half.x * 0.6, half.x * 0.6][area], 0, 0)
+
+
+func _area_of(at: Vector3) -> int:
+	return MobData.area_of(Vector2(at.x, at.z) / half)
 
 
 func _travel(to_world: int, to_continent: int) -> void:
@@ -353,17 +536,20 @@ func _refresh() -> void:
 
 
 func _spawn() -> void:
-	# Mas malakas na mob ang lumalabas habang tumataas ang level.
-	var data: Dictionary = MobData.MOBS[randi() % clampi(1 + int(level / 3.0), 1, MobData.MOBS.size())]
+	# Sa Earth, ang mob ay ayon sa area. Sa ibang mundo, ayon sa level.
+	var at := Vector3.ZERO
+	for attempt in 30:
+		at = _bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
+		var gap := at.distance_to(hero.position)
+		if gap > 4 and gap < 14 and (world != 0 or _area_of(at) == _area_of(hero.position)):
+			break
+	var kind := _area_of(at) if world == 0 else randi() % clampi(1 + int(level / 3.0), 1, MobData.MOBS.size())
+	var data: Dictionary = MobData.MOBS[kind]
 	var mob := Unit.new()
 	var power: float = WorldData.place(world, continent).power
 	mob.setup(data.name, data.hp * power, data.atk * power)
 	mob.exp_reward = roundi(data.exp * power)
-	for attempt in 10:
-		mob.position = Vector3(randf_range(-20, 20), 0, randf_range(-14, 14))
-		var gap := mob.position.distance_to(hero.position)
-		if gap > 4 and gap < 14:
-			break
+	mob.position = at
 	_add_unit(mob)
 	mob.face(hero.position)
 	_tag(mob, data.name, Color("ffd0c8"))
@@ -400,7 +586,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	var point: Variant = Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(event.position), camera.project_ray_normal(event.position))
 	if point != null:
-		move_to = point.clamp(Vector3(-22, 0, -16), Vector3(22, 0, 16))
+		move_to = _bounded(point)
 		target = null
 
 
@@ -421,7 +607,7 @@ func _process(delta: float) -> void:
 	for unit in mobs + [hero]:
 		unit.bar.position = camera.unproject_position(unit.position + Vector3(0, 2.3, 0)) - Vector2(45, 0)
 	save_timer += delta
-	if save_timer > 10.0:
+	if save_timer >= 1.0:
 		_store()
 		if not WorldData.is_open(world):  # natapos ang event habang naglalaro
 			_travel(0, continent)
@@ -431,10 +617,23 @@ func _process(delta: float) -> void:
 		if down_timer <= 0:
 			_apply_stats()
 			hero.revive()
-			hero.position = Vector3(-4, 0, 0)
+			hero.position = _start()
 			_refresh()
 		return
 
+	if half == BIG_HALF:
+		_update_chunks()
+		var limit := half - Vector2(GROUND_VIEW, GROUND_VIEW)
+		var x := clampf(hero.position.x, -limit.x, limit.x)
+		var z := clampf(hero.position.z, -limit.y, limit.y)
+		floor_nodes[0].position = Vector3(x, 0, z)
+		floor_nodes[1].position.x = x
+		floor_nodes[2].position.z = z
+		for mob in mobs.duplicate():
+			if mob.position.distance_to(hero.position) > 40.0:
+				mobs.erase(mob)
+				mob.bar.queue_free()
+				mob.queue_free()
 	spawn_timer += delta
 	if mobs.size() < 8 and spawn_timer > 2.0:
 		spawn_timer = 0.0
@@ -447,7 +646,7 @@ func _process(delta: float) -> void:
 			continue
 		mob.face(hero.position)
 		if mob.position.distance_to(hero.position) > 1.1:
-			mob.position = mob.position.move_toward(hero.position, 1.2 * delta)
+			mob.position = _bounded(mob.position.move_toward(_around(mob.position, hero.position), 1.2 * delta))
 			continue
 		mob.cooldown -= delta
 		if mob.cooldown <= 0:
@@ -496,6 +695,10 @@ func _hero_turn(delta: float) -> void:
 			hero.face(target.position)
 			_walk(target.position, delta)
 		return
+	# Auto Battle: kusang gumagamit ng skill; ang heal ng Acolyte ay kapag bawas na ang HP.
+	if auto and controls.skill_wait <= 0 and sp >= 30 and (id != "acolyte" or hero.hp < hero.max_hp * 0.6):
+		_skill()
+		return
 	if hero.cooldown > 0:
 		return
 	hero.cooldown = 1.3 - HeroData.HEROES[id].stats.AGI * 0.07
@@ -524,9 +727,8 @@ func _hero_turn(delta: float) -> void:
 
 
 func _walk(to: Vector3, delta: float) -> void:
-	hero.position = hero.position.move_toward(to, 3.0 * delta)
-	hero.position.x = clampf(hero.position.x, -22.0, 22.0)
-	hero.position.z = clampf(hero.position.z, -16.0, 16.0)
+	hero.position = hero.position.move_toward(_around(hero.position, to), 3.0 * delta)
+	hero.position = _bounded(hero.position)
 	clock += delta
 	if not hero.anim:
 		hero.model.position.y = absf(sin(clock * 12.0)) * 0.15  # hakbang
@@ -656,6 +858,15 @@ func _store() -> void:
 	save.set_value(id, "xp", xp)
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "bag", bag)
+	save.set_value("settings", "auto", auto)
 	save_timer = 0.0
-	if save.save(HeroSelect.save_path()) == OK and saved:
+	# Sa .tmp muna isinusulat para hindi masira ang save kapag namatay ang app habang nagsusulat.
+	var path := HeroSelect.save_path()
+	var data := save.encode_to_text()
+	if data == last_saved:  # walang nagbago, hindi na kailangang sumulat
+		return
+	if save.save(path + ".tmp") != OK or DirAccess.rename_absolute(path + ".tmp", path) != OK:
+		return
+	last_saved = data
+	if saved:
 		saved.text = "Auto-saved " + Time.get_time_string_from_system()

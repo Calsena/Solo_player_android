@@ -1,5 +1,5 @@
 extends ColorRect
-# Full screen na mapa ng Earth. I-tap ang isla, tapos "Go".
+# Full screen na mapa ng Earth. I-tap ang isla para makita ang buong kontinente.
 
 const WorldData := preload("res://scripts/world_data.gd")
 const MAP := preload("res://assets/maps/earth.png")
@@ -15,7 +15,6 @@ var battle: Node
 var picked := -1
 var board := Control.new()
 var info: Label
-var go: Button
 
 
 func _ready() -> void:
@@ -50,11 +49,6 @@ func _ready() -> void:
 	info.mouse_filter = MOUSE_FILTER_IGNORE
 	board.add_child(info)
 
-	go = _button("Go", Vector2(1044, 12), 220)
-	go.disabled = true
-	go.pressed.connect(func():
-		get_tree().paused = false
-		battle._travel(0, picked))
 
 
 func _button(text: String, at: Vector2, width: int) -> Button:
@@ -107,5 +101,7 @@ func _pick(i: int) -> void:
 	var here: bool = battle.world == 0 and battle.continent == i
 	var note := "you are here" if here else "Lv %d" % need if battle.level >= need else "locked, Lv %d" % need
 	info.text = "Continent %d  (%s)" % [i + 1, note]
-	go.disabled = here or battle.level < need
 	board.queue_redraw()
+	if battle.level >= need:
+		queue_free()
+		battle._area_menu(i)

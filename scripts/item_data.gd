@@ -17,8 +17,6 @@ static func label(item: String) -> String:
 	return LABELS.get(item, item)
 
 
-const AURA := "Golden Aura"  # libreng aura sa bag
-
 const STARTING := {
 	"squire": {"weapon_r": "Espada", "weapon_l": "Shield"},
 	"thief": {"weapon_r": "Dagger", "weapon_l": "Dagger"},

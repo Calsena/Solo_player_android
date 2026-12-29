@@ -23,7 +23,7 @@ func _ready() -> void:
 	var camera := Camera3D.new()
 	camera.fov = 35
 	stage.add_child(camera)
-	camera.look_at_from_position(Vector3(0, 1.35, 3.45), Vector3(0, 0.88, 0))  # kasya pati aura
+	camera.look_at_from_position(Vector3(0, 1.35, 3.45), Vector3(0, 0.88, 0))
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 25, 0)
 	stage.add_child(sun)

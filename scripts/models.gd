@@ -15,6 +15,8 @@ static func ball(radius: float, height := 0.0) -> SphereMesh:
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = height if height else radius * 2
+	mesh.radial_segments = 16  # 64 ang default, sobra para sa phone
+	mesh.rings = 8
 	return mesh
 
 
@@ -23,6 +25,8 @@ static func tube(top: float, bottom: float, height: float) -> CylinderMesh:
 	mesh.top_radius = top
 	mesh.bottom_radius = bottom
 	mesh.height = height
+	mesh.radial_segments = 16
+	mesh.rings = 1
 	return mesh
 
 
@@ -250,52 +254,7 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 	anim.playback_default_blend_time = 0.15
 	anim.autoplay = "Idle_4"
 	m.set_meta("anim", anim)
-	if look.get("equip", {}).has("aura"):
-		aura(m)
 	return m
-
-
-# Gintong aura: singsing sa paanan at mga liwanag na umaakyat.
-static func aura(parent: Node3D) -> void:
-	var gold := Color("ffd84a")
-	for data in [[0.42, 0.47, 0.9], [0.52, 0.55, 0.45]]:  # loob, labas, linaw
-		var ring := TorusMesh.new()
-		ring.inner_radius = data[0]
-		ring.outer_radius = data[1]
-		var node := part(parent, ring, Color(gold, data[2]), Vector3(0, 0.03, 0))
-		node.scale.y = 0.2
-		_glow(ring.material)
-
-	var sparks := CPUParticles3D.new()
-	var dot := ball(0.028)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	_glow(mat)
-	dot.material = mat
-	sparks.mesh = dot
-	sparks.amount = 36
-	sparks.lifetime = 1.6
-	sparks.preprocess = 1.6  # puno na agad pagbukas
-	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	sparks.emission_ring_axis = Vector3.UP
-	sparks.emission_ring_radius = 0.5
-	sparks.emission_ring_inner_radius = 0.38
-	sparks.emission_ring_height = 0.1
-	sparks.direction = Vector3.UP
-	sparks.spread = 4.0
-	sparks.gravity = Vector3.ZERO
-	sparks.initial_velocity_min = 0.5
-	sparks.initial_velocity_max = 0.95
-	var fade := Gradient.new()
-	fade.set_color(0, gold)
-	fade.set_color(1, Color(gold, 0.0))
-	sparks.color_ramp = fade
-	parent.add_child(sparks)
-
-
-static func _glow(mat: StandardMaterial3D) -> void:
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 
 # look = {"female": bool, "style": int, "color": int}
