@@ -1,0 +1,20 @@
+class_name HeroData
+
+# Magdagdag ng class dito; kusa itong lalabas sa Pick Hero.
+const HEROES := {
+	"squire": {
+		"name": "Squire", "role": "Tank, melee", "color": Color("c0504d"),
+		"desc": "Matibay sa harapan. Matagal mamatay.",
+		"stats": {"STR": 8, "AGI": 4, "VIT": 9, "INT": 2, "DEX": 4, "LUK": 3},
+	},
+	"apprentice": {
+		"name": "Apprentice", "role": "AoE magic", "color": Color("4f81bd"),
+		"desc": "Malakas sa grupo ng mobs, pero malambot.",
+		"stats": {"STR": 2, "AGI": 3, "VIT": 3, "INT": 10, "DEX": 8, "LUK": 4},
+	},
+	"scout": {
+		"name": "Scout", "role": "Ranged DPS", "color": Color("6aa84f"),
+		"desc": "Tumitira mula sa malayo.",
+		"stats": {"STR": 3, "AGI": 8, "VIT": 4, "INT": 3, "DEX": 9, "LUK": 3},
+	},
+}

@@ -1,0 +1,93 @@
+extends Control
+
+const SAVE_PATH := "user://save.cfg"
+
+var selected := ""
+var cards := {}
+var info: Label
+var confirm: Button
+
+
+func _ready() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("1c1f2b")
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 24)
+	add_child(root)
+	root.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 48)
+
+	root.add_child(_label("Pumili ng Hero", 48))
+
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 24)
+	root.add_child(row)
+
+	var group := ButtonGroup.new()
+	for id in HeroData.HEROES:
+		var hero: Dictionary = HeroData.HEROES[id]
+		var card := Button.new()
+		card.text = "%s\n%s" % [hero.name, hero.role]
+		card.toggle_mode = true
+		card.button_group = group
+		card.size_flags_horizontal = SIZE_EXPAND_FILL
+		card.add_theme_font_size_override("font_size", 36)
+		card.add_theme_color_override("font_color", hero.color)
+		card.pressed.connect(_select.bind(id))
+		row.add_child(card)
+		cards[id] = card
+
+	info = _label("I-tap ang hero para makita ang stats.", 28)
+	info.custom_minimum_size.y = 120
+	root.add_child(info)
+
+	confirm = Button.new()
+	confirm.text = "Piliin"
+	confirm.disabled = true
+	confirm.custom_minimum_size = Vector2(360, 96)
+	confirm.size_flags_horizontal = SIZE_SHRINK_CENTER
+	confirm.add_theme_font_size_override("font_size", 36)
+	confirm.pressed.connect(_confirm)
+	root.add_child(confirm)
+
+	_load()
+
+
+func _label(text: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	return label
+
+
+func _select(id: String) -> void:
+	selected = id
+	var hero: Dictionary = HeroData.HEROES[id]
+	var parts := []
+	for stat in hero.stats:
+		parts.append("%s %d" % [stat, hero.stats[stat]])
+	info.text = "%s\n%s" % [hero.desc, "   ".join(parts)]
+	confirm.disabled = false
+
+
+func _confirm() -> void:
+	var save := ConfigFile.new()
+	save.set_value("player", "hero", selected)
+	if save.save(SAVE_PATH) == OK:
+		info.text = "Na-save: %s" % HeroData.HEROES[selected].name
+	else:
+		info.text = "Hindi na-save. Subukan ulit."
+
+
+func _load() -> void:
+	var save := ConfigFile.new()
+	if save.load(SAVE_PATH) != OK:
+		return
+	var id: String = save.get_value("player", "hero", "")
+	if cards.has(id):
+		cards[id].button_pressed = true
+		_select(id)
