@@ -7,19 +7,26 @@ var battle: Node
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	size = Vector2(200, 146)
+	size = Vector2(184, 184)
 
 
 func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+# Bilog lang ang napipindot, hindi ang mga kanto.
+func _has_point(point: Vector2) -> bool:
+	return point.distance_to(size / 2) <= size.x / 2
+
+
+# Kasya ang buong mapa (pati mga kanto) sa loob ng bilog.
 func _dot(at: Vector3, color: Color, radius: float) -> void:
-	draw_circle((Vector2(at.x, at.z) / HALF + Vector2.ONE) / 2 * size, radius, color)
+	draw_circle(size / 2 + Vector2(at.x, at.z) / HALF.length() * (size.x / 2 - 6), radius, color)
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
+	draw_circle(size / 2, size.x / 2, Color(0, 0, 0, 0.45))
+	draw_arc(size / 2, size.x / 2 - 2, 0, TAU, 64, Color("d9c08a"), 4, true)
 	for mob in battle.mobs:
 		_dot(mob.position, Color("ff6b5e"), 4)
 	_dot(battle.hero.position, Color.WHITE, 6)

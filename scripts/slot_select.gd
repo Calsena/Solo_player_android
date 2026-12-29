@@ -4,6 +4,7 @@ extends Control
 const HeroSelect := preload("res://scripts/hero_select.gd")
 const Models := preload("res://scripts/models.gd")
 const ItemData := preload("res://scripts/item_data.gd")
+const Pedestal := preload("res://scripts/pedestal.gd")
 
 const BACKGROUND_PATH := "res://assets/ui/character_select_bg.png"  # plain na kulay kung wala pa
 const BOARD := Vector2(1280, 720)  # sukat ng layout, laging nakagitna
@@ -150,3 +151,4 @@ func _dress_up(card: Button, id: String, look: Dictionary) -> void:
 	sun.rotation_degrees = Vector3(-35, 25, 0)
 	stage.add_child(sun)
 	stage.add_child(Models.make(id, look))
+	Pedestal.add(card, stage, camera, id)

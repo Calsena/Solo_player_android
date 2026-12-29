@@ -1,6 +1,7 @@
 extends Control
 # Joystick (kaliwa), Atake at Skill (kanan). Gumagana nang sabay ang dalawang daliri.
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const STICK_R := 110.0
 
 var direction := Vector2.ZERO
@@ -69,11 +70,6 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_circle(_stick(), STICK_R, Color(0, 0, 0, 0.3))
 	draw_circle(_stick() + knob, 50, Color(1, 1, 1, 0.7))
-	_round(_attack(), 100, Color("c0504d", 0.95 if attacking else 0.75), "ATTACK")
+	HudStyle.round_button(self, _attack(), 100, Color("c0504d"), "attack", "ATTACK", attacking)
 	var usable := skill_wait <= 0
-	_round(_skill(), 75, Color("4f81bd", 0.85) if usable else Color(0.3, 0.3, 0.3, 0.75), "SKILL" if usable else str(ceili(skill_wait)))
-
-
-func _round(at: Vector2, radius: float, color: Color, text: String) -> void:
-	draw_circle(at, radius, color)
-	draw_string(get_theme_default_font(), at + Vector2(-radius, 11), text, HORIZONTAL_ALIGNMENT_CENTER, radius * 2, 32)
+	HudStyle.round_button(self, _skill(), 75, Color("4f81bd") if usable else Color("5a5a5a"), "skill", "SKILL" if usable else str(ceili(skill_wait)), not usable)

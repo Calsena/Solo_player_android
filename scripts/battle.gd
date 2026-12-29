@@ -2,6 +2,9 @@ extends Node3D
 
 const HeroSelect := preload("res://scripts/hero_select.gd")
 const Unit := preload("res://scripts/unit.gd")
+const HudPortrait := preload("res://scripts/hud_portrait.gd")
+const Settings := preload("res://scripts/settings.gd")
+const HudStyle := preload("res://scripts/hud_style.gd")
 const Minimap := preload("res://scripts/minimap.gd")
 const CAM := Vector3(0, 6.5, 9)
 const Controls := preload("res://scripts/controls.gd")
@@ -44,6 +47,7 @@ var camera: Camera3D
 var ui := CanvasLayer.new()
 var controls := Controls.new()
 var saved: Label
+var portrait: HudPortrait
 var sp := 100.0
 var sp_bar: ProgressBar
 var tapped: Unit
@@ -71,6 +75,9 @@ func _ready() -> void:
 	var place := WorldData.place(world, continent)
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
+	# Libreng aura sa bag ng bawat character, luma man o bago.
+	if not equip.has("aura") and not bag.any(func(entry): return entry.slot == "aura"):
+		bag.append({"slot": "aura", "name": ItemData.AURA})
 
 	camera = Camera3D.new()
 	camera.fov = 45
@@ -122,40 +129,91 @@ func _ready() -> void:
 		_spawn()
 
 
+const AUTO_ON := Color("2f8a4a")
+const AUTO_OFF := Color("5a6072")
+
+
 func _build_ui() -> void:
+	# Walang kahon: buong katawan sa kaliwa, pangalan at bar sa tabi.
+	var row := HBoxContainer.new()
+	row.position = Vector2(12, 8)
+	row.theme = HudStyle.theme()
+	# Pindutin ang character frame: bubukas ang Items.
+	row.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_open_items())
+	row.add_theme_constant_override("separation", 6)
+	ui.add_child(row)
+	portrait = HudPortrait.new()
+	row.add_child(portrait)
+	portrait.show_hero(id, _look())
 	var box := VBoxContainer.new()
-	box.position = Vector2(24, 16)
-	box.custom_minimum_size.x = 420
-	ui.add_child(box)
+	box.custom_minimum_size.x = 250
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 6)
+	row.add_child(box)
 	title = Label.new()
-	title.add_theme_font_size_override("font_size", 32)
-	title.add_theme_constant_override("outline_size", 8)  # mabasa kahit sa niyebe at langit
-	title.add_theme_color_override("font_outline_color", Color.BLACK)
+	title.add_theme_font_size_override("font_size", 22)
+	_outline(title)
 	box.add_child(title)
-	hp_bar = _bar(box, Color("c0504d"))
-	xp_bar = _bar(box, Color("e0b341"))
-	sp_bar = _bar(box, Color("4f81bd"))
+	hp_bar = _bar(box, Color("c0504d"), 18)
+	sp_bar = _bar(box, Color("4f81bd"), 18)
+	xp_bar = _bar(box, Color("e0b341"), 6)
+	_bar_text(hp_bar, func(): return "%d / %d" % [ceili(hp_bar.value), int(hp_bar.max_value)])
+	_bar_text(sp_bar, func(): return "%d / %d" % [int(sp_bar.value), int(sp_bar.max_value)])
+	var xp_text := Label.new()
+	xp_text.add_theme_font_size_override("font_size", 13)
+	_outline(xp_text)
+	box.add_child(xp_text)
+	var show_xp := func(): xp_text.text = "XP %d%%" % int(xp_bar.ratio * 100)
+	xp_bar.changed.connect(show_xp)
+	xp_bar.value_changed.connect(func(_value): show_xp.call())
 	saved = Label.new()
+	saved.add_theme_font_size_override("font_size", 12)
+	_outline(saved)
 	box.add_child(saved)
 
-	var toggle := _button(ui, "Auto: ON", Vector2(808, 120))
+	var toggle := _button(ui, "Auto: ON", Vector2.ZERO)
+	_pin(toggle, 372)
+	HudStyle.button(toggle, "auto", AUTO_ON)
 	toggle.pressed.connect(func():
 		auto = not auto
-		toggle.text = "Auto: ON" if auto else "Auto: OFF")
-	_button(ui, "Leave", Vector2(808, 24)).pressed.connect(func():
+		toggle.text = "Auto: ON" if auto else "Auto: OFF"
+		HudStyle.paint(toggle, AUTO_ON if auto else AUTO_OFF))
+	var leave := _button(ui, "Leave", Vector2.ZERO)
+	_pin(leave, 520)
+	HudStyle.button(leave, "leave", Color("a8473f"))
+	leave.pressed.connect(func():
 		_store()
 		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
-	_button(ui, "Cont. %d" % (continent + 1) if world == 0 else "World %d" % (world + 1), Vector2(808, 216)).pressed.connect(_world_menu)
-	_button(ui, "Items", Vector2(808, 312)).pressed.connect(func():
-		var screen := Equipment.new()
+	var settings := _button(ui, "Settings", Vector2.ZERO)
+	_pin(settings, 224)
+	HudStyle.button(settings, "settings", Color("5a6072"))
+	settings.pressed.connect(func():
+		var screen := Settings.new()
 		screen.battle = self
 		ui.add_child(screen))
 	var minimap := Minimap.new()
 	minimap.battle = self
-	minimap.position = Vector2(1056, 24)
 	ui.add_child(minimap)
+	# Pindutin ang mapa: pagpili ng mundo.
+	minimap.mouse_filter = Control.MOUSE_FILTER_STOP
+	minimap.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_world_menu())
+	_pin(minimap, 24)
 	ui.add_child(controls)
 	_refresh()
+
+
+# Nakadikit sa kanang itaas; "right" = layo ng kanang gilid ng control.
+func _pin(control: Control, right: float) -> void:
+	var box_size := control.size if control is Minimap else Vector2(136, 96)
+	control.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	control.offset_left = -right - box_size.x
+	control.offset_right = -right
+	control.offset_top = 16
+	control.offset_bottom = 16 + box_size.y
 
 
 # Palamuti sa gilid ng map, depende sa mundo.
@@ -176,6 +234,12 @@ func _prop(kind: String, color: Color, spot: Vector3) -> void:
 	else:
 		models.part(self, models.tube(0.15, 0.2, 1.0), Color("7a4a21"), spot + Vector3(0, 0.5, 0))
 		models.part(self, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
+
+
+func _open_items() -> void:
+	var screen := Equipment.new()
+	screen.battle = self
+	ui.add_child(screen)
 
 
 # Screen ng 7 mundo.
@@ -220,19 +284,41 @@ func refresh_gear() -> void:
 	hero.add_child(hero.model)
 	hero.anim = hero.model.get_meta("anim", null)
 	hero.last = Vector3.INF
+	portrait.show_hero(id, _look())
 	_store()
 
 
-func _bar(parent: Control, color: Color) -> ProgressBar:
+func _bar(parent: Control, color: Color, height: float) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
-	bar.custom_minimum_size.y = 18
-	bar.modulate = color.lightened(0.4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	bar.add_theme_stylebox_override("fill", fill)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE  # para umabot sa frame ang pindot
+	bar.custom_minimum_size.y = height
+	for part in [["background", Color(0, 0, 0, 0.5)], ["fill", color]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = part[1]
+		style.set_corner_radius_all(int(height / 2))
+		bar.add_theme_stylebox_override(part[0], style)
 	parent.add_child(bar)
 	return bar
+
+
+# Numero sa gitna ng bar; kusang nagbabago kasama ng bar.
+func _bar_text(bar: ProgressBar, text: Callable) -> void:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 13)
+	_outline(label)
+	bar.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var update := func(): label.text = text.call()
+	bar.changed.connect(update)
+	bar.value_changed.connect(func(_value): update.call())
+
+
+func _outline(label: Label) -> void:
+	label.add_theme_constant_override("outline_size", 5)  # mabasa kahit walang kahon
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
 
 
 func _button(parent: Node, text: String, pos: Vector2) -> Button:
@@ -287,6 +373,7 @@ func _spawn() -> void:
 func _add_unit(unit: Unit) -> void:
 	add_child(unit)
 	ui.add_child(unit.bar)
+	ui.move_child(unit.bar, 0)  # nasa likod ng mga button ang HP bar
 
 
 func _tag(unit: Unit, text: String, color: Color) -> void:

@@ -1,9 +1,12 @@
 # FILE: pedestal.gd
 # PURPOSE: Pedestal at background ng character sa loob ng slot card.
 # DEPENDS: models.gd
-# VERSION: v1 | 2026-12-29 | bago
+# VERSION: v2 | 2026-12-29 | pedestal.glb
 
 const Models := preload("res://scripts/models.gd")
+const MODEL_PATH := "res://assets/props/pedestal.glb"
+const WIDTH := 1.1
+const HEIGHT := 0.24  # pinakamataas, para hindi maputol sa baba
 
 
 # Tawagin pagkatapos mailagay ang character sa stage.
@@ -12,18 +15,20 @@ static func add(card: Control, stage: Node, camera: Camera3D, id: String) -> voi
 	var color: Color = HeroData.HEROES[id].color
 	var base := Node3D.new()
 	stage.add_child(base)
-	# Ang paa ng character ay nasa y = 0, kaya pababa ang pedestal.
-	Models.part(base, Models.tube(0.48, 0.52, 0.08), Color("8b93a8"), Vector3(0, -0.04, 0))
-	Models.part(base, Models.tube(0.52, 0.58, 0.12), Color("4a5169"), Vector3(0, -0.14, 0))
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.40
-	ring.outer_radius = 0.44
-	var glow := Models.part(base, ring, color, Vector3.ZERO)
-	glow.scale.y = 0.3
-	glow.mesh.material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Parehong model ng pedestal sa pagpili ng hero; ang ibabaw ay nasa y = 0 (paa).
+	var mesh: Node3D = load(MODEL_PATH).instantiate()
+	var area := Models.bounds(mesh, mesh.transform)
+	var size := WIDTH / maxf(maxf(area.size.x, area.size.z), 0.001)
+	var fit := Vector3(size, minf(size, HEIGHT / maxf(area.size.y, 0.001)), size)
+	var top := Vector3(area.get_center().x, area.end.y, area.get_center().z)
+	var holder := Node3D.new()
+	holder.scale = fit
+	holder.position = -top * fit
+	holder.add_child(mesh)
+	stage.add_child(holder)
 
 	# Iniatras ang camera para kasya ang pedestal.
-	camera.look_at_from_position(Vector3(0, 1.45, 3.7), Vector3(0, 0.75, 0))
+	camera.look_at_from_position(Vector3(0, 1.45, 3.75), Vector3(0, 0.73, 0))
 
 	var back := TextureRect.new()
 	back.texture = _background(id, color)
