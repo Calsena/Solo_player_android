@@ -17,3 +17,12 @@ static func area_of(at: Vector2) -> int:
 		return 0
 	return 1 if at.x < 0 else 2
 
+
+# May sariling zone ang bawat mob: tatlo kada area (0-2 gitna, 3-5 kanluran, 6-8 silangan).
+# Gitna: hati pahaba (gitna, kanluran, silangan). Gilid: hati pahiga (gitna, hilaga, timog).
+static func zone_of(at: Vector2) -> int:
+	var area := area_of(at)
+	var along := at.x / CORE if area == 0 else at.y
+	if absf(along) < 1.0 / 3:
+		return area * 3
+	return area * 3 + (1 if along < 0 else 2)

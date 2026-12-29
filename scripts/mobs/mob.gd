@@ -18,7 +18,7 @@ static func stats(info: Dictionary, level: int, power: float) -> Dictionary:
 	}
 
 
-# Saan lalabas: malapit sa hero, at sa Earth ay sa parehong area.
+# Saan lalabas: malapit sa hero, at sa Earth ay sa parehong zone.
 # Static, dahil pinipili muna ang puwesto bago malaman kung anong mob.
 static func spawn_point(battle: Node) -> Vector3:
 	var hero: Node3D = battle.hero
@@ -26,7 +26,7 @@ static func spawn_point(battle: Node) -> Vector3:
 	for attempt in 30:
 		at = battle._bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
 		var gap := at.distance_to(hero.position)
-		if gap > 4 and gap < 14 and (battle.world != 0 or battle._area_of(at) == battle._area_of(hero.position)):
+		if gap > 4 and gap < 14 and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
 			break
 	return at
 

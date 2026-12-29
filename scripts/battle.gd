@@ -464,7 +464,7 @@ func _start() -> Vector3:
 
 
 func _area_spot(area: int) -> Vector3:
-	return Vector3([-4.0, -half.x * 0.6, half.x * 0.6][area], 0, 0)
+	return Vector3([-2.0, -half.x * 0.6, half.x * 0.6][area], 0, 0)
 
 
 # Lalakad papunta sa puntong pinili sa mapa (walang talon).
@@ -476,6 +476,21 @@ func _walk_to(at: Vector3) -> void:
 
 func _area_of(at: Vector3) -> int:
 	return MobData.area_of(Vector2(at.x, at.z) / half)
+
+
+func _zone_of(at: Vector3) -> int:
+	return MobData.zone_of(Vector2(at.x, at.z) / half)
+
+
+# Puno na ang mobs: alisin ang isang tahimik na mob mula sa ibang zone para lumabas ang mob ng zone na ito.
+func _free_slot() -> void:
+	var zone := _zone_of(hero.position)
+	for mob in mobs:
+		if not mob.angry and mob != target and mob != tapped and _zone_of(mob.position) != zone:
+			mobs.erase(mob)
+			mob.bar.queue_free()
+			mob.queue_free()
+			return
 
 
 func _travel(to_world: int, to_continent: int) -> void:
@@ -574,12 +589,12 @@ func _spawn() -> void:
 	var area := _area_of(at) if world == 0 else 0
 	var picked: Mob
 	var mob_level := level
-	if world == 0:  # 9 mobs sa Earth; may sariling level ang bawat isa
-		var choices := MobRoster.area(continent, area)
-		if mobs.any(func(mob): return mob.get_meta("boss")):  # isang mini boss lang sabay
-			choices = choices.filter(func(info): return not info.boss)
-		var info: Dictionary = choices.pick_random()
-		mob_level = WorldData.area_levels(continent, area)[MobRoster.area(continent, area).map(func(e): return e.name).find(info.name)]
+	if world == 0:  # 9 mobs sa Earth; may sariling zone at level ang bawat isa
+		var slot := _zone_of(at) % 3
+		var info: Dictionary = MobRoster.area(continent, area)[slot]
+		if info.boss and mobs.any(func(mob): return mob.get_meta("boss")):  # isang mini boss lang sabay
+			return
+		mob_level = WorldData.area_levels(continent, area)[slot]
 		picked = Mob.new()
 		picked.data = info
 	else:  # ibang mundo: tatlong dating mob, kasing-level ng hero
@@ -728,6 +743,8 @@ func _process(delta: float) -> void:
 				mob.bar.queue_free()
 				mob.queue_free()
 	spawn_timer += delta
+	if world == 0 and mobs.size() >= 8 and spawn_timer > 2.0:
+		_free_slot()
 	if mobs.size() < 8 and spawn_timer > 2.0:
 		spawn_timer = 0.0
 		_spawn()

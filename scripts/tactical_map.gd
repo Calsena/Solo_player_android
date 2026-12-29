@@ -16,15 +16,15 @@ const GROUND := [Color("6fa552"), Color("7d5a86"), Color("8a7357")]  # gitna, ka
 const ZONES := ["Slime Meadow", "Wolf Ridge", "Goblin Woods"]  # Continent 1
 const SIDES := ["Central Grounds", "West Grounds", "East Grounds"]
 # Pwesto ng mga kawan sa mapa, hinati sa kalahati ng mapa (-1 hanggang 1).
-const PACKS := [
-	[Vector2(-0.19, 0.11), Vector2(0.18, 0.17), Vector2(0.14, -0.08)],
-	[Vector2(-0.74, -0.52), Vector2(-0.34, 0.5), Vector2(-0.78, 0.34)],
-	[Vector2(0.72, -0.44), Vector2(0.38, 0.56), Vector2(0.76, 0.42)],
+const PACKS := [  # isang kawan bawat mob, nasa loob ng sarili niyang zone
+	[Vector2(0.0, 0.17), Vector2(-0.2, 0.11), Vector2(0.2, -0.08)],
+	[Vector2(-0.66, 0.14), Vector2(-0.7, -0.62), Vector2(-0.25, 0.75)],
+	[Vector2(0.66, 0.14), Vector2(0.45, -0.66), Vector2(0.7, 0.62)],
 ]
 # Palabas lang muna: wala pang quest system (walang bilang at pabuya).
 const Mob := preload("res://scripts/mobs/mob.gd")
 const MapLayout := preload("res://scripts/map_layout.gd")
-const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.0, 0.22), "area": 0}  # nasa gitna ang Mushroom
+const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.2, 0.18), "area": 0}  # zone ng Mushroom: silangang bahagi ng gitna
 
 var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
 var quest_card := Rect2(16, 96, 240, 164)
@@ -204,6 +204,7 @@ func _draw_zoom() -> void:
 	_patch(Rect2(0, -half.y, half.x, half.y * 2), GROUND[2])
 	_patch(Rect2(-core, core * 2), _ground(0))
 	_draw_features()
+	_draw_zones()
 	_patch(Rect2(-half.x, -1.25, half.x * 2, 2.5), _road())
 	_patch(Rect2(-1.25, -half.y, 2.5, half.y * 2), _road())
 	for i in range(-3, 4):  # guhit kada 10 m, sumasabay sa lakad
@@ -259,6 +260,7 @@ func _draw_land() -> void:
 		var t := i / 5.0
 		board.draw_line(_iso(Vector2(t, -1)), _iso(Vector2(t, 1)), Color(1, 1, 1, 0.1), 1, true)
 		board.draw_line(_iso(Vector2(-1, t)), _iso(Vector2(1, t)), Color(1, 1, 1, 0.1), 1, true)
+	_draw_zones()
 	for road in [[Vector2(-1, 0), Vector2(1, 0)], [Vector2(0, -1), Vector2(0, 1)]]:
 		board.draw_line(_iso(road[0]), _iso(road[1]), _road(), 7, true)
 	var safe := _tile(Vector2(-core, -core), Vector2(core, core))
@@ -267,6 +269,25 @@ func _draw_land() -> void:
 	var edge := _tile(-Vector2.ONE, Vector2.ONE)
 	edge.append(edge[0])
 	board.draw_polyline(edge, GOLD, 4, true)
+
+
+# Hangganan ng zone ng bawat mob (tugma sa MobData.zone_of).
+func _draw_zones() -> void:
+	var core := MobData.CORE
+	var lines := []
+	for side in [-1.0, 1.0]:
+		lines.append([Vector2(-1, side / 3), Vector2(1, side / 3)])
+		lines.append([Vector2(side * core / 3, -core), Vector2(side * core / 3, core)])
+	for line in lines:
+		var from: Vector2 = line[0]
+		var to: Vector2 = line[1]
+		if zoomed:  # putulin sa abot ng tanaw
+			from = ((from * half - _hero_at()) / REACH).clamp(-Vector2.ONE, Vector2.ONE)
+			to = ((to * half - _hero_at()) / REACH).clamp(-Vector2.ONE, Vector2.ONE)
+			var fixed := 1 if line[0].y == line[1].y else 0
+			if absf(from[fixed]) >= 1 or from.is_equal_approx(to):
+				continue
+		board.draw_dashed_line(_iso(from), _iso(to), Color(1, 1, 1, 0.55), 2, 8)
 
 
 # Tubig, lava, yelo, atbp. ng kontinente; sa zoom, pinuputol sa abot ng tanaw.
@@ -334,7 +355,7 @@ func _draw_castle() -> void:
 func _draw_quest_zone() -> void:
 	var points := PackedVector2Array()
 	for i in 33:
-		points.append(_iso(QUEST.at + Vector2.from_angle(TAU * i / 32) * 0.15))
+		points.append(_iso(QUEST.at + Vector2.from_angle(TAU * i / 32) * 0.09))
 	var glow := 0.18 + 0.1 * sin(time * 3)
 	board.draw_colored_polygon(points.slice(0, 32), Color(1, 0.82, 0.2, glow))
 	for i in range(0, 32, 2):  # putol-putol na gilid
@@ -354,6 +375,7 @@ func _draw_packs() -> void:
 			board.draw_arc(p, 8 + pulse * 18, 0, TAU, 32, Color(1, 0.42, 0.37, 1.0 - pulse), 2, true)
 			board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
 			board.draw_texture_rect(found[n].sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false, found[n].tint)
+			_write(p + Vector2(0, 22), found[n].name, 13)
 
 
 # Nasa continent na ito ba ang hero? Kung oo, puwedeng lakarin.
