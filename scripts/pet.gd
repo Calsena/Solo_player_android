@@ -149,7 +149,7 @@ func title() -> String:
 # Palitan ang anyo ayon sa na-tame na mob.
 func set_form(mob: Dictionary) -> void:
 	form = {}
-	for key in ["name", "shape", "color", "tint"]:
+	for key in ["name", "shape", "color", "tint", "glb"]:
 		if mob.has(key):
 			form[key] = mob[key]
 	if form.has("shape"):

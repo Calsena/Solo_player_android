@@ -259,6 +259,8 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 
 # look = {"female": bool, "style": int, "color": int}
 static func make(id: String, look := {}) -> Node3D:
+	if look.has("glb"):
+		return load("res://scripts/boss_model.gd").make(look.glb)
 	if look.has("shape"):
 		return creature(look)
 	if HeroData.HEROES.has(id):

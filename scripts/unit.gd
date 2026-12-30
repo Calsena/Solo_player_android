@@ -19,6 +19,7 @@ var sp := 100.0
 var sp_bar := ProgressBar.new()  # anak ng bar, kaya sabay silang gumagalaw at nabubura
 var anim: AnimationPlayer  # null kung basic shapes ang model
 var down := false
+var clips := {"idle": "Idle_4", "run": "Running", "hit": "Hit_Reaction_1", "death": "Fall_Dead_from_Abdominal_Injury"}
 var last := Vector3.INF
 
 
@@ -35,6 +36,7 @@ func setup(id: String, health: float, attack: float, look := {}) -> void:
 	add_child(shape)
 	if model.has_meta("anim"):
 		anim = model.get_meta("anim")
+		clips = model.get_meta("clips", clips)
 	max_hp = health
 	hp = health
 	atk = attack
@@ -99,9 +101,13 @@ func _process(_delta: float) -> void:
 		return
 	if moved:
 		if anim.current_animation != model.get_meta("attack"):  # tapusin muna ang atake
-			anim.play("Running")
-	elif anim.current_animation in ["", "Running"]:
-		anim.play("Idle_4")
+			if clips.run != "":
+				anim.play(clips.run)
+	elif anim.current_animation in ["", clips.run]:
+		if clips.idle != "":
+			anim.play(clips.idle)
+		elif anim.is_playing() and anim.current_animation == clips.run:
+			anim.stop()
 
 
 func attack() -> void:
@@ -111,7 +117,7 @@ func attack() -> void:
 
 
 func cast() -> void:
-	if anim:
+	if anim and model.get_meta("attack") != "":
 		attack()
 	else:
 		flinch()
@@ -135,7 +141,7 @@ func revive() -> void:
 
 
 func lunge(distance: float) -> void:
-	if anim:
+	if anim and model.get_meta("attack") != "":
 		attack()
 		return
 	var forward := Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
@@ -144,10 +150,22 @@ func lunge(distance: float) -> void:
 	tween.tween_property(model, "position", Vector3.ZERO, 0.15)
 
 
-func flinch() -> void:
+# Pagkamatay ng boss: death clip kung meron, kung wala ay tutumba. Ibinabalik kung ilang segundo.
+func die() -> float:
+	down = true
+	if anim and clips.death != "":
+		anim.play(clips.death, -1, 1.3)
+		return anim.get_animation(clips.death).length / 1.3
 	if anim:
+		anim.stop()
+	model.create_tween().tween_property(model, "rotation:z", PI / 2, 0.5)
+	return 0.8
+
+
+func flinch() -> void:
+	if anim and clips.hit != "":
 		if anim.current_animation != model.get_meta("attack"):
-			anim.play("Hit_Reaction_1", -1, 2.0)
+			anim.play(clips.hit, -1, 2.0)
 		return
 	model.scale = Vector3(1.3, 0.7, 1.3)
 	model.create_tween().tween_property(model, "scale", Vector3.ONE, 0.2)

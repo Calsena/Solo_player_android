@@ -1,0 +1,268 @@
+From ddbc764e171f01e3dd5f146ff50cb2703e832ced Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 09:25:48 +0000
+Subject: [PATCH] feat: GLB models and animations for bosses and pet boss
+
+---
+ scripts/battle.gd     |  2 ++
+ scripts/boss.gd       | 14 +++++++++
+ scripts/boss_model.gd | 69 +++++++++++++++++++++++++++++++++++++++++++
+ scripts/bosses.gd     |  5 +++-
+ scripts/models.gd     |  2 ++
+ scripts/pet.gd        |  2 +-
+ scripts/unit.gd       | 32 +++++++++++++++-----
+ 7 files changed, 117 insertions(+), 9 deletions(-)
+ create mode 100644 scripts/boss_model.gd
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 2d113d4..4669e6b 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -1014,6 +1014,8 @@ func _reward(mob: Unit) -> void:
+ 		add_child(clock_node)
+ 		respawns.append({"clock": clock_node, "left": MOB_RESPAWN, "script": mob.get_script(), "data": mob.data, "level": mob.get_meta("level")})
+ 	var tween := mob.create_tween()
++	if mob.has_meta("tier"):  # boss: ipakita muna ang pagkamatay
++		tween.tween_interval(mob.die())
+ 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
+ 	tween.tween_callback(mob.queue_free)
+ 	_drop_loot(mob)
+diff --git a/scripts/boss.gd b/scripts/boss.gd
+index de208b0..f506b3d 100644
+--- a/scripts/boss.gd
++++ b/scripts/boss.gd
+@@ -24,6 +24,20 @@ func take_turn(battle: Node, delta: float) -> bool:
+ 	return false
+ 
+ 
++# Alon sa idle at takbo ng GLB na walang animation.
++var bob := 0.0
++
++
++func _process(delta: float) -> void:
++	var moving := last != Vector3.INF and position.distance_to(last) > 0.001
++	super(delta)
++	if anim or down or not model.has_meta("glb"):
++		return
++	last = position
++	bob += delta * (10.0 if moving else 2.5)
++	(model.get_child(0) as Node3D).position.y = absf(sin(bob)) * (0.3 if moving else 0.08)
++
++
+ # Nakatakas ang hero: tigil ang habol, at hindi rin siya babalik nang kusa sa boss.
+ func give_up(battle: Node) -> void:
+ 	super(battle)
+diff --git a/scripts/boss_model.gd b/scripts/boss_model.gd
+new file mode 100644
+index 0000000..b04aebc
+--- /dev/null
++++ b/scripts/boss_model.gd
+@@ -0,0 +1,69 @@
++# FILE: boss_model.gd
++# PURPOSE: GLB ng boss: pili ng model, sukat, at pangalan ng mga clip. "" = walang clip, code ang gagalaw.
++extends RefCounted
++
++const HEIGHT := 1.1  # taas bago i-multiply sa tier.size
++const DIR := "res://assets/mobs/models/%s.glb"
++# model: [idle, run, attack, hit, death]
++const CLIPS := {
++	"goblin": ["Idle", "Running", "Charged_Upward_Slash", "Hit_Reaction_1", "Dead"],
++	"treant": ["Idle", "Running", "Boxing_Guard_Right_Straight_Kick", "Hit_Reaction_1", "Shot_and_Slow_Fall_Backward"],
++	"wild_boar": ["deer_idle01", "dog_run", "", "", "rabbit_ANIM_Rabbit_Death"],
++	"wolf": ["", "dog_run", "", "", ""],
++}
++const SHAPES := {"wolf": "wolf", "boar": "wild_boar", "tree": "treant", "slime": "slime"}
++
++
++# Aling model ang bagay sa mob na ito; "" = basic shape pa rin.
++static func pick(info: Dictionary) -> String:
++	if String(info.name).contains("Goblin"):
++		return "goblin"
++	var shapes := {"Wolf": "wolf", "Slime": "slime"}  # lumang mob na walang "shape"
++	return SHAPES.get(info.get("shape", ""), shapes.get(info.name, ""))
++
++
++static func make(file: String) -> Node3D:
++	var root := Node3D.new()
++	var holder := Node3D.new()  # dito ang laki ng tier
++	root.add_child(holder)
++	var body: Node3D = load(DIR % file).instantiate()
++	var low := INF
++	var high := -INF
++	var skeletons := body.find_children("*", "Skeleton3D", true, false)
++	if skeletons:  # sa buto sumusukat: iba ang unit ng skinned mesh
++		var skeleton: Skeleton3D = skeletons[0]
++		var xform := skeleton.transform
++		var parent := skeleton.get_parent()
++		while parent != body:
++			xform = (parent as Node3D).transform * xform
++			parent = parent.get_parent()
++		xform = body.transform * xform
++		for bone in skeleton.get_bone_count():
++			var y: float = (xform * skeleton.get_bone_global_rest(bone).origin).y
++			low = minf(low, y)
++			high = maxf(high, y)
++	else:
++		var box: AABB = load("res://scripts/models.gd").bounds(body, body.transform)
++		low = box.position.y
++		high = box.end.y
++	var size := HEIGHT / maxf(high - low, 0.001)
++	var fit := Node3D.new()
++	fit.scale = Vector3.ONE * size
++	fit.position.y = -low * size
++	fit.add_child(body)
++	holder.add_child(fit)
++	root.set_meta("glb", true)
++	var players := body.find_children("*", "AnimationPlayer", true, false)
++	if players and CLIPS.has(file):
++		var anim: AnimationPlayer = players[0]
++		var clips := {}
++		var keys := ["idle", "run", "attack", "hit", "death"]
++		for i in keys.size():
++			var clip: String = CLIPS[file][i]
++			clips[keys[i]] = clip if anim.has_animation(clip) else ""
++			if i < 2 and clips[keys[i]] != "":
++				anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
++		root.set_meta("anim", anim)
++		root.set_meta("clips", clips)
++		root.set_meta("attack", clips.attack)
++	return root
+diff --git a/scripts/bosses.gd b/scripts/bosses.gd
+index a95cc7b..ce252d7 100644
+--- a/scripts/bosses.gd
++++ b/scripts/bosses.gd
+@@ -6,6 +6,7 @@ extends RefCounted
+ 
+ const Boss := preload("res://scripts/boss.gd")
+ const Mob := preload("res://scripts/mobs/mob.gd")
++const BossModel := preload("res://scripts/boss_model.gd")
+ const MobRoster := preload("res://scripts/mob_roster.gd")
+ const WorldData := preload("res://scripts/world_data.gd")
+ const Loot := preload("res://scripts/loot.gd")
+@@ -159,6 +160,8 @@ func _show(boss: Dictionary) -> void:
+ 		"reach": 1.0 + tier.size * 0.4, "cooldown": 1.6}, true)
+ 	if boss.tier == ELEMENTAL:  # golem na kakulay ng elemento, magic ang atake
+ 		info.merge({"shape": "golem", "color": element()[1], "tint": element()[1], "magic": true}, true)
++	elif BossModel.pick(source) != "":
++		info.glb = BossModel.pick(source)
+ 	var first := WorldData.continent_level(battle.continent)
+ 	var level: int = WorldData.continent_last_level(battle.continent) if tier.level < 0 else first + tier.level
+ 	var unit := Boss.new()
+@@ -167,7 +170,7 @@ func _show(boss: Dictionary) -> void:
+ 	unit.spawn(battle, boss.pos, level, 1.0)
+ 	unit.set_meta("tier", boss.tier)
+ 	# Sa loob na node ang laki para hindi mabura ng flinch.
+-	if not unit.model.has_meta("anim") and unit.model.get_child_count() > 0:
++	if (unit.model.has_meta("glb") or not unit.model.has_meta("anim")) and unit.model.get_child_count() > 0:
+ 		unit.model.get_child(0).scale = Vector3.ONE * tier.size
+ 	boss.unit = unit
+ 	battle._popup(battle.hero.position, "%s is near: %s!" % [tier.title, info.name], tier.color)
+diff --git a/scripts/models.gd b/scripts/models.gd
+index f0e1e18..7fc4e1b 100644
+--- a/scripts/models.gd
++++ b/scripts/models.gd
+@@ -259,6 +259,8 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
+ 
+ # look = {"female": bool, "style": int, "color": int}
+ static func make(id: String, look := {}) -> Node3D:
++	if look.has("glb"):
++		return load("res://scripts/boss_model.gd").make(look.glb)
+ 	if look.has("shape"):
+ 		return creature(look)
+ 	if HeroData.HEROES.has(id):
+diff --git a/scripts/pet.gd b/scripts/pet.gd
+index f599071..7483318 100644
+--- a/scripts/pet.gd
++++ b/scripts/pet.gd
+@@ -149,7 +149,7 @@ func title() -> String:
+ # Palitan ang anyo ayon sa na-tame na mob.
+ func set_form(mob: Dictionary) -> void:
+ 	form = {}
+-	for key in ["name", "shape", "color", "tint"]:
++	for key in ["name", "shape", "color", "tint", "glb"]:
+ 		if mob.has(key):
+ 			form[key] = mob[key]
+ 	if form.has("shape"):
+diff --git a/scripts/unit.gd b/scripts/unit.gd
+index 4f5752d..3a419bd 100644
+--- a/scripts/unit.gd
++++ b/scripts/unit.gd
+@@ -19,6 +19,7 @@ var sp := 100.0
+ var sp_bar := ProgressBar.new()  # anak ng bar, kaya sabay silang gumagalaw at nabubura
+ var anim: AnimationPlayer  # null kung basic shapes ang model
+ var down := false
++var clips := {"idle": "Idle_4", "run": "Running", "hit": "Hit_Reaction_1", "death": "Fall_Dead_from_Abdominal_Injury"}
+ var last := Vector3.INF
+ 
+ 
+@@ -35,6 +36,7 @@ func setup(id: String, health: float, attack: float, look := {}) -> void:
+ 	add_child(shape)
+ 	if model.has_meta("anim"):
+ 		anim = model.get_meta("anim")
++		clips = model.get_meta("clips", clips)
+ 	max_hp = health
+ 	hp = health
+ 	atk = attack
+@@ -99,9 +101,13 @@ func _process(_delta: float) -> void:
+ 		return
+ 	if moved:
+ 		if anim.current_animation != model.get_meta("attack"):  # tapusin muna ang atake
+-			anim.play("Running")
+-	elif anim.current_animation in ["", "Running"]:
+-		anim.play("Idle_4")
++			if clips.run != "":
++				anim.play(clips.run)
++	elif anim.current_animation in ["", clips.run]:
++		if clips.idle != "":
++			anim.play(clips.idle)
++		elif anim.is_playing() and anim.current_animation == clips.run:
++			anim.stop()
+ 
+ 
+ func attack() -> void:
+@@ -111,7 +117,7 @@ func attack() -> void:
+ 
+ 
+ func cast() -> void:
+-	if anim:
++	if anim and model.get_meta("attack") != "":
+ 		attack()
+ 	else:
+ 		flinch()
+@@ -135,7 +141,7 @@ func revive() -> void:
+ 
+ 
+ func lunge(distance: float) -> void:
+-	if anim:
++	if anim and model.get_meta("attack") != "":
+ 		attack()
+ 		return
+ 	var forward := Vector3(sin(model.rotation.y), 0, cos(model.rotation.y))
+@@ -144,10 +150,22 @@ func lunge(distance: float) -> void:
+ 	tween.tween_property(model, "position", Vector3.ZERO, 0.15)
+ 
+ 
+-func flinch() -> void:
++# Pagkamatay ng boss: death clip kung meron, kung wala ay tutumba. Ibinabalik kung ilang segundo.
++func die() -> float:
++	down = true
++	if anim and clips.death != "":
++		anim.play(clips.death, -1, 1.3)
++		return anim.get_animation(clips.death).length / 1.3
+ 	if anim:
++		anim.stop()
++	model.create_tween().tween_property(model, "rotation:z", PI / 2, 0.5)
++	return 0.8
++
++
++func flinch() -> void:
++	if anim and clips.hit != "":
+ 		if anim.current_animation != model.get_meta("attack"):
+-			anim.play("Hit_Reaction_1", -1, 2.0)
++			anim.play(clips.hit, -1, 2.0)
+ 		return
+ 	model.scale = Vector3(1.3, 0.7, 1.3)
+ 	model.create_tween().tween_property(model, "scale", Vector3.ONE, 0.2)
+-- 
+2.43.0
+

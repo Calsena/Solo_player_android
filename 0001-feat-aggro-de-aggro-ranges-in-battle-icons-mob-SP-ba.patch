@@ -1,0 +1,1634 @@
+From dd4563c835b5549001d2018bb4c46cc9075a0948 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 09:19:31 +0000
+Subject: [PATCH] feat: aggro/de-aggro ranges, in-battle icons, mob SP bars,
+ boss pet/elemental drops, mob bob fallback
+
+---
+ assets/ui/in_battle.png                    | Bin 0 -> 9581 bytes
+ assets/ui/out_of_battle.png                | Bin 0 -> 12946 bytes
+ scripts/battle.gd                          |  49 +++++++++++++++++-
+ scripts/boss_drop.gd                       |  55 +++++++++++++++++++++
+ scripts/mobs/desert/bandit.gd              |   2 +-
+ scripts/mobs/desert/cactus_imp.gd          |   2 +-
+ scripts/mobs/desert/desert_wolf.gd         |   2 +-
+ scripts/mobs/desert/mummy.gd               |   2 +-
+ scripts/mobs/desert/sand_lizard.gd         |   2 +-
+ scripts/mobs/desert/sand_slime.gd          |   2 +-
+ scripts/mobs/desert/scorpion.gd            |   2 +-
+ scripts/mobs/desert/scorpion_king.gd       |   2 +-
+ scripts/mobs/desert/vulture.gd             |   2 +-
+ scripts/mobs/earth/bee.gd                  |   2 +-
+ scripts/mobs/earth/goblin.gd               |   2 +-
+ scripts/mobs/earth/green_rat.gd            |   2 +-
+ scripts/mobs/earth/king_slime.gd           |   2 +-
+ scripts/mobs/earth/treant.gd               |   2 +-
+ scripts/mobs/earth/wild_boar.gd            |   2 +-
+ scripts/mobs/mob.gd                        |  18 +++++++
+ scripts/mobs/mushroom.gd                   |   2 +-
+ scripts/mobs/night_forest/dark_boar.gd     |   2 +-
+ scripts/mobs/night_forest/dire_wolf.gd     |   2 +-
+ scripts/mobs/night_forest/elder_treant.gd  |   2 +-
+ scripts/mobs/night_forest/forest_wraith.gd |   2 +-
+ scripts/mobs/night_forest/giant_moth.gd    |   2 +-
+ scripts/mobs/night_forest/glow_shroom.gd   |   2 +-
+ scripts/mobs/night_forest/night_rat.gd     |   2 +-
+ scripts/mobs/night_forest/night_stalker.gd |   2 +-
+ scripts/mobs/night_forest/shadow_slime.gd  |   2 +-
+ scripts/mobs/sky/cloud_slime.gd            |   2 +-
+ scripts/mobs/sky/harpy.gd                  |   2 +-
+ scripts/mobs/sky/puff_shroom.gd            |   2 +-
+ scripts/mobs/sky/ram_beast.gd              |   2 +-
+ scripts/mobs/sky/sky_hare.gd               |   2 +-
+ scripts/mobs/sky/sky_raider.gd             |   2 +-
+ scripts/mobs/sky/stone_sentinel.gd         |   2 +-
+ scripts/mobs/sky/storm_wolf.gd             |   2 +-
+ scripts/mobs/sky/thunder_roc.gd            |   2 +-
+ scripts/mobs/slime.gd                      |   2 +-
+ scripts/mobs/snow/frost_goblin.gd          |   2 +-
+ scripts/mobs/snow/frost_shroom.gd          |   2 +-
+ scripts/mobs/snow/ice_bat.gd               |   2 +-
+ scripts/mobs/snow/ice_golem.gd             |   2 +-
+ scripts/mobs/snow/ice_slime.gd             |   2 +-
+ scripts/mobs/snow/snow_hare.gd             |   2 +-
+ scripts/mobs/snow/snow_wolf.gd             |   2 +-
+ scripts/mobs/snow/tusk_boar.gd             |   2 +-
+ scripts/mobs/snow/yeti_chief.gd            |   2 +-
+ scripts/mobs/swamp/bog_frog.gd             |   2 +-
+ scripts/mobs/swamp/bog_hound.gd            |   2 +-
+ scripts/mobs/swamp/crocodile.gd            |   2 +-
+ scripts/mobs/swamp/lizardman.gd            |   2 +-
+ scripts/mobs/swamp/mosquito.gd             |   2 +-
+ scripts/mobs/swamp/mud_slime.gd            |   2 +-
+ scripts/mobs/swamp/poison_shroom.gd        |   2 +-
+ scripts/mobs/swamp/rotten_treant.gd        |   2 +-
+ scripts/mobs/swamp/swamp_hydra.gd          |   2 +-
+ scripts/mobs/volcano/ember_shroom.gd       |   2 +-
+ scripts/mobs/volcano/fire_bat.gd           |   2 +-
+ scripts/mobs/volcano/fire_imp.gd           |   2 +-
+ scripts/mobs/volcano/fire_rat.gd           |   2 +-
+ scripts/mobs/volcano/hell_hound.gd         |   2 +-
+ scripts/mobs/volcano/lava_golem.gd         |   2 +-
+ scripts/mobs/volcano/lava_slime.gd         |   2 +-
+ scripts/mobs/volcano/magma_boar.gd         |   2 +-
+ scripts/mobs/volcano/young_drake.gd        |   2 +-
+ scripts/mobs/wolf.gd                       |   2 +-
+ scripts/pet.gd                             |   7 +++
+ scripts/unit.gd                            |  14 ++++++
+ 70 files changed, 205 insertions(+), 64 deletions(-)
+ create mode 100644 assets/ui/in_battle.png
+ create mode 100644 assets/ui/out_of_battle.png
+ create mode 100644 scripts/boss_drop.gd
+
+diff --git a/assets/ui/in_battle.png b/assets/ui/in_battle.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8de36aa260fdcf4ebb07add955df615e89fd7d58
+GIT binary patch
+literal 9581
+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
+X;(PWGSrIm*00000NkvXXu0mjf>9&Y8
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/ui/out_of_battle.png b/assets/ui/out_of_battle.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c04f5218569eb4c759499306517871b96a957811
+GIT binary patch
+literal 12946
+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
+IM6N<$f_o~TS^xk5
+
+literal 0
+HcmV?d00001
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 71a1e31..bf203d8 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -38,6 +38,9 @@ const Pet := preload("res://scripts/pet.gd")
+ const PetFrame := preload("res://scripts/pet_frame.gd")
+ const PetBag := preload("res://scripts/pet_bag.gd")
+ const Tame := preload("res://scripts/tame.gd")
++const BossDrop := preload("res://scripts/boss_drop.gd")
++const IN_BATTLE := preload("res://assets/ui/in_battle.png")
++const OUT_BATTLE := preload("res://assets/ui/out_of_battle.png")
+ 
+ # range = abot ng atake, splash = radius ng AoE
+ const STYLES := {
+@@ -78,6 +81,11 @@ var hero: Unit
+ var player_attack := PlayerAttack.new(self)
+ var hunt := Hunt.new(self)  # piniling uri ng mob
+ var pet := Pet.new()
++var elemental := Pet.new()
++var boss_drop := BossDrop.new()
++var battle_icon := Sprite3D.new()
++var fighting := false
++var calm_left := 0.0
+ var target: Unit
+ var mobs: Array[Unit] = []
+ var auto := true
+@@ -204,10 +212,23 @@ func _ready() -> void:
+ 	_tag(hero, hero_name, Color("8fe0ff"))
+ 	_apply_stats()
+ 	pet.spawn(self, hero.position)
++	elemental.load_data(save.get_value(id, "elemental", {}))
++	elemental.side = 1.2
++	if not elemental.form.is_empty():
++		elemental.spawn(self, hero.position)
++	hero.add_sp_bar()
++	battle_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
++	battle_icon.no_depth_test = true
++	battle_icon.pixel_size = 0.005
++	battle_icon.position.y = 3.0
++	battle_icon.visible = false
++	hero.add_child(battle_icon)
+ 
+ 	_build_ui()
+ 	tame.battle = self
+ 	add_child(tame)
++	boss_drop.battle = self
++	ui.add_child(boss_drop)
+ 	OfflineGain.apply(self, walked)
+ 	for i in 8:
+ 		_spawn()
+@@ -863,11 +884,17 @@ func _process(delta: float) -> void:
+ 		marker.position = move_to + Vector3(0, 0.1, 0)
+ 	sp = minf(sp + delta * derived.sp_regen, 100.0)
+ 	sp_bar.value = sp
++	hero.sp_bar.value = sp
++	for mob in mobs:
++		mob.sp = minf(mob.sp + delta * 4.0, 100.0)
++		mob.sp_bar.value = mob.sp
++	_update_battle_icon(delta)
+ 	if hero.hp > 0 and hero.hp < hero.max_hp:  # walang regen kapag patay
+ 		hero.hp = minf(hero.hp + hero.max_hp * derived.hp_regen * delta, hero.max_hp)
+ 		hero.bar.value = hero.hp
+ 		hp_bar.value = hero.hp
+ 	pet.follow(hero, delta)
++	elemental.follow(hero, delta)
+ 	for unit in mobs + [hero]:
+ 		_place_bar(unit)
+ 	save_timer += delta
+@@ -914,11 +941,26 @@ func _process(delta: float) -> void:
+ 	_hero_turn(delta)
+ 	player_attack.spirit_turn(delta)
+ 	pet.turn(self, delta)
++	elemental.turn(self, delta)
+ 	for mob in mobs:
+ 		if mob.take_turn(self, delta):
+ 			return
+ 
+ 
++# Baligtad na espada habang may galit na mob; shield nang 2 segundo pagka-de-aggro.
++func _update_battle_icon(delta: float) -> void:
++	var now := hero.hp > 0 and mobs.any(func(mob): return mob.angry)
++	if now:
++		battle_icon.texture = IN_BATTLE
++		calm_left = 0.0
++	elif fighting:
++		battle_icon.texture = OUT_BATTLE
++		calm_left = 2.0
++	fighting = now
++	calm_left -= delta
++	battle_icon.visible = now or calm_left > 0.0
++
++
+ func _hero_turn(delta: float) -> void:
+ 	hero.cooldown -= delta
+ 	if controls.skill_pressed:
+@@ -971,7 +1013,10 @@ func _popup(at: Vector3, text: String, color: Color) -> void:
+ func _reward(mob: Unit) -> void:
+ 	mobs.erase(mob)
+ 	mob.bar.queue_free()
+-	tame.offer(mob)
++	if mob.get_meta("boss"):
++		boss_drop.offer(mob)
++	else:
++		tame.offer(mob)
+ 	var tween := mob.create_tween()
+ 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
+ 	tween.tween_callback(mob.queue_free)
+@@ -1074,6 +1119,7 @@ func _gain_xp(amount: int, mob_level: int) -> int:
+ 		used = int(value) + int(randf() < fmod(value, 1.0))  # ang butal ay nagiging tsansa ng +1
+ 		xp += used
+ 		pet.gain_xp(used)  # kasabay na lumalakas ang pet
++		elemental.gain_xp(used)
+ 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
+ 		xp -= _need_xp()
+ 		level += 1
+@@ -1111,6 +1157,7 @@ func _store() -> void:
+ 	save.set_value(id, "loot", loot)
+ 	save.set_value(id, "bag_slots", bags)
+ 	save.set_value(id, "pet", pet.data())
++	save.set_value(id, "elemental", elemental.data())
+ 	# Kung naglalakad pa, itala ang pupuntahan at oras para matuloy kahit isara ang app.
+ 	var walking := hero != null and not new_area and move_to != Vector3.INF
+ 	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)
+diff --git a/scripts/boss_drop.gd b/scripts/boss_drop.gd
+new file mode 100644
+index 0000000..918933d
+--- /dev/null
++++ b/scripts/boss_drop.gd
+@@ -0,0 +1,55 @@
++# FILE: boss_drop.gd
++# PURPOSE: Drop ng boss bilang pet o elemental: rarity roll at mga button.
++extends VBoxContainer
++
++const Mob := preload("res://scripts/mobs/mob.gd")
++const HudStyle := preload("res://scripts/hud_style.gd")
++# [rarity, tsansa, bahagi ng stats]; ang natitirang 80% = walang drop
++const TIERS := [["Rare", 0.01, 1.0], ["Common", 0.05, 0.5], ["Uncommon", 0.14, 0.1]]
++
++var battle: Node
++var found := {}
++var ratio := 1.0
++var label := Label.new()
++
++
++func _ready() -> void:
++	set_anchors_preset(Control.PRESET_CENTER)
++	offset_left = -170
++	offset_right = 170
++	theme = HudStyle.theme()
++	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	add_child(label)
++	for choice in [["Set as Pet", _use.bind(false)], ["Set as Elemental", _use.bind(true)], ["Discard", hide]]:
++		var button := Button.new()
++		button.text = choice[0]
++		button.focus_mode = Control.FOCUS_NONE
++		button.custom_minimum_size.y = 56
++		button.pressed.connect(choice[1])
++		add_child(button)
++	hide()
++
++
++func offer(mob: Node) -> void:
++	var roll := randf()
++	for tier in TIERS:
++		roll -= tier[1]
++		if roll < 0.0:
++			ratio = tier[2]
++			found = mob.data.duplicate()
++			found.merge({"level": mob.get_meta("level"), "hp": mob.max_hp, "atk": mob.atk, "pdef": mob.pdef, "mdef": mob.mdef, "magic": Mob.is_magic(mob.data), "guard": 0.0}, true)
++			label.text = "%s drop: %s Lv %d" % [tier[0], found.name, found.level]
++			show()
++			return
++
++
++func _use(as_elemental: bool) -> void:
++	if battle.cinema:
++		return
++	var pet: RefCounted = battle.elemental if as_elemental else battle.pet
++	pet.set_form(found)
++	pet.scale_stats(ratio)
++	if not pet.node:
++		pet.spawn(battle, battle.hero.position)
++	hide()
++	battle._store()
+diff --git a/scripts/mobs/desert/bandit.gd b/scripts/mobs/desert/bandit.gd
+index 95fbf24..123ba73 100644
+--- a/scripts/mobs/desert/bandit.gd
++++ b/scripts/mobs/desert/bandit.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/cactus_imp.gd b/scripts/mobs/desert/cactus_imp.gd
+index cbfc615..950bedd 100644
+--- a/scripts/mobs/desert/cactus_imp.gd
++++ b/scripts/mobs/desert/cactus_imp.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/desert_wolf.gd b/scripts/mobs/desert/desert_wolf.gd
+index 6661527..1da7024 100644
+--- a/scripts/mobs/desert/desert_wolf.gd
++++ b/scripts/mobs/desert/desert_wolf.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/mummy.gd b/scripts/mobs/desert/mummy.gd
+index 668ea89..ca6e7a0 100644
+--- a/scripts/mobs/desert/mummy.gd
++++ b/scripts/mobs/desert/mummy.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/sand_lizard.gd b/scripts/mobs/desert/sand_lizard.gd
+index a3a0802..412f8b3 100644
+--- a/scripts/mobs/desert/sand_lizard.gd
++++ b/scripts/mobs/desert/sand_lizard.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/sand_slime.gd b/scripts/mobs/desert/sand_slime.gd
+index 8dbb4aa..5bd2c7f 100644
+--- a/scripts/mobs/desert/sand_slime.gd
++++ b/scripts/mobs/desert/sand_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/scorpion.gd b/scripts/mobs/desert/scorpion.gd
+index 89561a4..a24589f 100644
+--- a/scripts/mobs/desert/scorpion.gd
++++ b/scripts/mobs/desert/scorpion.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/scorpion_king.gd b/scripts/mobs/desert/scorpion_king.gd
+index 08c0c8d..fa433cd 100644
+--- a/scripts/mobs/desert/scorpion_king.gd
++++ b/scripts/mobs/desert/scorpion_king.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/desert/vulture.gd b/scripts/mobs/desert/vulture.gd
+index befee18..b77ff0f 100644
+--- a/scripts/mobs/desert/vulture.gd
++++ b/scripts/mobs/desert/vulture.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/earth/bee.gd b/scripts/mobs/earth/bee.gd
+index 959a4aa..c2fb128 100644
+--- a/scripts/mobs/earth/bee.gd
++++ b/scripts/mobs/earth/bee.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/earth/goblin.gd b/scripts/mobs/earth/goblin.gd
+index 98537e3..f896207 100644
+--- a/scripts/mobs/earth/goblin.gd
++++ b/scripts/mobs/earth/goblin.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/earth/green_rat.gd b/scripts/mobs/earth/green_rat.gd
+index 9daa328..063c022 100644
+--- a/scripts/mobs/earth/green_rat.gd
++++ b/scripts/mobs/earth/green_rat.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/earth/king_slime.gd b/scripts/mobs/earth/king_slime.gd
+index 22d72f5..2a82e15 100644
+--- a/scripts/mobs/earth/king_slime.gd
++++ b/scripts/mobs/earth/king_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/earth/treant.gd b/scripts/mobs/earth/treant.gd
+index adc2c4b..434fe6d 100644
+--- a/scripts/mobs/earth/treant.gd
++++ b/scripts/mobs/earth/treant.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/earth/wild_boar.gd b/scripts/mobs/earth/wild_boar.gd
+index 1a0b580..d0f424d 100644
+--- a/scripts/mobs/earth/wild_boar.gd
++++ b/scripts/mobs/earth/wild_boar.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/mob.gd b/scripts/mobs/mob.gd
+index 2c65716..d4ecfde 100644
+--- a/scripts/mobs/mob.gd
++++ b/scripts/mobs/mob.gd
+@@ -70,6 +70,7 @@ func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
+ 	set_meta("sprite", data.sprite)
+ 	set_meta("tint", data.get("tint", Color.WHITE))
+ 	set_meta("boss", data.get("boss", false))
++	add_sp_bar()
+ 	position = at
+ 	battle._add_unit(self)
+ 	face(battle.hero.position)
+@@ -82,6 +83,8 @@ func take_turn(battle: Node, delta: float) -> bool:
+ 	if Graveyard.inside(battle, battle.hero.position):  # ligtas ang hero sa graveyard
+ 		angry = false
+ 		return false
++	if angry and not near(battle, data.get("deaggro", 12.0)):
++		angry = false
+ 	if not angry:
+ 		if not wants_aggro(battle):
+ 			return false
+@@ -101,6 +104,21 @@ func take_turn(battle: Node, delta: float) -> bool:
+ 	return false
+ 
+ 
++# Pang-idle at takbo ng mob na walang animation clip: umaalon ang katawan.
++var bob := 0.0
++
++
++func _process(delta: float) -> void:
++	var moving := last != Vector3.INF and position.distance_to(last) > 0.001
++	super(delta)
++	if anim:
++		return
++	last = position
++	if model.get_child_count() == 1 and not down:
++		bob += delta * (12.0 if moving else 3.0)
++		(model.get_child(0) as Node3D).position.y = absf(sin(bob)) * (0.15 if moving else 0.04)
++
++
+ # Nasa loob ba ng "radius" metro ang hero? Zero = hindi kailanman.
+ func near(battle: Node, radius: float) -> bool:
+ 	return position.distance_to(battle.hero.position) < radius
+diff --git a/scripts/mobs/mushroom.gd b/scripts/mobs/mushroom.gd
+index cf54512..807ea79 100644
+--- a/scripts/mobs/mushroom.gd
++++ b/scripts/mobs/mushroom.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/dark_boar.gd b/scripts/mobs/night_forest/dark_boar.gd
+index 41e8246..5a39d1b 100644
+--- a/scripts/mobs/night_forest/dark_boar.gd
++++ b/scripts/mobs/night_forest/dark_boar.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/dire_wolf.gd b/scripts/mobs/night_forest/dire_wolf.gd
+index 64b046a..498c5bc 100644
+--- a/scripts/mobs/night_forest/dire_wolf.gd
++++ b/scripts/mobs/night_forest/dire_wolf.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/elder_treant.gd b/scripts/mobs/night_forest/elder_treant.gd
+index 9a1242e..a3f5c7e 100644
+--- a/scripts/mobs/night_forest/elder_treant.gd
++++ b/scripts/mobs/night_forest/elder_treant.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/forest_wraith.gd b/scripts/mobs/night_forest/forest_wraith.gd
+index 96cedc1..cc3eac6 100644
+--- a/scripts/mobs/night_forest/forest_wraith.gd
++++ b/scripts/mobs/night_forest/forest_wraith.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/giant_moth.gd b/scripts/mobs/night_forest/giant_moth.gd
+index 793a4f0..e49e86c 100644
+--- a/scripts/mobs/night_forest/giant_moth.gd
++++ b/scripts/mobs/night_forest/giant_moth.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/glow_shroom.gd b/scripts/mobs/night_forest/glow_shroom.gd
+index f061d49..2400da0 100644
+--- a/scripts/mobs/night_forest/glow_shroom.gd
++++ b/scripts/mobs/night_forest/glow_shroom.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/night_rat.gd b/scripts/mobs/night_forest/night_rat.gd
+index f34c7d2..cc8946c 100644
+--- a/scripts/mobs/night_forest/night_rat.gd
++++ b/scripts/mobs/night_forest/night_rat.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/night_stalker.gd b/scripts/mobs/night_forest/night_stalker.gd
+index 9fdc959..9917c3b 100644
+--- a/scripts/mobs/night_forest/night_stalker.gd
++++ b/scripts/mobs/night_forest/night_stalker.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/night_forest/shadow_slime.gd b/scripts/mobs/night_forest/shadow_slime.gd
+index 381aaa6..7dcd287 100644
+--- a/scripts/mobs/night_forest/shadow_slime.gd
++++ b/scripts/mobs/night_forest/shadow_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/cloud_slime.gd b/scripts/mobs/sky/cloud_slime.gd
+index 9d32b3a..b0201df 100644
+--- a/scripts/mobs/sky/cloud_slime.gd
++++ b/scripts/mobs/sky/cloud_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/harpy.gd b/scripts/mobs/sky/harpy.gd
+index c51bb31..170b40f 100644
+--- a/scripts/mobs/sky/harpy.gd
++++ b/scripts/mobs/sky/harpy.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/puff_shroom.gd b/scripts/mobs/sky/puff_shroom.gd
+index 3f9a4b7..b82deb9 100644
+--- a/scripts/mobs/sky/puff_shroom.gd
++++ b/scripts/mobs/sky/puff_shroom.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/ram_beast.gd b/scripts/mobs/sky/ram_beast.gd
+index b197eaf..2bce1d7 100644
+--- a/scripts/mobs/sky/ram_beast.gd
++++ b/scripts/mobs/sky/ram_beast.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/sky_hare.gd b/scripts/mobs/sky/sky_hare.gd
+index 37061b7..c472ea9 100644
+--- a/scripts/mobs/sky/sky_hare.gd
++++ b/scripts/mobs/sky/sky_hare.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/sky_raider.gd b/scripts/mobs/sky/sky_raider.gd
+index 0a2648d..2be93c0 100644
+--- a/scripts/mobs/sky/sky_raider.gd
++++ b/scripts/mobs/sky/sky_raider.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/stone_sentinel.gd b/scripts/mobs/sky/stone_sentinel.gd
+index c68542c..a7864eb 100644
+--- a/scripts/mobs/sky/stone_sentinel.gd
++++ b/scripts/mobs/sky/stone_sentinel.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/storm_wolf.gd b/scripts/mobs/sky/storm_wolf.gd
+index b08df06..95ce9e4 100644
+--- a/scripts/mobs/sky/storm_wolf.gd
++++ b/scripts/mobs/sky/storm_wolf.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/sky/thunder_roc.gd b/scripts/mobs/sky/thunder_roc.gd
+index 06b8791..4469fe3 100644
+--- a/scripts/mobs/sky/thunder_roc.gd
++++ b/scripts/mobs/sky/thunder_roc.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/slime.gd b/scripts/mobs/slime.gd
+index 28ba299..fa11809 100644
+--- a/scripts/mobs/slime.gd
++++ b/scripts/mobs/slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/frost_goblin.gd b/scripts/mobs/snow/frost_goblin.gd
+index 6a36e2f..90001bc 100644
+--- a/scripts/mobs/snow/frost_goblin.gd
++++ b/scripts/mobs/snow/frost_goblin.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/frost_shroom.gd b/scripts/mobs/snow/frost_shroom.gd
+index f21a02e..0f14f8b 100644
+--- a/scripts/mobs/snow/frost_shroom.gd
++++ b/scripts/mobs/snow/frost_shroom.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/ice_bat.gd b/scripts/mobs/snow/ice_bat.gd
+index c886d42..80e6b2d 100644
+--- a/scripts/mobs/snow/ice_bat.gd
++++ b/scripts/mobs/snow/ice_bat.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/ice_golem.gd b/scripts/mobs/snow/ice_golem.gd
+index fbb0224..edeba06 100644
+--- a/scripts/mobs/snow/ice_golem.gd
++++ b/scripts/mobs/snow/ice_golem.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/ice_slime.gd b/scripts/mobs/snow/ice_slime.gd
+index fbf62be..fd9fec9 100644
+--- a/scripts/mobs/snow/ice_slime.gd
++++ b/scripts/mobs/snow/ice_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/snow_hare.gd b/scripts/mobs/snow/snow_hare.gd
+index 90d240f..b529d82 100644
+--- a/scripts/mobs/snow/snow_hare.gd
++++ b/scripts/mobs/snow/snow_hare.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/snow_wolf.gd b/scripts/mobs/snow/snow_wolf.gd
+index d2794b9..2b9b61e 100644
+--- a/scripts/mobs/snow/snow_wolf.gd
++++ b/scripts/mobs/snow/snow_wolf.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/tusk_boar.gd b/scripts/mobs/snow/tusk_boar.gd
+index a0e6ff0..cda4d01 100644
+--- a/scripts/mobs/snow/tusk_boar.gd
++++ b/scripts/mobs/snow/tusk_boar.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/snow/yeti_chief.gd b/scripts/mobs/snow/yeti_chief.gd
+index 3a137a6..d6609a6 100644
+--- a/scripts/mobs/snow/yeti_chief.gd
++++ b/scripts/mobs/snow/yeti_chief.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/bog_frog.gd b/scripts/mobs/swamp/bog_frog.gd
+index 6b78c48..5f24f15 100644
+--- a/scripts/mobs/swamp/bog_frog.gd
++++ b/scripts/mobs/swamp/bog_frog.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/bog_hound.gd b/scripts/mobs/swamp/bog_hound.gd
+index 01559f4..377c7d1 100644
+--- a/scripts/mobs/swamp/bog_hound.gd
++++ b/scripts/mobs/swamp/bog_hound.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/crocodile.gd b/scripts/mobs/swamp/crocodile.gd
+index 844533a..fc7afe9 100644
+--- a/scripts/mobs/swamp/crocodile.gd
++++ b/scripts/mobs/swamp/crocodile.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/lizardman.gd b/scripts/mobs/swamp/lizardman.gd
+index 16d508f..5a8790c 100644
+--- a/scripts/mobs/swamp/lizardman.gd
++++ b/scripts/mobs/swamp/lizardman.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/mosquito.gd b/scripts/mobs/swamp/mosquito.gd
+index e3edd7c..a1ab876 100644
+--- a/scripts/mobs/swamp/mosquito.gd
++++ b/scripts/mobs/swamp/mosquito.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/mud_slime.gd b/scripts/mobs/swamp/mud_slime.gd
+index 0777aec..f933256 100644
+--- a/scripts/mobs/swamp/mud_slime.gd
++++ b/scripts/mobs/swamp/mud_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/poison_shroom.gd b/scripts/mobs/swamp/poison_shroom.gd
+index ae754c3..8e0d0d6 100644
+--- a/scripts/mobs/swamp/poison_shroom.gd
++++ b/scripts/mobs/swamp/poison_shroom.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/rotten_treant.gd b/scripts/mobs/swamp/rotten_treant.gd
+index cb0ebfa..68eae41 100644
+--- a/scripts/mobs/swamp/rotten_treant.gd
++++ b/scripts/mobs/swamp/rotten_treant.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/swamp/swamp_hydra.gd b/scripts/mobs/swamp/swamp_hydra.gd
+index 9f58ca4..b714c18 100644
+--- a/scripts/mobs/swamp/swamp_hydra.gd
++++ b/scripts/mobs/swamp/swamp_hydra.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/ember_shroom.gd b/scripts/mobs/volcano/ember_shroom.gd
+index f3bca83..37650a6 100644
+--- a/scripts/mobs/volcano/ember_shroom.gd
++++ b/scripts/mobs/volcano/ember_shroom.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/fire_bat.gd b/scripts/mobs/volcano/fire_bat.gd
+index fff4a93..46e8593 100644
+--- a/scripts/mobs/volcano/fire_bat.gd
++++ b/scripts/mobs/volcano/fire_bat.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.5, "deaggro": 11.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/fire_imp.gd b/scripts/mobs/volcano/fire_imp.gd
+index 3775301..7ed90da 100644
+--- a/scripts/mobs/volcano/fire_imp.gd
++++ b/scripts/mobs/volcano/fire_imp.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 5.0, "deaggro": 10.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/fire_rat.gd b/scripts/mobs/volcano/fire_rat.gd
+index f2531ca..78793f1 100644
+--- a/scripts/mobs/volcano/fire_rat.gd
++++ b/scripts/mobs/volcano/fire_rat.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/hell_hound.gd b/scripts/mobs/volcano/hell_hound.gd
+index fa75ecd..da7848b 100644
+--- a/scripts/mobs/volcano/hell_hound.gd
++++ b/scripts/mobs/volcano/hell_hound.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/lava_golem.gd b/scripts/mobs/volcano/lava_golem.gd
+index d9ca1b3..a2a6d5b 100644
+--- a/scripts/mobs/volcano/lava_golem.gd
++++ b/scripts/mobs/volcano/lava_golem.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/lava_slime.gd b/scripts/mobs/volcano/lava_slime.gd
+index c273f72..6b04b35 100644
+--- a/scripts/mobs/volcano/lava_slime.gd
++++ b/scripts/mobs/volcano/lava_slime.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.0,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 3.0, "deaggro": 8.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/magma_boar.gd b/scripts/mobs/volcano/magma_boar.gd
+index 2b8bcf8..abc2b6f 100644
+--- a/scripts/mobs/volcano/magma_boar.gd
++++ b/scripts/mobs/volcano/magma_boar.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.2,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 4.0, "deaggro": 9.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/volcano/young_drake.gd b/scripts/mobs/volcano/young_drake.gd
+index dc08771..e0a55b0 100644
+--- a/scripts/mobs/volcano/young_drake.gd
++++ b/scripts/mobs/volcano/young_drake.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 7.0, "deaggro": 14.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/mobs/wolf.gd b/scripts/mobs/wolf.gd
+index 65bb13e..4d5908b 100644
+--- a/scripts/mobs/wolf.gd
++++ b/scripts/mobs/wolf.gd
+@@ -11,7 +11,7 @@ const DATA := {
+ 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
+ 	"hp": 40.0, "atk": 4.0, "exp": 1.0, "gold": 1.0, "mult": 1.1,
+ 	# Kilos
+-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
++	"aggro": 6.0, "deaggro": 12.0,  # metro: lulusob / titigil
+ 	"speed": 1.2,  # metro bawat segundo
+ 	"reach": 1.1,  # abot ng atake, metro
+ 	"cooldown": 1.5,  # segundo sa pagitan ng atake
+diff --git a/scripts/pet.gd b/scripts/pet.gd
+index f60c694..4c0c1c6 100644
+--- a/scripts/pet.gd
++++ b/scripts/pet.gd
+@@ -81,6 +81,13 @@ func _fill_stats() -> void:
+ 	form = {}  # wala na ang mob: balik Water Spirit
+ 
+ 
++# Bawas sa stats ayon sa rarity ng drop; pareho pa rin ang level.
++func scale_stats(ratio: float) -> void:
++	for key in ["hp", "atk", "pdef", "mdef", "guard"]:
++		form[key] *= ratio
++	hp = max_hp()
++
++
+ func _copy_stats(info: Dictionary, stats: Dictionary) -> void:
+ 	for key in ["level", "hp", "atk", "pdef", "mdef", "guard"]:
+ 		form[key] = stats[key]
+diff --git a/scripts/unit.gd b/scripts/unit.gd
+index e82e75b..3117b97 100644
+--- a/scripts/unit.gd
++++ b/scripts/unit.gd
+@@ -17,6 +17,8 @@ var model: Node3D
+ var bar := ProgressBar.new()
+ var anim: AnimationPlayer  # null kung basic shapes ang model
+ var down := false
++var sp := 100.0
++var sp_bar: ProgressBar
+ var last := Vector3.INF
+ 
+ 
+@@ -44,6 +46,18 @@ func setup(id: String, health: float, attack: float, look := {}) -> void:
+ 	bar.value = health
+ 
+ 
++# Manipis na SP bar sa ilalim ng HP bar; kasama nitong gumagalaw at nabubura.
++func add_sp_bar() -> void:
++	sp_bar = ProgressBar.new()
++	sp_bar.show_percentage = false
++	sp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	sp_bar.position = Vector2(0, 11)
++	sp_bar.size = Vector2(90, 6)
++	sp_bar.modulate = Color("5aa9ff")
++	sp_bar.value = sp
++	bar.add_child(sp_bar)
++
++
+ func hurt(damage: float) -> void:
+ 	hp = maxf(hp - damage, 0.0)
+ 	bar.value = hp
+-- 
+2.43.0
+

@@ -6,6 +6,7 @@ extends RefCounted
 
 const Boss := preload("res://scripts/boss.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
+const BossModel := preload("res://scripts/boss_model.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const Loot := preload("res://scripts/loot.gd")
@@ -159,6 +160,8 @@ func _show(boss: Dictionary) -> void:
 		"reach": 1.0 + tier.size * 0.4, "cooldown": 1.6}, true)
 	if boss.tier == ELEMENTAL:  # golem na kakulay ng elemento, magic ang atake
 		info.merge({"shape": "golem", "color": element()[1], "tint": element()[1], "magic": true}, true)
+	elif BossModel.pick(source) != "":
+		info.glb = BossModel.pick(source)
 	var first := WorldData.continent_level(battle.continent)
 	var level: int = WorldData.continent_last_level(battle.continent) if tier.level < 0 else first + tier.level
 	var unit := Boss.new()
@@ -167,7 +170,7 @@ func _show(boss: Dictionary) -> void:
 	unit.spawn(battle, boss.pos, level, 1.0)
 	unit.set_meta("tier", boss.tier)
 	# Sa loob na node ang laki para hindi mabura ng flinch.
-	if not unit.model.has_meta("anim") and unit.model.get_child_count() > 0:
+	if (unit.model.has_meta("glb") or not unit.model.has_meta("anim")) and unit.model.get_child_count() > 0:
 		unit.model.get_child(0).scale = Vector3.ONE * tier.size
 	boss.unit = unit
 	battle._popup(battle.hero.position, "%s is near: %s!" % [tier.title, info.name], tier.color)

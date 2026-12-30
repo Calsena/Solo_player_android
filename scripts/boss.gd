@@ -24,6 +24,20 @@ func take_turn(battle: Node, delta: float) -> bool:
 	return false
 
 
+# Alon sa idle at takbo ng GLB na walang animation.
+var bob := 0.0
+
+
+func _process(delta: float) -> void:
+	var moving := last != Vector3.INF and position.distance_to(last) > 0.001
+	super(delta)
+	if anim or down or not model.has_meta("glb"):
+		return
+	last = position
+	bob += delta * (10.0 if moving else 2.5)
+	(model.get_child(0) as Node3D).position.y = absf(sin(bob)) * (0.3 if moving else 0.08)
+
+
 # Nakatakas ang hero: tigil ang habol, at hindi rin siya babalik nang kusa sa boss.
 func give_up(battle: Node) -> void:
 	super(battle)

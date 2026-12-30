@@ -1014,6 +1014,8 @@ func _reward(mob: Unit) -> void:
 		add_child(clock_node)
 		respawns.append({"clock": clock_node, "left": MOB_RESPAWN, "script": mob.get_script(), "data": mob.data, "level": mob.get_meta("level")})
 	var tween := mob.create_tween()
+	if mob.has_meta("tier"):  # boss: ipakita muna ang pagkamatay
+		tween.tween_interval(mob.die())
 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.tween_callback(mob.queue_free)
 	_drop_loot(mob)
