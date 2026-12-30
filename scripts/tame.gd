@@ -1,13 +1,15 @@
 # FILE: tame.gd
 # PURPOSE: Tame button pagkapatay ng mob, at summoning ritual (libro, pedestal, zoom, subtitle).
 # DEPENDS: battle.gd, pet.gd, models.gd, hud_style.gd, summon_anim.gd
-# VERSION: v5 | 2026-12-30 | summoning animation at maliit na libro, glow ng pedestal, kopya ng stats, mas malaking pedestal, camera zoom, English subtitle
+# VERSION: v6 | 2026-12-30 | summon_book.glb, summoning animation at maliit na libro, glow ng pedestal, kopya ng stats, mas malaking pedestal, camera zoom, English subtitle
 extends Node
 
 const Models := preload("res://scripts/models.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const SummonAnim := preload("res://scripts/summon_anim.gd")
 const BOOK_SIZE := 0.7  # maliit na libro
+const BOOK_PATH := "res://assets/ritual/summon_book.glb"
+const BOOK_WIDTH := 0.55  # bago paliitin ng BOOK_SIZE
 const Mob := preload("res://scripts/mobs/mob.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const GLOW_OK := Color("5fe8ff")
@@ -145,10 +147,11 @@ func _ritual() -> void:
 		draw.tween_property(book, "position", hero.position + forward * 0.5 + Vector3(0, 1.05, 0), 0.5)
 		draw.parallel().tween_property(book, "scale", Vector3.ONE * BOOK_SIZE, 0.5)
 	await draw.finished
-	var open := create_tween().set_parallel()
-	for i in 2:
-		open.tween_property(book.get_child(i), "rotation:z", 0.25 if i == 0 else -0.25, 0.4)
-	await open.finished
+	if not book.has_meta("model"):  # nakabukas na ang model; ang pansamantalang libro lang ang bumubuka
+		var open := create_tween().set_parallel()
+		for i in 2:
+			open.tween_property(book.get_child(i), "rotation:z", 0.25 if i == 0 else -0.25, 0.4)
+		await open.finished
 
 	# Pedestal ng ritwal at pagbigkas.
 	# Aangat ang pedestal sa ilalim ng napatay, at sasampa dito ang kaluluwa.
@@ -253,9 +256,23 @@ func _glow(stone: Node3D, color: Color, fade: bool) -> void:
 		tween.tween_property(material, "emission_energy_multiplier", 0.0, 0.5)
 
 
-# Dalawang pabalat na may pahina; bumubuka sa gitna.
+# Ang summon_book.glb; kung wala, dalawang pabalat na may pahina na bumubuka sa gitna.
 func _book() -> Node3D:
 	var root := Node3D.new()
+	if ResourceLoader.exists(BOOK_PATH):
+		var mesh: Node3D = load(BOOK_PATH).instantiate()
+		var area := Models.bounds(mesh, mesh.transform)
+		var size := BOOK_WIDTH / maxf(area.size.x, 0.001)
+		var holder := Node3D.new()
+		holder.scale = Vector3.ONE * size
+		mesh.position -= area.get_center()
+		holder.add_child(mesh)
+		var tilt := Node3D.new()
+		tilt.rotation = Vector3(0.35, PI, 0)  # ibaba ng pahina sa hero, nakahilig para mabasa
+		tilt.add_child(holder)
+		root.add_child(tilt)
+		root.set_meta("model", true)
+		return root
 	for side in [-1.0, 1.0]:
 		var half := Node3D.new()
 		Models.part(half, Models.box(Vector3(0.22, 0.04, 0.32)), Color("5a2f6e"), Vector3(side * 0.11, 0, 0))
