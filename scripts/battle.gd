@@ -112,6 +112,7 @@ var camera: Camera3D
 var zoom := 100
 var pet_follow := false  # Pet Follow: sumunod lang, huwag umatake
 var pet_skill_auto := [false, false]  # AUTO ng active skill sa slot 7 at 8
+var player_skill_auto := []  # AUTO ng 30 player slot (3 tab x 10), naka-ON sa simula
 var view_radius := 300  # metro: abot ng mob sa laban, minimap, listahan, at map
 var quality := 2  # index sa QUALITY_NAMES
 var sun: DirectionalLight3D
@@ -166,6 +167,10 @@ func _ready() -> void:
 	pet_protect = save.get_value("settings", "pet_protect", true)
 	pet_follow = save.get_value("settings", "pet_follow", false)
 	pet_skill_auto = save.get_value("settings", "pet_skill_auto", [false, false]).duplicate()
+	var all_on := []
+	all_on.resize(PlayerSkills.SLOTS * PlayerSkills.TABS)
+	all_on.fill(true)
+	player_skill_auto = save.get_value("settings", "player_skill_auto", all_on).duplicate()
 	defend = save.get_value("settings", "defend", true)
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	hunt.kind = save.get_value("player", "hunt", "")
@@ -1331,6 +1336,7 @@ func _store() -> void:
 	save.set_value("settings", "pet_protect", pet_protect)
 	save.set_value("settings", "pet_follow", pet_follow)
 	save.set_value("settings", "pet_skill_auto", pet_skill_auto.duplicate())
+	save.set_value("settings", "player_skill_auto", player_skill_auto.duplicate())
 	save.set_value("settings", "defend", defend)
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))

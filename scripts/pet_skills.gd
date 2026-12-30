@@ -2,7 +2,7 @@
 # PURPOSE: 8 skill slot ng pet (4 column) sa ilalim ng character frame.
 #          1 = Pet (summon), 2 = bakante, 3 = Pet Attack, 4 = Pet Follow, 5-6 = passive, 7-8 = active + AUTO.
 # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
-# VERSION: v4 | 2026-12-30 | 80% ang laki
+# VERSION: v5 | 2026-12-30 | sakop na ng card ang lahat ng slot
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -26,7 +26,7 @@ var rows: Array[Button] = []
 func _ready() -> void:
 	position = Vector2(12, TOP)
 	scale = Vector2.ONE * SCALE
-	size = Vector2(CELL * COLUMNS + GAP, (CELL + GAP) * 2 - GAP)
+	size = Vector2(CELL * COLUMNS + GAP * (COLUMNS - 1), (CELL + GAP) * 2 - GAP)
 
 
 func _process(_delta: float) -> void:

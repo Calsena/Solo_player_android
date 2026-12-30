@@ -1,28 +1,36 @@
 # FILE: player_skills.gd
-# PURPOSE: 4 skill slot ng player sa ilalim ng minimap. 1 = skill ng class, 2-4 = bakante pa.
+# PURPOSE: 3 tab x 10 skill slot ng player (5 column) sa ilalim ng View List, lahat may AUTO.
+#          Tab 1 slot 1 = skill ng class, ang iba ay bakante pa.
 # DEPENDS: battle.gd, controls.gd, hud_style.gd
-# VERSION: v1 | 2026-12-30
+# VERSION: v2 | 2026-12-30 | 10 slot, 3 tab, AUTO
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const CELL := 76.0
 const GAP := 8.0
-const SCALE := 0.8  # kapareho ng pet skills
-const TOP := 240.0  # ilalim ng minimap at ng pamagat
+const SCALE := 0.9  # medyo mas malaki kaysa pet skills
+const TOP := 310.0  # ilalim ng View List at ng pamagat
+const COLUMNS := 5
+const SLOTS := 10  # bawat tab
+const TABS := 3
+const TAB_H := 26.0
+const ON := Color("2f8a4a")
 const COST := 30  # SP ng skill, gaya ng sa player_attack.gd
 const NAMES := {"acolyte": "HEAL", "summoner": "SUMMON"}  # ibang class: BLAST
 
 var battle: Node
+var tab := 0
 
 
 func _ready() -> void:
 	set_anchors_preset(PRESET_TOP_RIGHT)
-	var side := CELL * 2 + GAP
-	offset_right = -52  # nakagitna sa minimap
-	offset_left = offset_right - side
+	var width := CELL * COLUMNS + GAP * (COLUMNS - 1)
+	var height := TAB_H + GAP + CELL * 2 + GAP
+	offset_right = -12
+	offset_left = offset_right - width
 	offset_top = TOP
-	offset_bottom = TOP + side
-	pivot_offset = Vector2(side, 0)  # lumiit nang nakadikit sa kanan
+	offset_bottom = TOP + height
+	pivot_offset = Vector2(width, 0)  # lumiit nang nakadikit sa kanan
 	scale = Vector2.ONE * SCALE
 
 
@@ -32,13 +40,31 @@ func _process(_delta: float) -> void:
 
 
 func _cell(i: int) -> Rect2:
-	return Rect2(Vector2(i % 2, i / 2) * (CELL + GAP), Vector2(CELL, CELL))
+	return Rect2(Vector2(i % COLUMNS, i / COLUMNS) * (CELL + GAP) + Vector2(0, TAB_H + GAP), Vector2(CELL, CELL))
+
+
+func _tab(i: int) -> Rect2:
+	var width := (size.x - GAP * (TABS - 1)) / TABS
+	return Rect2(i * (width + GAP), 0, width, TAB_H)
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch and event.pressed and _cell(0).has_point(event.position):
-		battle.controls.skill_pressed = true  # parehong daan ng Skill button
-		accept_event()
+	if not (event is InputEventScreenTouch and event.pressed):
+		return
+	accept_event()
+	for i in TABS:
+		if _tab(i).has_point(event.position):
+			tab = i
+			return
+	for i in SLOTS:
+		if not _cell(i).has_point(event.position):
+			continue
+		if event.position.y - _cell(i).position.y > CELL - 30:  # ibabang bahagi = AUTO
+			var n := tab * SLOTS + i
+			battle.player_skill_auto[n] = not battle.player_skill_auto[n]
+			battle._store()
+		elif tab == 0 and i == 0:
+			battle.controls.skill_pressed = true
 
 
 func _draw() -> void:
@@ -50,25 +76,37 @@ func _draw() -> void:
 	draw_style_box(back, Rect2(-8, -28, size.x + 16, size.y + 36))
 	var font := HudStyle.theme().default_font
 	draw_string(font, Vector2(0, -9), "PLAYER SKILLS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("d9c08a"))
+	for i in TABS:
+		_box(_tab(i), Color("3f6fb5") if i == tab else Color("5a6072"), 8)
+		draw_string(font, _tab(i).position + Vector2(0, 18), "TAB %d" % (i + 1), HORIZONTAL_ALIGNMENT_CENTER, _tab(i).size.x, 13, Color.WHITE)
 	var wait: float = battle.controls.skill_wait
 	var ready: bool = wait <= 0 and battle.sp >= COST
-	for i in 4:
-		var style := StyleBoxFlat.new()
-		var tint := Color(0, 0, 0, 0.35) if i > 0 else Color("3f6fb5") if ready else Color("5a6072")
-		style.bg_color = tint
-		style.border_color = tint.darkened(0.45)
-		style.border_width_bottom = 6
-		style.set_corner_radius_all(14)
-		draw_style_box(style, _cell(i))
+	for i in SLOTS:
+		var skill := tab == 0 and i == 0
 		var at := _cell(i).position
-		var id := "skill" if i == 0 else "lock"
-		draw_texture_rect(HudStyle.icon(id), Rect2(at + Vector2(20, 10), Vector2(36, 36)), false, Color(1, 1, 1, 1.0 if i == 0 else 0.3))
-		if i == 0:
-			_text(at + Vector2(0, 58), NAMES.get(battle.id, "BLAST"), 13)
-			_text(at + Vector2(0, 70), "%d SP" % COST, 11)
-	if wait > 0:  # cooldown
-		draw_rect(_cell(0), Color(0, 0, 0, 0.55))
-		_text(_cell(0).position + Vector2(0, 46), str(ceili(wait)), 28)
+		_box(_cell(i), Color(0, 0, 0, 0.35) if not skill else Color("3f6fb5") if ready else Color("5a6072"), 14)
+		draw_texture_rect(HudStyle.icon("skill" if skill else "lock"), Rect2(at + Vector2(24, 3), Vector2(28, 28)), false, Color(1, 1, 1, 1.0 if skill else 0.3))
+		if skill:
+			_text(at + Vector2(0, 43), "%s %d" % [NAMES.get(battle.id, "BLAST"), COST], 11)
+		var on: bool = battle.player_skill_auto[tab * SLOTS + i]
+		var chip := Rect2(at + Vector2(6, CELL - 28), Vector2(CELL - 12, 20))
+		var style := StyleBoxFlat.new()
+		style.bg_color = ON if on else Color(0, 0, 0, 0.55)
+		style.set_corner_radius_all(8)
+		draw_style_box(style, chip)
+		draw_string(font, chip.position + Vector2(0, 15), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 13, Color.WHITE)
+	if wait > 0 and tab == 0:  # cooldown
+		draw_rect(Rect2(_cell(0).position, Vector2(CELL, CELL - 30)), Color(0, 0, 0, 0.55))
+		_text(_cell(0).position + Vector2(0, 34), str(ceili(wait)), 28)
+
+
+func _box(area: Rect2, tint: Color, radius: int) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = tint
+	style.border_color = tint.darkened(0.45)
+	style.border_width_bottom = 4
+	style.set_corner_radius_all(radius)
+	draw_style_box(style, area)
 
 
 func _text(at: Vector2, text: String, font_size: int) -> void:

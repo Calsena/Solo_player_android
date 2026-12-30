@@ -1,7 +1,7 @@
 # FILE: target_frame.gd
 # PURPOSE: Enemy frame: larawan, pangalan at HP ng tina-target, may ilang layout.
 # DEPENDS: hud_style.gd, models.gd
-# VERSION: v5 | 2026-12-30 | Boss at Side: iwas sa View List at pet skills
+# VERSION: v6 | 2026-12-30 | Side: iwas sa mas malapad na player skills
 extends VBoxContainer
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -112,8 +112,8 @@ func apply(to: int) -> void:
 	var side := style == 3
 	set_anchors_preset(PRESET_TOP_RIGHT if side else PRESET_CENTER_TOP)
 	# Classic at Card: nasa pagitan ng pet frame at Settings. Boss: sa ilalim ng mga frame.
-	offset_left = [60.0, 60.0, -190.0, -206.0][style]
-	offset_right = [300.0, 300.0, 130.0, -36.0][style]
+	offset_left = [60.0, 60.0, -190.0, -580.0][style]
+	offset_right = [300.0, 300.0, 130.0, -410.0][style]
 	offset_top = [20.0, 20.0, 180.0, 384.0][style]
 	offset_bottom = offset_top
 	title.add_theme_font_size_override("font_size", [20, 20, 26, 17][style])

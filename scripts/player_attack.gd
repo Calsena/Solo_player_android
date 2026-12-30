@@ -61,8 +61,8 @@ func turn(delta: float, stick: Vector2) -> void:
 			battle.hero.face(battle.target.position)
 			battle._walk(battle.target.position, delta)
 		return
-	# Auto Battle: kusang gumagamit ng skill; ang heal ng Acolyte ay kapag bawas na ang HP.
-	if battle.auto and battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6):
+	# AUTO ng skill slot: kusang gumagamit habang lumalaban; ang heal ng Acolyte ay kapag bawas na ang HP.
+	if battle.player_skill_auto[0] and battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
 		skill()
 		return
 	if battle.hero.cooldown > 0:
@@ -94,7 +94,7 @@ func turn(delta: float, stick: Vector2) -> void:
 
 # Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown, bawas ng CDR.
 func skill() -> void:
-	var radius := 2.5 if battle.STYLES[battle.id].range < 2.0 else 5.0
+	var radius := _radius()
 	var aim: Unit = _aim(radius)
 	if SINGLE_TARGET and not aim and not battle.id in ["acolyte", "summoner"]:
 		battle._popup(battle.hero.position, "No target", Color("9fb0c8"))
@@ -117,6 +117,10 @@ func skill() -> void:
 		if is_same(mob, aim) if SINGLE_TARGET else battle.hero.position.distance_to(mob.position) < radius:
 			battle.pet.assist(mob)
 			_hit(mob, 2.5)
+
+
+func _radius() -> float:
+	return 2.5 if battle.STYLES[battle.id].range < 2.0 else 5.0
 
 
 # Ang tina-target kung abot; kung wala, ang pinakamalapit na puwedeng tamaan.

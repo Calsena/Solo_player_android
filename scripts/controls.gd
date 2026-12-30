@@ -1,8 +1,9 @@
 extends Control
-# Joystick (kaliwa), Atake at Skill (kanan). Gumagana nang sabay ang dalawang daliri.
+# Joystick (kaliwa), Atake (kanan); ang skill ay nasa PLAYER SKILLS panel. Gumagana nang sabay ang dalawang daliri.
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const STICK_R := 110.0
+const ATTACK_R := 72.0
 
 var direction := Vector2.ZERO
 var attacking := false
@@ -28,15 +29,11 @@ func _stick() -> Vector2:
 
 
 func _attack() -> Vector2:
-	return size - Vector2(140, 140)
-
-
-func _skill() -> Vector2:
-	return size - Vector2(320, 110)
+	return size - Vector2(110, 110)
 
 
 func covers(at: Vector2) -> bool:
-	return at.distance_to(_stick()) < STICK_R * 1.6 or at.distance_to(_attack()) < 100 or at.distance_to(_skill()) < 75
+	return at.distance_to(_stick()) < STICK_R * 1.6 or at.distance_to(_attack()) < ATTACK_R
 
 
 func _input(event: InputEvent) -> void:
@@ -52,11 +49,9 @@ func _input(event: InputEvent) -> void:
 		elif event.position.distance_to(_stick()) < STICK_R * 1.6:
 			stick_finger = event.index
 			_drag(event.position)
-		elif event.position.distance_to(_attack()) < 100:
+		elif event.position.distance_to(_attack()) < ATTACK_R:
 			attack_finger = event.index
 			attacking = true
-		elif event.position.distance_to(_skill()) < 75:
-			skill_pressed = true
 	elif event is InputEventScreenDrag and event.index == stick_finger:
 		_drag(event.position)
 
@@ -74,6 +69,4 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_circle(_stick(), STICK_R, Color(0, 0, 0, 0.3))
 	draw_circle(_stick() + knob, 50, Color(1, 1, 1, 0.7))
-	HudStyle.round_button(self, _attack(), 100, Color("c0504d"), "attack", "ATTACK", attacking)
-	var usable := skill_wait <= 0
-	HudStyle.round_button(self, _skill(), 75, Color("4f81bd") if usable else Color("5a5a5a"), "skill", "SKILL" if usable else str(ceili(skill_wait)), not usable)
+	HudStyle.round_button(self, _attack(), ATTACK_R, Color("c0504d"), "attack", "ATTACK", attacking, 18)
