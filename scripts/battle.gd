@@ -41,6 +41,11 @@ const PetBag := preload("res://scripts/pet_bag.gd")
 const PetSkills := preload("res://scripts/pet_skills.gd")
 const PlayerSkills := preload("res://scripts/player_skills.gd")
 const Tame := preload("res://scripts/tame.gd")
+const Mining := preload("res://scripts/mining.gd")
+const CastleHall := preload("res://scripts/castle_hall.gd")
+const CastleMap := preload("res://scripts/castle_map.gd")
+const Gear := preload("res://scripts/gear.gd")
+const Enchant := preload("res://scripts/enchant.gd")
 const Potions := preload("res://scripts/potions.gd")
 const SlideHandle := preload("res://scripts/slide_handle.gd")
 const Skills := preload("res://scripts/skills.gd")
@@ -83,6 +88,7 @@ var chunks := {}  # Vector2i -> Node3D, palamuti na malapit lang sa hero
 var chunk_at := Vector2i.MAX
 var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
 var equip := {}  # slot -> pangalan ng gamit
+var worn := {}  # slot -> {"lv", "ref"} ng suot na gear; wala = Lv 1 +0
 var bag := []
 var loot := {}  # potions at materials mula sa chest: pangalan -> bilang
 var bags := {}  # uri ng bag -> capacity ng bawat slot
@@ -109,6 +115,7 @@ var defend := true  # kusang lalabanan ang umaatake
 var spawn_timer := 0.0
 var down_timer := 0.0
 var grave := Vector3.INF  # graveyard ng kontinente; Earth lang
+var tp_spot := Vector3.INF  # location para sa Teleport Scroll; itinatakda sa tactical map
 var cinema: Node  # cinematic ng pagbangon; null kung wala
 var focus := Vector3.INF  # puntong tinututukan ng camera sa ritwal; INF kung wala
 var save_timer := 0.0
@@ -128,10 +135,15 @@ var dragging := false
 var enemy_frame: TargetFrame  # target ng player
 var pet_target_frame: TargetFrame  # target ng pet
 var tame := Tame.new()
+var mining := Mining.new()
+var indoors := false  # nasa loob ng castle
+var hall: CastleHall
+var gate_goal := false  # papunta sa pinto ng castle
 var ui := CanvasLayer.new()
 var status := BattleStatus.new()  # icon sa itaas ng hero: nasa laban o nakalaya na
 var controls := Controls.new()
 var portrait: HudPortrait
+var points_mark := Control.new()  # "!" sa character kapag may stat points pa
 var sp := 100.0
 var sp_bar: ProgressBar
 var tapped: Unit
@@ -149,6 +161,9 @@ var move_to := Vector3.INF
 var new_area := false  # pumili ng ibang area: huwag i-save ang lumang puwesto
 var marker: MeshInstance3D
 var title: Label
+var stamina_bar: ProgressBar
+var stamina_text: Label
+var job_label := Label.new()  # job at level, katabi ng gold
 var hp_bar: ProgressBar
 var xp_bar: ProgressBar
 
@@ -198,12 +213,15 @@ func _ready() -> void:
 	hunt.kind = save.get_value("player", "hunt", "")
 	pet.load_data(save.get_value(id, "pet", {}))
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
+	worn = save.get_value(id, "worn", {}).duplicate(true)
 	bag = save.get_value(id, "bag", []).duplicate(true)
 	loot = save.get_value(id, "loot", {}).duplicate()
 	bags = save.get_value(id, "bag_slots", ItemData.starting_bags()).duplicate(true)
 	# Tinanggal na ang Golden Aura; nililinis ito sa mga lumang save.
 	equip.erase("aura")
 	bag = bag.filter(func(entry): return entry.slot != "aura")
+	mining.battle = self
+	mining.load_state()  # maaga para hindi ma-overwrite ng unang _store
 
 	camera = Camera3D.new()
 	camera.fov = 45
@@ -225,33 +243,41 @@ func _ready() -> void:
 	env.environment.ambient_light_color = Color.WHITE
 	env.environment.ambient_light_energy = 0.25
 	add_child(env)
-	if world == 0:  # mas malaki ang 33 kontinente ng Earth
+	indoors = world == 0 and WorldData.has_castle(continent) and save.get_value("player", "indoors", false)
+	if indoors:  # loob ng castle: walang mob, boss, o job site
+		half = CastleHall.HALF
+		hall = CastleHall.new()
+		hall.battle = self
+		add_child(hall)
+	elif world == 0:  # mas malaki ang 33 kontinente ng Earth
 		half = BIG_HALF
 		castle = _castle_of(continent)
-	var ground := PlaneMesh.new()
-	# Sa 5 km, maliit na piraso lang ang iginuguhit at sumusunod sa hero (nasisira ang daan kapag sobrang laki).
-	var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))
-	ground.size = (span + Vector2(10, 8)) * 2
-	floor_nodes.append(Unit.Models.part(self, ground, Color(place.ground), Vector3.ZERO))
-	for size in [Vector3(span.x * 2, 0.02, 2.5), Vector3(2.5, 0.03, span.y * 2)]:
-		floor_nodes.append(Unit.Models.part(self, Unit.Models.box(size), Color(place.path), Vector3.ZERO))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7  # pareho ang map tuwing bubuksan
-	var flowers := [[], [], []]
-	for i in (0 if half == BIG_HALF else 380 if world == 0 else 170):  # ang malaking mapa ay naka-chunk
-		var spot := Vector3(rng.randf_range(-half.x - 6, half.x + 6), 0, rng.randf_range(-half.y - 6, half.y + 6))
-		if castle.has_point(Vector2(spot.x, spot.z)):
-			continue
-		if absf(spot.x) < half.x + 1 and absf(spot.z) < half.y + 1:
-			flowers[i % 3].append(spot + Vector3(0, 0.08, 0))
-		else:
-			_prop(place.prop, Color(place.leaf), spot)
-	_flowers(self, flowers)
+	if not indoors:
+		var ground := PlaneMesh.new()
+		# Sa 5 km, maliit na piraso lang ang iginuguhit at sumusunod sa hero (nasisira ang daan kapag sobrang laki).
+		var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))
+		ground.size = (span + Vector2(10, 8)) * 2
+		floor_nodes.append(Unit.Models.part(self, ground, Color(place.ground), Vector3.ZERO))
+		for size in [Vector3(span.x * 2, 0.02, 2.5), Vector3(2.5, 0.03, span.y * 2)]:
+			floor_nodes.append(Unit.Models.part(self, Unit.Models.box(size), Color(place.path), Vector3.ZERO))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7  # pareho ang map tuwing bubuksan
+		var flowers := [[], [], []]
+		for i in (0 if half == BIG_HALF else 380 if world == 0 else 170):  # ang malaking mapa ay naka-chunk
+			var spot := Vector3(rng.randf_range(-half.x - 6, half.x + 6), 0, rng.randf_range(-half.y - 6, half.y + 6))
+			if castle.has_point(Vector2(spot.x, spot.z)):
+				continue
+			if absf(spot.x) < half.x + 1 and absf(spot.z) < half.y + 1:
+				flowers[i % 3].append(spot + Vector3(0, 0.08, 0))
+			else:
+				_prop(place.prop, Color(place.leaf), spot)
+		_flowers(self, flowers)
 	if castle.has_area():
 		_build_castle()
-	if world == 0:
+	if world == 0 and not indoors:
 		grave = Graveyard.spot(self)
 		Graveyard.build(self, grave)
+		tp_spot = save.get_value("tp", str(continent), Vector3.INF)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.3
 	ring.outer_radius = 0.42
@@ -268,8 +294,8 @@ func _ready() -> void:
 
 	hero = Unit.new()
 	hero.setup(id, 1, 1, _look())
-	hero.position = _saved_position()
-	var walked := _resume_walk()
+	hero.position = CastleHall.START if indoors else _saved_position()
+	var walked := 0 if indoors else _resume_walk()
 	camera.position = _camera_goal()  # walang habol ng camera mula sa gitna
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
@@ -279,6 +305,9 @@ func _ready() -> void:
 	_build_ui()
 	tame.battle = self
 	add_child(tame)
+	add_child(mining)
+	if indoors:
+		return
 	OfflineGain.apply(self, walked)
 	bosses.load_state()
 	for i in NEAR_MOBS:
@@ -305,6 +334,13 @@ func _build_ui() -> void:
 	portrait = HudPortrait.new()
 	row.add_child(portrait)
 	portrait.show_hero(id, _look())
+	points_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	points_mark.position = Vector2(78, 18)
+	points_mark.draw.connect(func():
+		points_mark.draw_circle(Vector2.ZERO, 15, Color.WHITE)
+		points_mark.draw_circle(Vector2.ZERO, 13, Color("e0352b"))
+		points_mark.draw_string(HudStyle.theme().default_font, Vector2(-13, 8), "!", HORIZONTAL_ALIGNMENT_CENTER, 26, 24, Color.WHITE))
+	portrait.add_child(points_mark)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size.x = 250
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -317,13 +353,25 @@ func _build_ui() -> void:
 	hp_bar = _bar(box, Color("c0504d"), 18)
 	sp_bar = _bar(box, Color("4f81bd"), 18)
 	xp_bar = _bar(box, Color("e0b341"), 18)
+	stamina_bar = _bar(box, Color("3fae6a"), 18)
 	_bar_text(hp_bar, func(): return "%d / %d" % [ceili(hp_bar.value), int(hp_bar.max_value)])
 	_bar_text(sp_bar, func(): return "%d / %d" % [int(sp_bar.value), int(sp_bar.max_value)])
 	_bar_text(xp_bar, func(): return "XP %d%%" % int(xp_bar.ratio * 100))
+	stamina_text = Label.new()
+	stamina_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stamina_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stamina_text.add_theme_font_size_override("font_size", 13)
+	_outline(stamina_text)
+	stamina_bar.add_child(stamina_text)
+	stamina_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var wallet := HBoxContainer.new()
 	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wallet.add_theme_constant_override("separation", 6)
 	box.add_child(wallet)
+	job_label.add_theme_font_size_override("font_size", 16)
+	job_label.add_theme_color_override("font_color", Color("7dff8a"))
+	_outline(job_label)
+	wallet.add_child(job_label)
 	var pet_frame := PetFrame.new()
 	pet_frame.battle = self
 	ui.add_child(pet_frame)
@@ -374,7 +422,8 @@ func _build_ui() -> void:
 	ui.add_child(potions)
 	var mob_list := MobList.new()
 	mob_list.battle = self
-	ui.add_child(mob_list)
+	if not indoors:
+		ui.add_child(mob_list)
 	enemy_frame = TargetFrame.new()
 	enemy_frame.battle = self
 	enemy_frame.apply(save.get_value("settings", "enemy_frame", 0))
@@ -623,6 +672,15 @@ func _build_castle() -> void:
 	models.part(root, models.box(Vector3(5, 5, 3.4)), stone.darkened(0.08), Vector3(0, 2.5, -1.2))
 	models.part(root, models.tube(0.0, 3.4, 2.6), roof, Vector3(0, 6.3, -1.2))
 	models.part(root, models.box(Vector3(2.2, 2.2, 0.2)), wood, Vector3(0, 1.1, 3.85))
+	var sign_text := Label3D.new()
+	sign_text.text = "CASTLE\nTap the gate to enter"
+	sign_text.font_size = 56
+	sign_text.outline_size = 14
+	sign_text.modulate = Color("ffd84a")
+	sign_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign_text.no_depth_test = true
+	sign_text.position = _gate() + Vector3(0, 3.0, -1.0)
+	add_child(sign_text)
 	models.part(root, models.tube(0.06, 0.06, 1.6), wood, Vector3(0, 8.3, -1.2))
 	models.part(root, models.box(Vector3(1.1, 0.6, 0.05)), Color("ffd84a"), Vector3(0.6, 8.7, -1.2))
 
@@ -647,14 +705,61 @@ func _prop(kind: String, color: Color, spot: Vector3, parent: Node3D = self) -> 
 		models.part(parent, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
 
 
-# Teleport Scroll: hero at pet sa loob ng safe zone ng graveyard. False kung hindi puwede.
-func teleport_home() -> bool:
+# Itinatakda o binubura (INF) ang location ng Teleport Scroll; naka-save bawat kontinente.
+func set_tp(at: Vector3) -> void:
+	tp_spot = at if at == Vector3.INF else _bounded(at)
+	save.set_value("tp", str(continent), null if tp_spot == Vector3.INF else tp_spot)
+	_store()
+
+
+# Sa harap ng pinto ng castle.
+func _gate() -> Vector3:
+	return Vector3(0, 0, castle.end.y + 1.2)
+
+
+# Nakarating na ba sa pinto? Papasok sa loob.
+func _check_gate() -> bool:
+	if not gate_goal or hero.hp <= 0:
+		return false
+	if hero.position.distance_to(_gate()) <= 1.5:
+		gate_goal = false
+		move_to = Vector3.INF
+		hero.position = _gate()  # dito lalabas
+		_flush_loot()
+		if hunt.kind != "":
+			hunt.cancel()
+		_store()
+		save.set_value("player", "indoors", true)
+		_store()
+		get_tree().reload_current_scene()
+		return true
+	elif move_to != _bounded(_gate()):  # gumalaw sa iba
+		gate_goal = false
+	return false
+
+
+func leave_castle() -> void:
+	save.set_value("player", "indoors", false)
+	# Ilang hakbang sa harap ng pinto, para hindi agad makapasok ulit sa isang pindot.
+	save.set_value("player", "pos", [world, continent, Vector3(0, 0, _castle_of(continent).end.y + 5.0)])
+	_store()
+	get_tree().reload_current_scene()
+
+
+# Teleport Scroll: hero at pet papunta sa tp_spot. False kung hindi puwede.
+func teleport() -> bool:
 	if hero.hp <= 0 or cinema:
 		return false
-	if grave == Vector3.INF:
-		_popup(hero.position, "Can't teleport here", Color("9fb0c8"))
+	if indoors:
+		_popup(hero.position, "Leave the castle first", Color("ff9a3a"))
 		return false
-	if hunt.kind != "":
+	if tp_spot == Vector3.INF:
+		_popup(hero.position, "Set a target location on the map first!", Color("ff9a3a"))
+		return false
+	if hero.position.distance_to(tp_spot) < 5.0:
+		_popup(hero.position, "You are already there", Color("9fb0c8"))
+		return false
+	if hunt.kind != "" and hunt.zone_named(continent, hunt.kind) != _zone_of(tp_spot):
 		hunt.cancel()  # para hindi agad maglakad pabalik
 	for mob in mobs:
 		if mob.angry:
@@ -663,7 +768,7 @@ func teleport_home() -> bool:
 	tapped = null
 	locked = null
 	move_to = Vector3.INF
-	hero.position = grave + Vector3(0, 0, 6)
+	hero.position = tp_spot
 	pet.node.position = hero.position + Vector3(-2, 0, 0)
 	_popup(hero.position, "Teleport!", Color("8fe0ff"))
 	return true
@@ -683,7 +788,9 @@ func _open_items() -> void:
 
 # Diretso sa mapa ng kinalalagyan; sa ibang mundo ay walang mapa ng kontinente.
 func _map_menu() -> void:
-	if world == 0:
+	if indoors:
+		_open_screen(CastleMap.new())
+	elif world == 0:
 		_area_menu(continent)
 	else:
 		_world_menu()
@@ -797,6 +904,7 @@ func _travel(to_world: int, to_continent: int) -> void:
 	hunt.leaving(to_world, to_continent)
 	save.set_value("player", "world", to_world)
 	save.set_value("player", "continent", to_continent)
+	save.set_value("player", "indoors", false)  # sa labas ng castle ang dating
 	_store()
 	get_tree().reload_current_scene()
 
@@ -817,6 +925,11 @@ func refresh_gear() -> void:
 	hero.anim = hero.model.get_meta("anim", null)
 	hero.last = Vector3.INF
 	portrait.show_hero(id, _look())
+	var hp: float = hero.hp
+	_apply_stats()
+	hero.hp = minf(hp, hero.max_hp)  # ang pagpapalit ng suot ay hindi gamot
+	hero.bar.value = hero.hp
+	_refresh()
 	_store()
 
 
@@ -869,13 +982,33 @@ func _need_xp() -> int:
 	return kills * roundi((40 + (level - 1) * 30) / 20.0)  # x XP ng karaniwang mob na kasing-level
 
 
+# Kabuuang bonus ng isang enchant sa mga suot (0 kung wala).
+func bonus(key: String) -> float:
+	return derived.get("ench", {}).get(key, 0.0)
+
+
 func _apply_stats() -> void:
 	var stats := StatData.totals(id, added)
 	derived = StatData.derive(id, added)
-	hero.max_hp = 80 + stats.VIT * 12 + level * 15
-	hero.max_hp = roundf(hero.max_hp * (1.0 + skills.bonus("hp")))  # mga passive skill
+	var extra := Gear.totals(equip, worn)  # dagdag ng mga suot
+	derived.pdef += extra.def
+	derived.mdef += extra.def
+	derived.ench = Enchant.totals(equip, worn)
+	var all := 1.0 + bonus("celestial")  # Attack, HP, at Defense
+	derived.pdef *= all + bonus("guard")
+	derived.mdef *= all + bonus("ward")
+	derived.pcrit += bonus("critical")
+	derived.mcrit += bonus("critical")
+	derived.ppen += bonus("pierce")
+	derived.mpen += bonus("pierce")
+	derived.interval = maxf(derived.interval / (1.0 + bonus("haste")), StatData.MIN_INTERVAL)
+	derived.cdr += bonus("focus")
+	derived.hp_regen *= 1.0 + bonus("recovery")
+	derived.sp_regen *= 1.0 + bonus("spirit")
+	hero.max_hp = 80 + stats.VIT * 12 + level * 15 + extra.hp
+	hero.max_hp = roundf(hero.max_hp * (1.0 + skills.bonus("hp")) * (all + bonus("vitality")))  # mga passive skill
 	hero.hp = hero.max_hp
-	hero.atk = (6 + stats[STYLES[id].stat] * 1.5 + level * 2) * (1.0 + skills.bonus("atk"))
+	hero.atk = (6 + stats[STYLES[id].stat] * 1.5 + level * 2 + extra.atk) * (1.0 + skills.bonus("atk")) * (all + bonus("power"))
 	hero.bar.max_value = hero.max_hp
 	hero.bar.value = hero.hp
 
@@ -885,6 +1018,17 @@ func add_point(stat: String) -> void:
 	if StatData.points_left(level, added) <= 0:
 		return
 	added[stat] = added.get(stat, 0) + 1
+	_stats_changed()
+
+
+# Bawas ng isang nailagay na point. Pinapatay ang Auto Add para hindi agad ibalik.
+func remove_point(stat: String) -> void:
+	if added.get(stat, 0) <= 0:
+		return
+	added[stat] -= 1
+	if added[stat] == 0:
+		added.erase(stat)
+	auto_stats = false
 	_stats_changed()
 
 
@@ -907,6 +1051,7 @@ func _stats_changed() -> void:
 
 
 func _refresh() -> void:
+	points_mark.visible = StatData.points_left(level, added) > 0
 	title.text = "%s   Lv %d %s" % [hero_name, level, HeroData.HEROES[id].name]
 	gold_text.text = str(gold)
 	diamond_text.text = str(diamonds)
@@ -1015,6 +1160,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _tap(at: Vector2) -> void:
+	gate_goal = false
+	if indoors:
+		if not hall.tap(at):
+			var floor_at: Variant = _ground(at)
+			if floor_at != null:
+				_walk_to(floor_at)
+				pan = Vector3.ZERO
+		return
 	var picked: Unit  # pinakamalapit sa daliri kapag dikit-dikit
 	var best := 60.0
 	for mob in mobs:
@@ -1024,6 +1177,13 @@ func _tap(at: Vector2) -> void:
 			picked = mob
 	if picked:
 		hunt.pick(picked)
+		pan = Vector3.ZERO
+		return
+	if mining.tap(at):
+		return
+	if castle.has_area() and at.distance_to(camera.unproject_position(_gate() + Vector3(0, 1.0, -1.2))) < 45.0:
+		_walk_to(_gate())
+		gate_goal = true
 		pan = Vector3.ZERO
 		return
 	var point: Variant = _ground(at)
@@ -1124,7 +1284,7 @@ func _notification(what: int) -> void:
 			if what != NOTIFICATION_EXIT_TREE:
 				_flush_loot()
 			_store()
-	elif what == NOTIFICATION_APPLICATION_RESUMED and hero:  # bumalik mula sa background
+	elif what == NOTIFICATION_APPLICATION_RESUMED and hero and not indoors:  # bumalik mula sa background
 		var walked := _resume_walk()
 		camera.position = _camera_goal()
 		OfflineGain.apply(self, walked)
@@ -1146,7 +1306,7 @@ func _process(delta: float) -> void:
 	for unit in mobs + [hero]:
 		_place_bar(unit)
 	_update_locks()
-	if not cinema:
+	if not cinema and not indoors:
 		var inside := Graveyard.inside(self, hero.position)
 		if inside and not at_grave:
 			pet.visit_graveyard(self)
@@ -1172,6 +1332,12 @@ func _process(delta: float) -> void:
 				mob.queue_free()
 
 	if cinema:
+		return
+	if indoors:
+		_hero_turn(delta)
+		hall.update()
+		return
+	if _check_gate():  # papasok na: tigil na ang frame na ito
 		return
 	if down_timer > 0:
 		down_timer -= delta
@@ -1249,7 +1415,7 @@ func _update_locks() -> void:
 	controls.auto_attack = auto
 	controls.auto_defend = defend
 	controls.tame_offer = tame.found if tame.offered else {}
-	controls.tame_chance = tame.CHANCE
+	controls.tame_chance = tame.CHANCE + bonus("tamer")
 	var found := [locked, pet.locked]
 	for i in 2:
 		lock_rings[i].visible = is_instance_valid(found[i])
@@ -1295,6 +1461,8 @@ func _hero_turn(delta: float) -> void:
 		if hero.position.distance_to(move_to) < (1.0 if blocked else 0.1):
 			move_to = Vector3.INF
 		return
+	if mining.busy() and stick == Vector2.ZERO and not controls.attacking:
+		return  # nagmimina: huwag kusang umalis para umatake
 	player_attack.turn(delta, stick)
 
 
@@ -1361,6 +1529,7 @@ func _drop_loot(mob: Unit) -> void:
 
 func collect(drop: Loot) -> void:
 	pending_loot.erase(drop)
+	drop.gold = roundi(drop.gold * (1.0 + bonus("fortune")))
 	gold += drop.gold
 	drop.xp = _gain_xp(drop.xp, drop.get_meta("level"))  # aktuwal na nakuhang XP
 	_popup(hero.position, "+%dg  +%d XP" % [drop.gold, drop.xp], Color("ffd84a"))
@@ -1380,6 +1549,11 @@ func collect(drop: Loot) -> void:
 		bag.append(entry)
 		line += 1
 		_popup(hero.position + Vector3(0, line * 0.5, 0), "RARE! %s" % entry.name, Color("ff7ae0"))
+	if drop.has_meta("gear"):  # extra gear para sa upgrade
+		var extra: Dictionary = drop.get_meta("gear")
+		bag.append(extra)
+		line += 1
+		_popup(hero.position + Vector3(0, line * 0.5, 0), "+1 %s" % ItemData.label(extra.name), Color("d9c08a"))
 	if drop.has_meta("tame"):  # super rare: ang boss mismo ang bagong pet
 		var form: Dictionary = drop.get_meta("tame")
 		pet.set_form(form)
@@ -1448,7 +1622,7 @@ func _gain_xp(amount: int, mob_level: int) -> int:
 	var used := 0
 	if level < WorldData.MAX_LEVEL and level - mob_level < NO_XP_GAP:
 		var gap := mob_level - level
-		var value := amount * (1.0 + gap * (XP_BONUS if gap > 0 else XP_CUT))
+		var value := amount * (1.0 + gap * (XP_BONUS if gap > 0 else XP_CUT)) * (1.0 + bonus("wisdom"))
 		used = int(value) + int(randf() < fmod(value, 1.0))  # ang butal ay nagiging tsansa ng +1
 		xp += used
 		pet.gain_xp(used)  # kasabay na lumalakas ang pet
@@ -1485,9 +1659,10 @@ func _fall() -> void:
 
 
 func _store() -> void:
-	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
-	if not hunt.jump.is_empty():  # teleport: sa tabi ng piniling mob lalabas
-		save.set_value("player", "pos", [0, hunt.jump[0], hunt.jump[1]])
+	if not indoors:  # sa loob ng castle, ang pinto pa rin ang puwesto sa labas
+		save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
+		if not hunt.jump.is_empty():  # teleport: sa tabi ng piniling mob lalabas
+			save.set_value("player", "pos", [0, hunt.jump[0], hunt.jump[1]])
 	save.set_value("player", "hunt", hunt.kind)
 	bosses.store(save)
 	save.set_value(id, "level", level)
@@ -1496,14 +1671,16 @@ func _store() -> void:
 	save.set_value(id, "auto_stats", auto_stats)
 	save.set_value("player", "gold", gold)
 	save.set_value(id, "equip", equip)
+	save.set_value(id, "worn", worn)
 	save.set_value(id, "bag", bag)
 	save.set_value(id, "loot", loot)
 	save.set_value(id, "bag_slots", bags)
 	save.set_value(id, "pet", pet.data())
 	save.set_value(id, "skills", skills.data())
+	mining.store(save)
 	# Kung naglalakad pa, itala ang pupuntahan at oras para matuloy kahit isara ang app.
 	var walking := hero != null and not new_area and move_to != Vector3.INF
-	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)
+	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking and not indoors else null)
 	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
 	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
 	save.set_value("settings", "quality", quality)

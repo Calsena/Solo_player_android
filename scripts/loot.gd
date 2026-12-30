@@ -6,6 +6,7 @@
 extends Node3D
 
 const Models := preload("res://scripts/models.gd")
+const MineData := preload("res://scripts/mine_data.gd")
 
 # Pang-balance: dito baguhin.
 const WAIT := 2.0  # segundo sa lupa bago kunin
@@ -18,7 +19,105 @@ const ITEMS := [  # [pangalan, bigat ng tsansa, kulay]
 	# Bigat 0 (gem at ore) = sa boss lang galing (tingnan ang roll_materials). Pang-upgrade ng gear.
 	["Mithril Ore", 0, "9fe8ff"], ["Adamantite Ore", 0, "6fd6a0"], ["Ruby", 0, "ff3a5a"],
 	["Sapphire", 0, "3a6aff"], ["Emerald", 0, "2fd66a"], ["Upgrade Stone", 0, "ffd84a"],
-	["Teleport Scroll", 10, "8fe0ff"],  # laging sa dulo: index ang nakatala sa drop
+	["Teleport Scroll", 10, "8fe0ff"],
+	# Galing sa mga job (mine_data.gd). Idagdag sa dulo: index ang nakatala sa drop.
+	["Copper Ore", 0, "d08a5a"],
+	["Quartz", 0, "eef2ff"],
+	["Earth Crystal", 0, "b5864a"],
+	["Amethyst", 0, "a45ce0"],
+	["Silver Ore", 0, "e8eef7"],
+	["Water Crystal", 0, "4aa8ff"],
+	["Topaz", 0, "ffc23a"],
+	["Gold Ore", 0, "ffd21f"],
+	["Fire Crystal", 0, "ff6a2a"],
+	["Garnet", 0, "b3203f"],
+	["Wind Crystal", 0, "a8f0d0"],
+	["Ice Crystal", 0, "bdf2ff"],
+	["Titanium Ore", 0, "8f9bb0"],
+	["Thunder Crystal", 0, "ffe94a"],
+	["Orichalcum Ore", 0, "ff9a5a"],
+	["Light Crystal", 0, "fff6c8"],
+	["Opal", 0, "ffc8ee"],
+	["Meteorite", 0, "7a5a8a"],
+	["Dark Crystal", 0, "5a3a9a"],
+	["Diamond", 0, "d8fbff"],
+	["Celestial Stone", 0, "7affea"],
+	["Void Crystal", 0, "3a2a5a"],
+	["Star Gem", 0, "fff06a"],
+	["Sardine", 0, "b8c8d8"],
+	["Tilapia", 0, "8fa8a0"],
+	["Bangus", 0, "d0e0f0"],
+	["Catfish", 0, "8a7a6a"],
+	["Salmon", 0, "ff8a6a"],
+	["Tuna", 0, "4a6a9a"],
+	["Swordfish", 0, "6a9ad0"],
+	["Golden Koi", 0, "ffb02a"],
+	["Moonfish", 0, "e0e8ff"],
+	["Leviathan Fin", 0, "2a8a9a"],
+	["Rice", 0, "f0e6c0"],
+	["Corn", 0, "ffd93a"],
+	["Tomato", 0, "e83a2a"],
+	["Carrot", 0, "ff8a1f"],
+	["Cabbage", 0, "8ad060"],
+	["Pumpkin", 0, "e07a10"],
+	["Strawberry", 0, "ff2a55"],
+	["Golden Apple", 0, "ffcc00"],
+	["Moon Herb", 0, "8ae0d0"],
+	["World Tree Fruit", 0, "b0ff70"],
+	# Forge (forge.gd)
+	["Copper Ingot", 0, "d08a5a"],
+	["Magic Prism", 0, "c58bff"],
+	["Cut Quartz", 0, "eef2ff"],
+	["Fang Core", 0, "d08a5a"],
+	["Hide Core", 0, "c58bff"],
+	["Iron Ingot", 0, "c9ced6"],
+	["Earth Prism", 0, "b5864a"],
+	["Cut Amethyst", 0, "a45ce0"],
+	["Blade Core", 0, "c9ced6"],
+	["Shield Core", 0, "b5864a"],
+	["Silver Ingot", 0, "e8eef7"],
+	["Water Prism", 0, "4aa8ff"],
+	["Cut Topaz", 0, "ffc23a"],
+	["Tiger Core", 0, "e8eef7"],
+	["Turtle Core", 0, "4aa8ff"],
+	["Gold Ingot", 0, "ffd21f"],
+	["Fire Prism", 0, "ff6a2a"],
+	["Cut Garnet", 0, "b3203f"],
+	["Falcon Core", 0, "ffd21f"],
+	["Bear Core", 0, "ff6a2a"],
+	["Mithril Ingot", 0, "9fe8ff"],
+	["Wind Prism", 0, "a8f0d0"],
+	["Cut Emerald", 0, "2fd66a"],
+	["Wolf Core", 0, "9fe8ff"],
+	["Golem Core", 0, "a8f0d0"],
+	["Adamantite Ingot", 0, "6fd6a0"],
+	["Ice Prism", 0, "bdf2ff"],
+	["Cut Sapphire", 0, "3a6aff"],
+	["Wyvern Core", 0, "6fd6a0"],
+	["Titan Core", 0, "bdf2ff"],
+	["Titanium Ingot", 0, "8f9bb0"],
+	["Thunder Prism", 0, "ffe94a"],
+	["Cut Ruby", 0, "ff3a5a"],
+	["Storm Core", 0, "8f9bb0"],
+	["Fortress Core", 0, "ffe94a"],
+	["Orichalcum Ingot", 0, "ff9a5a"],
+	["Light Prism", 0, "fff6c8"],
+	["Cut Opal", 0, "ffc8ee"],
+	["Dragon Core", 0, "ff9a5a"],
+	["Aegis Core", 0, "fff6c8"],
+	["Meteorite Ingot", 0, "7a5a8a"],
+	["Dark Prism", 0, "5a3a9a"],
+	["Cut Diamond", 0, "d8fbff"],
+	["Phoenix Core", 0, "7a5a8a"],
+	["Sanctuary Core", 0, "5a3a9a"],
+	["Celestial Ingot", 0, "7affea"],
+	["Void Prism", 0, "3a2a5a"],
+	["Cut Star Gem", 0, "fff06a"],
+	["Godslayer Core", 0, "7affea"],
+	["Immortal Core", 0, "3a2a5a"],
+	["Enchant Scroll I", 0, "c9e0a0"],
+	["Enchant Scroll II", 0, "8fe0ff"],
+	["Enchant Scroll III", 0, "ffb02a"],
 ]
 # Drop ng boss: [pangalan, bigat ng tsansa]
 const BOSS_ITEMS := [
@@ -74,6 +173,20 @@ static func roll_materials(count: int) -> Array:
 			if pick <= 0:
 				for i in ITEMS.size():
 					if ITEMS[i][0] == entry[0]:
+						found.append(i)
+				break
+	# Dagdag: ore, crystal, at gem ng kahit anong tier, para may materials din ang hindi Miner.
+	var weight := 0
+	for value in MineData.WEIGHTS:
+		weight += value
+	for n in count:
+		var pick := randi_range(1, weight)
+		for tier in MineData.WEIGHTS.size():
+			pick -= MineData.WEIGHTS[tier]
+			if pick <= 0:
+				var item: String = MineData.TIERS[tier][randi_range(1, 3)][0]
+				for i in ITEMS.size():
+					if ITEMS[i][0] == item:
 						found.append(i)
 				break
 	return found

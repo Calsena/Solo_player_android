@@ -254,7 +254,7 @@ func turn(battle: Node, delta: float) -> void:
 	var lunge := model.create_tween()
 	lunge.tween_property(model, "position", rest + Vector3(0, 0, 0.5), 0.1)
 	lunge.tween_property(model, "position", rest, 0.15)
-	var dealt := StatData.damage(atk(), prey.mdef if form.magic else prey.pdef)
+	var dealt: float = StatData.damage(atk(), prey.mdef if form.magic else prey.pdef) * (1.0 + battle.bonus("beast"))
 	prey.pet_hit()
 	prey.hurt(dealt)
 	prey.flinch()

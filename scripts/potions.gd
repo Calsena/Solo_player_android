@@ -14,13 +14,13 @@ const ITEMS := {
 	"HP Potion": {"short": "HP", "icon": preload("res://assets/items/hp_potion.png"), "color": Color("a8473f")},
 	"SP Potion": {"short": "SP", "icon": preload("res://assets/items/sp_potion.png"), "color": Color("3f6fb5")},
 }
-const CELL := Vector2(84, 56)  # kasya ang bilang hanggang 99999 nang hindi pumapatong sa icon
+const CELL := Vector2(96, 64)  # kasya ang bilang hanggang 99999 nang hindi pumapatong sa icon
 const GAP := 8.0
 const SLOTS := 3  # HP/SP, HP/SP, Teleport
 const PORT := "Teleport Scroll"  # ikatlong slot; walang AUTO
 const PORT_ICON := preload("res://assets/items/teleport_scroll.png")
 const TOP := 222.0  # pagitan ng minimap at player skills
-const CHIP_H := 18.0
+const CHIP_H := 22.0
 const HOLD := 0.5  # segundo ng hawak para palitan ang laman ng slot
 const ON := Color("2f8a4a")
 
@@ -85,9 +85,9 @@ func use(item: String, manual := false) -> void:
 		battle.loot.erase(item)
 	else:
 		battle.loot[item] = left - 1
-	wait[item] = COOLDOWN
+	wait[item] = COOLDOWN - battle.bonus("alchemy")
 	if is_hp:
-		var heal := minf(hero.max_hp * HP_HEAL, hero.max_hp - hero.hp)
+		var heal := minf(hero.max_hp * HP_HEAL * (1.0 + battle.bonus("medic")), hero.max_hp - hero.hp)
 		hero.hp += heal
 		hero.bar.value = hero.hp
 		battle._popup(hero.position, "+%d HP" % ceili(heal), Color("7dff8a"))
@@ -99,7 +99,7 @@ func use(item: String, manual := false) -> void:
 	battle._store()
 
 
-# Isang scroll = balik sa safe zone ng graveyard.
+# Isang scroll = lipat sa location na pinili sa tactical map.
 func _teleport() -> void:
 	if wait.get(PORT, 0.0) > 0:
 		return
@@ -107,7 +107,7 @@ func _teleport() -> void:
 	if left <= 0:
 		battle._popup(battle.hero.position, "No %s" % PORT, Color("9fb0c8"))
 		return
-	if not battle.teleport_home():
+	if not battle.teleport():
 		return
 	if left == 1:
 		battle.loot.erase(PORT)
@@ -126,19 +126,19 @@ func _draw_port(font: Font) -> void:
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(12)
 	draw_style_box(box, area)
-	draw_texture_rect(PORT_ICON, Rect2(area.position + Vector2(6, 4), Vector2(28, 28)), false, Color(1, 1, 1, 1.0 if count else 0.35))
-	_text(area.position + Vector2(36, 17), "TP", 14, CELL.x - 38)
-	_text(area.position + Vector2(36, 32), "x%d" % count, 13, CELL.x - 38)
+	draw_texture_rect(PORT_ICON, Rect2(area.position + Vector2(6, 5), Vector2(34, 34)), false, Color(1, 1, 1, 1.0 if count else 0.35))
+	_text(area.position + Vector2(42, 19), "TP", 16, CELL.x - 44)
+	_text(area.position + Vector2(42, 36), "x%d" % count, 14, CELL.x - 44)
 	var left: float = wait.get(PORT, 0.0)
 	if left > 0:
 		draw_rect(Rect2(area.position, Vector2(CELL.x, CELL.y - CHIP_H - 4)), Color(0, 0, 0, 0.6))
-		_text(area.position + Vector2(0, 27), str(ceili(left)), 24, CELL.x)
+		_text(area.position + Vector2(0, 30), str(ceili(left)), 26, CELL.x)
 	var chip := Rect2(area.position + Vector2(4, CELL.y - CHIP_H - 3), Vector2(CELL.x - 8, CHIP_H))
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0.55)
 	style.set_corner_radius_all(7)
 	draw_style_box(style, chip)
-	draw_string(font, chip.position + Vector2(0, 14), "USE", HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 12, Color.WHITE)
+	draw_string(font, chip.position + Vector2(0, 16), "USE", HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 14, Color.WHITE)
 
 
 func _cell(i: int) -> Rect2:
@@ -201,7 +201,7 @@ func _draw() -> void:
 	back.set_corner_radius_all(12)
 	draw_style_box(back, Rect2(-6, -18, size.x + 12, size.y + 22))
 	var font := HudStyle.theme().default_font
-	draw_string(font, Vector2(0, -5), "NECESSITIES", HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color("d9c08a"))
+	draw_string(font, Vector2(0, -5), "NECESSITIES", HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("d9c08a"))
 	_draw_port(font)
 	for i in 2:
 		var item: String = battle.potion_slots[i]
@@ -215,21 +215,21 @@ func _draw() -> void:
 		draw_style_box(box, area)
 		if item:
 			var count: int = battle.loot.get(item, 0)
-			draw_texture_rect(ITEMS[item].icon, Rect2(area.position + Vector2(6, 4), Vector2(28, 28)), false, Color(1, 1, 1, 1.0 if count else 0.35))
-			_text(area.position + Vector2(36, 17), ITEMS[item].short, 14, CELL.x - 38)
-			_text(area.position + Vector2(36, 32), "x%d" % count, 13, CELL.x - 38)
+			draw_texture_rect(ITEMS[item].icon, Rect2(area.position + Vector2(6, 5), Vector2(34, 34)), false, Color(1, 1, 1, 1.0 if count else 0.35))
+			_text(area.position + Vector2(42, 19), ITEMS[item].short, 16, CELL.x - 44)
+			_text(area.position + Vector2(42, 36), "x%d" % count, 14, CELL.x - 44)
 			var left: float = wait.get(item, 0.0)
 			if left > 0:
 				draw_rect(Rect2(area.position, Vector2(CELL.x, CELL.y - CHIP_H - 4)), Color(0, 0, 0, 0.6))
-				_text(area.position + Vector2(0, 27), str(ceili(left)), 24, CELL.x)
+				_text(area.position + Vector2(0, 30), str(ceili(left)), 26, CELL.x)
 		else:
-			_text(area.position + Vector2(0, 25), "+ SET", 14, CELL.x)
+			_text(area.position + Vector2(0, 28), "+ SET", 16, CELL.x)
 		var chip := Rect2(area.position + Vector2(4, CELL.y - CHIP_H - 3), Vector2(CELL.x - 8, CHIP_H))
 		var style := StyleBoxFlat.new()
 		style.bg_color = ON if battle.potion_auto[i] else Color(0, 0, 0, 0.55)
 		style.set_corner_radius_all(7)
 		draw_style_box(style, chip)
-		draw_string(font, chip.position + Vector2(0, 14), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 12, Color.WHITE)
+		draw_string(font, chip.position + Vector2(0, 16), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 14, Color.WHITE)
 
 
 func _text(at: Vector2, text: String, font_size: int, width: float) -> void:

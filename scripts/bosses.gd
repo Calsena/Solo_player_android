@@ -45,12 +45,13 @@ const ELEMENTS := [
 	["Fire", Color("f2552a"), "elemental_3"], ["Wind", Color("a8f0d0"), "elemental_4"],
 ]
 # Rare na gamit: uri -> mga slot na puwedeng lumabas.
+const Gear := preload("res://scripts/gear.gd")
 const RARES := {
 	"Earring": ["earring_r1", "earring_r2", "earring_r3", "earring_l1", "earring_l2", "earring_l3"],
 	"Ring": ["ring_r1", "ring_r2", "ring_r3", "ring_r4", "ring_r5", "ring_l1", "ring_l2", "ring_l3", "ring_l4", "ring_l5"],
 	"Gear": ["crown", "helmet", "facemask", "cape", "breastplate", "gloves", "belt", "shorts", "leggings", "shoes"],
 	"Tattoo": ["tattoo_head", "tattoo_r", "tattoo_l"],
-	"Pet": ["pet"], "Aura": ["aura"], "Title": ["title"],
+	"Pet": ["pet"], "Guardian": ["guardian"], "Aura": ["aura"], "Title": ["title"],
 }
 
 var battle: Node
@@ -248,6 +249,8 @@ func fill_drop(drop: Node, unit: Node) -> void:
 		else:
 			rares.append({"slot": RARES[kind].pick_random(), "name": "%s %s" % [place, kind]})
 	drop.set_meta("rares", rares)
+	if randf() < Gear.DROP_CHANCE[unit.get_meta("tier")]:
+		drop.set_meta("gear", Gear.random_drop(battle.id))
 	if randf() < tier.get("tame", 0.0):
 		drop.set_meta("tame", tamed_form(unit))
 

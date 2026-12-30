@@ -13,8 +13,7 @@ const LABELS := {"PLUK": "P.LUK", "MLUK": "M.LUK"}
 const CRIT_PER_LUK := 0.005  # 0.5% bawat LUK
 const MAX_CRIT := 0.5
 const CRIT_POWER := 1.5  # damage kapag crit
-const WALK := 3.0  # metro kada segundo sa simula
-const MAX_WALK := 4.5
+const WALK := 3.0  # metro kada segundo, fixed (hindi nadadagdagan ng stat)
 const MAX_CDR := 0.4
 const MIN_INTERVAL := 0.3  # pinakamabilis na atake, segundo
 # Regen: kabuuan ng 2 stat; bawat REGEN_STEP points ay may dagdag.
@@ -73,7 +72,7 @@ static func derive(id: String, added: Dictionary) -> Dictionary:
 		"pdef": stats.STR * 0.8,
 		"mdef": stats.INT * 0.8,
 		"interval": maxf((1.3 - agi * 0.07) / (1.0 + extra * 0.01), MIN_INTERVAL),
-		"walk": minf(WALK * (1.0 + extra * 0.005), MAX_WALK),
+		"walk": WALK,
 		"cdr": minf(stats.INT * 0.005, MAX_CDR),
 		"pcrit": minf(stats.PLUK * CRIT_PER_LUK, MAX_CRIT),
 		"mcrit": minf(stats.MLUK * CRIT_PER_LUK, MAX_CRIT),
