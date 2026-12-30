@@ -73,5 +73,6 @@ static func round_button(canvas: Control, at: Vector2, radius: float, color: Col
 	canvas.draw_circle(top, radius, solid)
 	canvas.draw_circle(top - Vector2(0, radius * 0.1), radius * 0.82, solid.lightened(0.12))
 	var side := radius * 0.82
-	canvas.draw_texture_rect(icon(id), Rect2(top - Vector2(side / 2, side * 0.72), Vector2(side, side)), false)
+	if id != "":  # walang laman = ang tumawag ang guguhit ng icon
+		canvas.draw_texture_rect(icon(id), Rect2(top - Vector2(side / 2, side * 0.72), Vector2(side, side)), false)
 	canvas.draw_string(theme().default_font, top + Vector2(-radius, radius * 0.55), text, HORIZONTAL_ALIGNMENT_CENTER, radius * 2, font_size)

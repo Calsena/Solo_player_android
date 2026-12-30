@@ -14,14 +14,15 @@ const SIZE := 1.5  # laki ng chest at bag sa lupa
 const CHEST_CHANCE := 1.0  # 1.0 = bawat mob may chest; 0.25 = 25%
 const ITEMS := [  # [pangalan, bigat ng tsansa, kulay]
 	["HP Potion", 30, "ff5a5a"], ["SP Potion", 20, "5a8bff"],
-	["Iron Ore", 22, "c9ced6"], ["Leather", 20, "c08a52"], ["Magic Crystal", 8, "c58bff"],
-	# Bigat 0 = sa boss lang galing (tingnan ang roll_materials). Pang-upgrade ng gear.
+	["Iron Ore", 0, "c9ced6"], ["Leather", 20, "c08a52"], ["Magic Crystal", 0, "c58bff"],
+	# Bigat 0 (gem at ore) = sa boss lang galing (tingnan ang roll_materials). Pang-upgrade ng gear.
 	["Mithril Ore", 0, "9fe8ff"], ["Adamantite Ore", 0, "6fd6a0"], ["Ruby", 0, "ff3a5a"],
 	["Sapphire", 0, "3a6aff"], ["Emerald", 0, "2fd66a"], ["Upgrade Stone", 0, "ffd84a"],
+	["Teleport Scroll", 10, "8fe0ff"],  # laging sa dulo: index ang nakatala sa drop
 ]
 # Drop ng boss: [pangalan, bigat ng tsansa]
 const BOSS_ITEMS := [
-	["Mithril Ore", 25], ["Adamantite Ore", 15], ["Ruby", 10], ["Sapphire", 10], ["Emerald", 10], ["Upgrade Stone", 30],
+	["Iron Ore", 25], ["Magic Crystal", 15], ["Mithril Ore", 25], ["Adamantite Ore", 15], ["Ruby", 10], ["Sapphire", 10], ["Emerald", 10], ["Upgrade Stone", 30],
 ]
 
 # Mga Meshy model. Kapag wala pa ang file, basic shapes muna.

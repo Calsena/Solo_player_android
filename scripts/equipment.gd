@@ -164,8 +164,8 @@ func _fill_bag() -> void:
 	for type in ItemData.BAG_TYPES:
 		var used: int = battle.bag_used(type)
 		var capacity: int = battle.bag_capacity(type)
-		var card := _button(content, "%s Bag\n%d / %d slots" % [ItemData.BAG_TYPES[type].label, used, capacity], Rect2(150 + column * 248, 600, 236, 96), WORN_COLOR)
-		card.add_theme_font_size_override("font_size", 19)
+		var card := _button(content, "%s\n%d / %d slots" % [ItemData.card_name(type), used, capacity], Rect2(150 + column * 248, 600, 236, 96), WORN_COLOR)
+		card.add_theme_font_size_override("font_size", 15 if ItemData.BAG_TYPES[type].has("card") else 19)
 		_bag_icon(card, type, Rect2(12, 18, 52, 52))
 		if used >= capacity:
 			card.add_theme_color_override("font_color", Color("ff6b5e"))

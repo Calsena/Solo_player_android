@@ -17,25 +17,28 @@ const RespawnClock := preload("res://scripts/respawn_clock.gd")
 const RESPAWN := 2 * 60 * 60  # segundo
 const SHOW := 60.0  # metro: dito lumalabas ang katawan ng boss
 const HIDE := 80.0  # metro: lampas dito, puwesto na lang ang ginagalaw
-# source = pang-ilang mob sa roster ang itsura (0-8). level = dagdag sa unang level ng kontinente, -1 = huling level.
-# hp, atk, exp, gold = multiplier ng karaniwang mob. size = laki ng model. rare = tsansa ng BAWAT uri ng rare.
+# source = pang-ilang mob sa roster ang itsura (0-8). level = dagdag sa pinakamataas na mob level ng kontinente.
+# hp, atk, exp, gold = multiplier ng karaniwang mob. haste = multiplier ng pagitan ng atake. size = laki ng model. rare = tsansa ng BAWAT uri ng rare.
 const TIERS := [
-	{"title": "Mini Boss", "prefix": "Elder", "source": 4, "level": 2, "hp": 15.0, "atk": 1.5, "exp": 10.0, "gold": 20.0,
+	{"title": "Mini Boss", "prefix": "Elder", "haste": 0.9, "source": 4, "level": 10, "hp": 15.0, "atk": 1.5, "exp": 10.0, "gold": 20.0,
 		"size": 2.2, "aggro": 20.0, "deaggro": 20.0, "speed": 2.8, "materials": 3, "rare": 0.005, "color": Color("ffd84a")},
-	{"title": "Medium Boss", "prefix": "Giant", "source": 7, "level": 7, "hp": 40.0, "atk": 2.0, "exp": 25.0, "gold": 50.0,
+	{"title": "Medium Boss", "prefix": "Giant", "haste": 1.15, "source": 7, "level": 20, "hp": 40.0, "atk": 2.0, "exp": 25.0, "gold": 50.0,
 		"size": 3.0, "aggro": 25.0, "deaggro": 25.0, "speed": 3.0, "materials": 5, "rare": 0.01, "color": Color("ff9a3a")},
-	{"title": "Big Boss", "prefix": "Ancient", "source": 8, "level": -1, "hp": 100.0, "atk": 3.0, "exp": 60.0, "gold": 150.0,
+	{"title": "Big Boss", "prefix": "Ancient", "haste": 1.3, "source": 8, "level": 35, "hp": 100.0, "atk": 3.0, "exp": 60.0, "gold": 150.0,
 		"size": 4.0, "aggro": 30.0, "deaggro": 30.0, "speed": 3.2, "materials": 8, "rare": 0.02, "color": Color("ff4d3d")},
 	# "rares" = sariling tsansa bawat uri. Itsura at pangalan ayon sa ELEMENTS.
-	{"title": "Elemental Boss", "prefix": "", "source": 8, "level": -1, "hp": 150.0, "atk": 3.5, "exp": 80.0, "gold": 200.0,
+	{"title": "Elemental Boss", "prefix": "", "haste": 1.05, "source": 8, "level": 65, "hp": 150.0, "atk": 3.5, "exp": 80.0, "gold": 200.0,
 		"size": 4.5, "aggro": 30.0, "deaggro": 30.0, "speed": 3.2, "materials": 10, "color": Color("c58bff"),
 		"rares": {"Elemental": 0.002, "Title": 0.005, "Aura": 0.005, "Gear": 0.02}},
 	# "tame" = tsansang mapaamo ang boss mismo bilang pet. Gear: siguradong drop.
-	{"title": "Pet Boss", "prefix": "Alpha", "source": 5, "level": 7, "hp": 60.0, "atk": 2.5, "exp": 30.0, "gold": 80.0,
+	{"title": "Pet Boss", "prefix": "Alpha", "haste": 0.8, "source": 5, "level": 65, "hp": 60.0, "atk": 2.5, "exp": 30.0, "gold": 80.0,
 		"size": 2.8, "aggro": 25.0, "deaggro": 25.0, "speed": 3.0, "materials": 6, "color": Color("ff7ae0"),
 		"rares": {"Gear": 1.0, "Tattoo": 0.002, "Title": 0.002}, "tame": 0.001},
 ]
 const ELEMENTAL := 3  # index sa TIERS
+# Kanya-kanyang rehiyon ang 5 boss (bahagi ng kalahati ng mapa), umiikot bawat kontinente.
+const HOMES := [Vector2(-0.65, -0.62), Vector2(0.65, -0.62), Vector2(-0.65, 0.62), Vector2(0.65, 0.62), Vector2(0.0, 0.7)]
+const SPREAD := 0.22  # layo ng gala mula sa gitna ng rehiyon
 # Salit-salit bawat kontinente: [pangalan, kulay, slot ng napaamong elemental]
 const ELEMENTS := [
 	["Earth", Color("a0783c"), "elemental_1"], ["Water", Color("3f8fe0"), "elemental_2"],
@@ -68,7 +71,8 @@ func load_state() -> void:
 		return
 	for tier in TIERS.size():
 		var saved: Dictionary = battle.save.get_value("boss", _key(tier), {})
-		list.append({"tier": tier, "pos": saved.get("pos", random_spot()), "goal": random_spot(),
+		var pos: Vector3 = saved.pos if saved.has("pos") and _in_home(saved.pos, tier, battle.continent) else random_spot(tier)
+		list.append({"tier": tier, "pos": pos, "goal": random_spot(tier),
 			"dead_until": saved.get("dead_until", 0), "unit": null, "clock": null})
 
 
@@ -81,8 +85,8 @@ func peek(continent: int) -> Array:
 	for tier in TIERS.size():
 		var key := "c%d_%d" % [continent, tier]
 		var saved: Dictionary = battle.save.get_value("boss", key, {})
-		if not saved.has("pos"):
-			saved = {"pos": random_spot(continent), "dead_until": 0}
+		if not saved.has("pos") or not _in_home(saved.pos, tier, continent):  # lumang puwesto: ikalat
+			saved = {"pos": random_spot(tier, continent), "dead_until": saved.get("dead_until", 0)}
 			battle.save.set_value("boss", key, saved)
 		found.append({"tier": tier, "pos": saved.pos, "dead_until": saved.get("dead_until", 0)})
 	return found
@@ -93,17 +97,35 @@ func store(save: ConfigFile) -> void:
 		save.set_value("boss", _key(boss.tier), {"pos": boss.pos, "dead_until": boss.dead_until})
 
 
-func random_spot(continent := -1) -> Vector3:
+func _home(tier: int, continent: int) -> Vector2:
+	return HOMES[(tier + continent) % HOMES.size()]
+
+
+func _in_home(at: Vector3, tier: int, continent: int) -> bool:
+	var half: Vector2 = battle.BIG_HALF
+	var off := Vector2(at.x, at.z) / half - _home(tier, continent)
+	return absf(off.x) <= SPREAD + 0.01 and absf(off.y) <= SPREAD + 0.01
+
+
+# Pinakamataas na mob level ng kontinente + dagdag ng uri.
+func level_of(tier: int, continent := -1) -> int:
+	if continent < 0:
+		continent = battle.continent
+	return WorldData.continent_last_level(continent) + TIERS[tier].level
+
+
+func random_spot(tier: int, continent := -1) -> Vector3:
 	var half: Vector2 = battle.half
 	var castle: Rect2 = battle.castle
 	var grave: Vector3 = battle.grave
+	var home := _home(tier, battle.continent if continent < 0 else continent)
 	if continent >= 0:  # ibang kontinente: sarili niyang kastilyo at graveyard
 		half = battle.BIG_HALF
 		castle = battle._castle_of(continent)
 		grave = Graveyard.spot(battle, continent)
 	var at := Vector3.ZERO
 	for attempt in 20:
-		at = Vector3(randf_range(-0.9, 0.9) * half.x, 0, randf_range(-0.9, 0.9) * half.y)
+		at = Vector3((home.x + randf_range(-SPREAD, SPREAD)) * half.x, 0, (home.y + randf_range(-SPREAD, SPREAD)) * half.y)
 		# Hindi sa loob ng kastilyo o malapit sa graveyard at simula.
 		if not castle.grow(5).has_point(Vector2(at.x, at.z)) and at.distance_to(grave) > 150 and at.length() > 150:
 			break
@@ -146,7 +168,7 @@ func update(delta: float) -> void:
 				boss.clock.queue_free()
 				boss.clock = null
 			if boss.pos.distance_to(boss.goal) < 2.0:
-				boss.goal = random_spot()
+				boss.goal = random_spot(boss.tier)
 			boss.pos = boss.pos.move_toward(boss.goal, TIERS[boss.tier].speed * 0.5 * delta)
 			if boss.pos.distance_to(battle.hero.position) < SHOW:
 				_show(boss)
@@ -183,13 +205,12 @@ func _show(boss: Dictionary) -> void:
 	info.merge({"name": title_of(boss.tier), "boss": true, "magic": Mob.is_magic(source),
 		"hp": source.hp * tier.hp, "atk": source.atk * tier.atk, "exp": source.exp * tier.exp, "gold": source.gold * tier.gold,
 		"aggro": tier.aggro, "deaggro": tier.deaggro, "speed": tier.speed, "roam": tier.speed * 0.5,
-		"reach": 1.0 + tier.size * 0.4, "cooldown": 1.6}, true)
+		"reach": 1.0 + tier.size * 0.4, "cooldown": snappedf(source.cooldown * tier.haste, 0.01)}, true)
 	if boss.tier == ELEMENTAL:  # golem na kakulay ng elemento, magic ang atake
 		info.merge({"shape": "golem", "color": element()[1], "tint": element()[1], "magic": true}, true)
 	elif BossModel.pick(source, info.name) != "":
 		info.glb = BossModel.pick(source, info.name)
-	var first := WorldData.continent_level(battle.continent)
-	var level: int = WorldData.continent_last_level(battle.continent) if tier.level < 0 else first + tier.level
+	var level := level_of(boss.tier)
 	var unit := Boss.new()
 	unit.data = info
 	unit.goal = boss.goal

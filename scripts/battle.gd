@@ -41,6 +41,11 @@ const PetBag := preload("res://scripts/pet_bag.gd")
 const PetSkills := preload("res://scripts/pet_skills.gd")
 const PlayerSkills := preload("res://scripts/player_skills.gd")
 const Tame := preload("res://scripts/tame.gd")
+const Potions := preload("res://scripts/potions.gd")
+const SlideHandle := preload("res://scripts/slide_handle.gd")
+const Skills := preload("res://scripts/skills.gd")
+const SkillData := preload("res://scripts/skill_data.gd")
+const SkillBook := preload("res://scripts/skill_book.gd")
 const Bosses := preload("res://scripts/bosses.gd")
 const RespawnClock := preload("res://scripts/respawn_clock.gd")
 const BattleStatus := preload("res://scripts/battle_status.gd")
@@ -50,6 +55,7 @@ const NEAR_MOBS := 20  # ilan ang laging nakapaligid (dating 8)
 const FAR_MOBS := 80  # dagdag na mob sa pagitan ng NEAR at SIGHT
 const DRAWN := 100.0  # metro: lampas dito, hindi na iginuguhit sa 3D
 const RADII := [50, 100, 200, 300]  # pagpipiliang View Radius sa Settings
+const PET_RANGES := [100, 200, 300]  # metro: pagpipiliang aggro ng pet; una ang default
 const QUALITY_NAMES := ["Low", "Medium", "High"]
 const RENDER_SCALE := [0.5, 0.75, 1.0]  # resolution ng 3D lang; malinaw pa rin ang UI
 const MOB_RESPAWN := 10.0  # segundo bago bumalik ang karaniwang mob
@@ -119,7 +125,8 @@ var sun: DirectionalLight3D
 var pan := Vector3.ZERO  # layo ng camera sa hero dahil sa drag
 var press_at := Vector2.INF  # simula ng pindot sa mapa
 var dragging := false
-var enemy_frame: TargetFrame
+var enemy_frame: TargetFrame  # target ng player
+var pet_target_frame: TargetFrame  # target ng pet
 var tame := Tame.new()
 var ui := CanvasLayer.new()
 var status := BattleStatus.new()  # icon sa itaas ng hero: nasa laban o nakalaya na
@@ -131,6 +138,12 @@ var tapped: Unit
 var locked: Unit  # target lock ng player
 var at_grave := false  # nasa loob ng safe zone noong huling frame
 var pet_protect := true  # ipagtanggol ng pet ang player
+var skills := Skills.new(self)  # natutunang skill at mga slot
+var panel_hidden := {}  # "pet", "needs", "skills" -> true kapag naka-slide patago
+var pet_range := 100  # metro: aggro ng Auto Attack ng pet
+var potion_slots := ["HP Potion", "SP Potion"]  # "" = walang laman
+var potion_auto := [false, false]
+var potion_at := {"HP Potion": 30, "SP Potion": 30}  # porsiyento: AUTO kapag ganito na o mas mababa
 var lock_rings: Array[MeshInstance3D] = []  # [player, pet]
 var move_to := Vector3.INF
 var new_area := false  # pumili ng ibang area: huwag i-save ang lumang puwesto
@@ -172,6 +185,15 @@ func _ready() -> void:
 	all_on.fill(true)
 	player_skill_auto = save.get_value("settings", "player_skill_auto", all_on).duplicate()
 	defend = save.get_value("settings", "defend", true)
+	panel_hidden = save.get_value("settings", "panel_hidden", {}).duplicate()
+	pet_range = save.get_value("settings", "pet_range", PET_RANGES[0])
+	if not pet_range in PET_RANGES:
+		pet_range = PET_RANGES[0]
+	potion_slots = save.get_value("settings", "potion_slots", potion_slots).duplicate()
+	potion_auto = save.get_value("settings", "potion_auto", potion_auto).duplicate()
+	potion_at.merge(save.get_value("settings", "potion_at", {}), true)
+	skills.load_data(save.get_value(id, "skills", {}))
+	skills.check(level)
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	hunt.kind = save.get_value("player", "hunt", "")
 	pet.load_data(save.get_value(id, "pet", {}))
@@ -347,6 +369,9 @@ func _build_ui() -> void:
 	var player_skills := PlayerSkills.new()
 	player_skills.battle = self
 	ui.add_child(player_skills)
+	var potions := Potions.new()  # pagkatapos ng player skills para nasa ibabaw ang listahan
+	potions.battle = self
+	ui.add_child(potions)
 	var mob_list := MobList.new()
 	mob_list.battle = self
 	ui.add_child(mob_list)
@@ -354,11 +379,85 @@ func _build_ui() -> void:
 	enemy_frame.battle = self
 	enemy_frame.apply(save.get_value("settings", "enemy_frame", 0))
 	ui.add_child(enemy_frame)
+	pet_target_frame = TargetFrame.new()
+	pet_target_frame.battle = self
+	pet_target_frame.of_pet = true
+	pet_target_frame.apply(enemy_frame.style)
+	ui.add_child(pet_target_frame)
+	# Pet skills sa kanan ng pet frame, at target ng pet sa ilalim nito; sumusunod kahit lumapad.
+	var beside := func():
+		pet_skills.home = Vector2(pet_frame.position.x + pet_frame.size.x + 36, pet_frame.position.y + 22)
+		pet_target_frame.place(pet_frame.position.x + 94)
+	pet_frame.item_rect_changed.connect(beside)
+	beside.call()
+	_build_slides(pet_frame, pet_skills, potions, player_skills)
+	_build_list_slide(mob_list)
 	status.battle = self
 	ui.add_child(status)
 	ui.add_child(controls)
 	hunt.build(ui)
 	_refresh()
+
+
+# Slide hide: pet skills pakaliwa (sa likod ng pet frame); necessities at player skills pakanan.
+func _build_slides(pet_frame: Control, pet_skills: Control, needs: Control, skill_panel: Control) -> void:
+	var pet_handle := _slide_handle("pet", pet_skills, "<", ">")
+	pet_handle.place = func(t: float):
+		pet_skills.slide = t
+		pet_handle.position = Vector2(pet_frame.position.x + pet_frame.size.x + 4, pet_frame.position.y + 30)
+	for spec in [["needs", needs, -16.0], ["skills", skill_panel, 60.0]]:
+		var panel: Control = spec[1]
+		var handle := _slide_handle(spec[0], panel, ">", "<")
+		var width := panel.offset_right - panel.offset_left
+		var shown := width * panel.scale.x  # lapad sa screen
+		var right := panel.offset_right
+		var drop: float = spec[2]
+		if spec[0] == "skills":
+			handle.alert = func(): return not skills.fresh.is_empty()
+		handle.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		handle.place = func(t: float):
+			var move := (1.0 - t) * (shown + 20.0)
+			panel.offset_left = right - width + move
+			panel.offset_right = right + move
+			# Nakadikit sa kaliwang gilid ng panel; kapag nakatago, nasa gilid ng screen.
+			var edge := minf(right - shown - 8.0 + move, -2.0)
+			handle.offset_left = edge - SlideHandle.SIZE.x
+			handle.offset_right = edge
+			handle.offset_top = panel.offset_top + drop
+			handle.offset_bottom = handle.offset_top + SlideHandle.SIZE.y
+
+
+# View List: pababa para itago, pataas para ilabas.
+func _build_list_slide(list: Control) -> void:
+	var handle := _slide_handle("list", list, "v", "^")
+	handle.dims = Vector2(SlideHandle.SIZE.y, 26)  # pahiga
+	handle.size = handle.dims
+	handle.grow_vertical = Control.GROW_DIRECTION_BEGIN  # kung lumaki, pataas; hindi sa View List
+	handle.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	handle.place = func(t: float):
+		list.drop = (1.0 - t) * (list.height + 20.0)
+		list.place()
+		var edge := minf(list.offset_bottom - list.height - 6.0, -2.0)
+		handle.offset_left = list.offset_left + (list.size.x - handle.dims.x) / 2
+		handle.offset_right = handle.offset_left + handle.dims.x
+		handle.offset_top = edge - handle.dims.y
+		handle.offset_bottom = edge
+
+
+func _slide_handle(key: String, panel: Control, shown_mark: String, hidden_mark: String) -> SlideHandle:
+	var handle := SlideHandle.new()
+	handle.battle = self
+	handle.key = key
+	handle.panel = panel
+	handle.shown_mark = shown_mark
+	handle.hidden_mark = hidden_mark
+	ui.add_child(handle)
+	return handle
+
+
+func set_panel_hidden(key: String, on: bool) -> void:
+	panel_hidden[key] = on
+	_store()
 
 
 # Icon at bilang ng isang currency.
@@ -548,6 +647,34 @@ func _prop(kind: String, color: Color, spot: Vector3, parent: Node3D = self) -> 
 		models.part(parent, models.tube(0.0, 0.9, 1.8), color, spot + Vector3(0, 1.8, 0))
 
 
+# Teleport Scroll: hero at pet sa loob ng safe zone ng graveyard. False kung hindi puwede.
+func teleport_home() -> bool:
+	if hero.hp <= 0 or cinema:
+		return false
+	if grave == Vector3.INF:
+		_popup(hero.position, "Can't teleport here", Color("9fb0c8"))
+		return false
+	if hunt.kind != "":
+		hunt.cancel()  # para hindi agad maglakad pabalik
+	for mob in mobs:
+		if mob.angry:
+			mob.give_up(self)
+	target = null
+	tapped = null
+	locked = null
+	move_to = Vector3.INF
+	hero.position = grave + Vector3(0, 0, 6)
+	pet.node.position = hero.position + Vector3(-2, 0, 0)
+	_popup(hero.position, "Teleport!", Color("8fe0ff"))
+	return true
+
+
+func _open_skill_book() -> void:
+	var screen := SkillBook.new()
+	screen.battle = self
+	ui.add_child(screen)
+
+
 func _open_items() -> void:
 	var screen := Equipment.new()
 	screen.battle = self
@@ -658,7 +785,7 @@ func _zone_of(at: Vector3) -> int:
 func _free_slot() -> void:
 	var zone := _zone_of(hero.position)
 	for mob in mobs:
-		if not mob.has_meta("tier") and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked and _near(mob.position) and _zone_of(mob.position) != zone:
+		if not mob.has_meta("tier") and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked and not is_same(mob, pet.prey) and _near(mob.position) and _zone_of(mob.position) != zone:
 			mobs.erase(mob)
 			mob.bar.queue_free()
 			mob.queue_free()
@@ -746,8 +873,9 @@ func _apply_stats() -> void:
 	var stats := StatData.totals(id, added)
 	derived = StatData.derive(id, added)
 	hero.max_hp = 80 + stats.VIT * 12 + level * 15
+	hero.max_hp = roundf(hero.max_hp * (1.0 + skills.bonus("hp")))  # mga passive skill
 	hero.hp = hero.max_hp
-	hero.atk = 6 + stats[STYLES[id].stat] * 1.5 + level * 2
+	hero.atk = (6 + stats[STYLES[id].stat] * 1.5 + level * 2) * (1.0 + skills.bonus("atk"))
 	hero.bar.max_value = hero.max_hp
 	hero.bar.value = hero.hp
 
@@ -959,6 +1087,22 @@ func set_view_radius(value: int) -> void:
 
 func set_enemy_frame(value: int) -> void:
 	enemy_frame.apply(value)
+	pet_target_frame.apply(value)
+	_store()
+
+
+func set_pet_range(value: int) -> void:
+	pet_range = value
+	_store()
+
+
+func set_potion_slot(slot: int, item: String) -> void:
+	potion_slots[slot] = item
+	_store()
+
+
+func set_potion_at(item: String, value: int) -> void:
+	potion_at[item] = clampi(value, 10, 90)
 	_store()
 
 
@@ -1022,7 +1166,7 @@ func _process(delta: float) -> void:
 		floor_nodes[1].position.x = x
 		floor_nodes[2].position.z = z
 		for mob in mobs.duplicate():
-			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > view_radius and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked:
+			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > view_radius and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked and not is_same(mob, pet.prey):
 				mobs.erase(mob)
 				mob.bar.queue_free()
 				mob.queue_free()
@@ -1094,6 +1238,16 @@ func _update_locks() -> void:
 		locked = null
 	controls.locked = locked != null
 	controls.pet_locked = is_instance_valid(pet.locked)
+	if controls.auto_attack_pressed:
+		controls.auto_attack_pressed = false
+		auto = not auto
+		_store()
+	if controls.auto_defend_pressed:
+		controls.auto_defend_pressed = false
+		defend = not defend
+		_store()
+	controls.auto_attack = auto
+	controls.auto_defend = defend
 	controls.tame_offer = tame.found if tame.offered else {}
 	controls.tame_chance = tame.CHANCE
 	var found := [locked, pet.locked]
@@ -1111,6 +1265,10 @@ func _hero_turn(delta: float) -> void:
 		controls.pet_lock_pressed = false
 		pet.toggle_lock(self)
 	hero.cooldown -= delta
+	skills.tick(delta)
+	if controls.cast != "":
+		player_attack.cast_learned(controls.cast, true)
+		controls.cast = ""
 	if controls.tamer_pressed:
 		controls.tamer_pressed = false
 		if tame.offered:
@@ -1299,6 +1457,10 @@ func _gain_xp(amount: int, mob_level: int) -> int:
 		level += 1
 		if auto_stats:
 			StatData.auto_add(id, level, added)
+		var line := 1
+		for skill in skills.check(level):
+			line += 1
+			_popup(hero.position + Vector3(0, line * 0.5, 0), "NEW SKILL: %s" % SkillData.title(skill, id), Color("8fe0ff"))
 		_apply_stats()
 		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!  +%d stat points" % StatData.POINTS_PER_LEVEL, Color("ffd84a"))
 		if level == WorldData.MAX_LEVEL or level - mob_level >= NO_XP_GAP:
@@ -1315,6 +1477,7 @@ func _fall() -> void:
 	hunt.finish()
 	sp = 100.0
 	controls.skill_wait = 0.0
+	skills.wait.clear()
 	target = null
 	for mob in mobs:
 		mob.calm()
@@ -1337,6 +1500,7 @@ func _store() -> void:
 	save.set_value(id, "loot", loot)
 	save.set_value(id, "bag_slots", bags)
 	save.set_value(id, "pet", pet.data())
+	save.set_value(id, "skills", skills.data())
 	# Kung naglalakad pa, itala ang pupuntahan at oras para matuloy kahit isara ang app.
 	var walking := hero != null and not new_area and move_to != Vector3.INF
 	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)
@@ -1351,6 +1515,11 @@ func _store() -> void:
 	save.set_value("settings", "pet_skill_auto", pet_skill_auto.duplicate())
 	save.set_value("settings", "player_skill_auto", player_skill_auto.duplicate())
 	save.set_value("settings", "defend", defend)
+	save.set_value("settings", "pet_range", pet_range)
+	save.set_value("settings", "panel_hidden", panel_hidden.duplicate())
+	save.set_value("settings", "potion_slots", potion_slots.duplicate())
+	save.set_value("settings", "potion_auto", potion_auto.duplicate())
+	save.set_value("settings", "potion_at", potion_at.duplicate())
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))
 	save_timer = 0.0

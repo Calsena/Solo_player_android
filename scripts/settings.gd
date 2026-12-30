@@ -1,7 +1,7 @@
 # FILE: settings.gd
 # PURPOSE: Settings screen habang naglalaro (naka-pause ang laban).
 # DEPENDS: hud_style.gd, battle.gd
-# VERSION: v6 | 2026-12-30 | inalis ang Pet tab (nasa pet_skills.gd na)
+# VERSION: v7 | 2026-12-30 | Necessities tab, Pet Aggro Range; Auto Attack/Defend nasa mga button na
 extends ColorRect
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -42,13 +42,20 @@ func _ready() -> void:
 	side.add_theme_constant_override("separation", 10)
 	columns.add_child(side)
 	var hero_tab := _tab(tabs, "Character")
-	_toggle(hero_tab, "Auto Battle", func(): return battle.auto, func(on): battle.auto = on)
-	_toggle(hero_tab, "Auto Defend", func(): return battle.defend, func(on): battle.defend = on)
 	_toggle(hero_tab, "Auto Add Stats", func(): return battle.auto_stats, battle.set_auto_stats)
+	var ranges: Array = battle.PET_RANGES.map(func(m): return "%dm" % m)
+	_choices(hero_tab, "Pet Aggro Range", ranges, battle.PET_RANGES, func(): return battle.pet_range, battle.set_pet_range)
 	var graphics_tab := _tab(tabs, "Graphics")
 	_choices(graphics_tab, "Resolution", battle.QUALITY_NAMES, range(battle.QUALITY_NAMES.size()), func(): return battle.quality, battle.set_quality)
 	var metres: Array = battle.RADII.map(func(m): return "%dm" % m)
 	_choices(graphics_tab, "View Radius", metres, battle.RADII, func(): return battle.view_radius, battle.set_view_radius)
+	var potion_tab := _tab(tabs, "Necessities")
+	var slot_names := ["HP", "SP", "None"]
+	var slot_values := ["HP Potion", "SP Potion", ""]
+	for i in 2:
+		_choices(potion_tab, "Slot %d" % (i + 1), slot_names, slot_values, func(): return battle.potion_slots[i], func(item): battle.set_potion_slot(i, item))
+	for item in ["HP Potion", "SP Potion"]:
+		_threshold_row(potion_tab, item)
 	_zoom_row(side)
 	var frame := _button(side, "", Color("3f6fa8"))
 	var show_frame := func(): frame.text = "Enemy Frame: %s" % battle.enemy_frame.NAMES[battle.enemy_frame.style]
@@ -138,6 +145,31 @@ func _choices(parent: Control, title: String, names: Array, values: Array, read:
 			write.call(values[i])
 			refresh.call())
 	refresh.call()
+
+
+# [-] Auto HP sa 30% pababa [+]
+func _threshold_row(parent: Control, item: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var less := _button(row, "-", Color("5a6072"))
+	var label := Label.new()
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	row.add_child(label)
+	var more := _button(row, "+", Color("5a6072"))
+	for button in [less, more]:
+		button.custom_minimum_size = Vector2(76, 60)
+	var show_value := func(): label.text = "Auto %s at %d%% or lower" % [item.get_slice(" ", 0), battle.potion_at[item]]
+	show_value.call()
+	less.pressed.connect(func():
+		battle.set_potion_at(item, battle.potion_at[item] - 10)
+		show_value.call())
+	more.pressed.connect(func():
+		battle.set_potion_at(item, battle.potion_at[item] + 10)
+		show_value.call())
 
 
 # [-] Zoom: 100% [+]

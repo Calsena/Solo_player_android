@@ -8,7 +8,8 @@ var goal := Vector3.ZERO  # pupuntahan habang gumagala
 
 
 func take_turn(battle: Node, delta: float) -> bool:
-	var gap := position.distance_to(battle.hero.position)
+	var chased: Node3D = battle.pet.node if _on_pet(battle) else battle.hero
+	var gap := position.distance_to(chased.position)
 	if angry and (gap > data.deaggro or Graveyard.inside(battle, battle.hero.position)):
 		give_up(battle)
 	if angry or wants_aggro(battle):
@@ -17,7 +18,7 @@ func take_turn(battle: Node, delta: float) -> bool:
 		hp = max_hp
 		bar.value = hp
 	if position.distance_to(goal) < 2.0:
-		goal = battle.bosses.random_spot()
+		goal = battle.bosses.random_spot(get_meta("tier"))
 	face(goal)
 	var next := position.move_toward(battle._around(position, goal), data.roam * delta)
 	step_to(Graveyard.push_out(battle, battle._bounded(next)))

@@ -82,7 +82,9 @@ func take_turn(battle: Node, delta: float) -> bool:
 	if Graveyard.inside(battle, battle.hero.position):  # ligtas ang hero sa graveyard
 		angry = false
 		return false
-	if angry and position.distance_to(battle.hero.position) > data.deaggro:
+	# Kapag ang pet ang kalaban, sa pet sinusukat ang de-aggro para kaya niyang lumaban sa malayo.
+	var chased: Node3D = battle.pet.node if _on_pet(battle) else battle.hero
+	if angry and position.distance_to(chased.position) > data.deaggro:
 		give_up(battle)
 		return false
 	if not angry:

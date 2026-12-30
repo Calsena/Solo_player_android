@@ -46,7 +46,7 @@ static func road(map: Node, axis: int, cross: float, a: float, b: float, width: 
 	var strip := func(half_width: float, tint: Color) -> void:
 		var points := PackedVector2Array([at.call(a, -half_width), at.call(b, -half_width), at.call(b, half_width), at.call(a, half_width)])
 		if not Geometry2D.triangulate_polygon(points).is_empty():
-			map.board.draw_colored_polygon(points, tint)
+			map.painter.draw_colored_polygon(points, tint)
 	strip.call(width * 1.35, style.edge)
 	strip.call(width, style.fill)
 	var t := a + fposmod(phase - a, step)
@@ -55,14 +55,14 @@ static func road(map: Node, axis: int, cross: float, a: float, b: float, width: 
 		odd = not odd
 		match style.kind:
 			"plank":
-				map.board.draw_line(at.call(t, -width), at.call(t, width), style.mark, 2, true)
+				map.painter.draw_line(at.call(t, -width), at.call(t, width), style.mark, 2, true)
 			"dash":
-				map.board.draw_line(at.call(t, 0.0), at.call(minf(t + step * 0.5, b), 0.0), style.mark, 2, true)
+				map.painter.draw_line(at.call(t, 0.0), at.call(minf(t + step * 0.5, b), 0.0), style.mark, 2, true)
 			"track":
 				for side in [-0.45, 0.45]:
-					map.board.draw_line(at.call(t, width * side), at.call(minf(t + step * 0.7, b), width * side), style.mark, 2, true)
+					map.painter.draw_line(at.call(t, width * side), at.call(minf(t + step * 0.7, b), width * side), style.mark, 2, true)
 			_:
-				map.board.draw_circle(at.call(t, width * (0.45 if odd else -0.45)), 2.0, style.mark)
+				map.painter.draw_circle(at.call(t, width * (0.45 if odd else -0.45)), 2.0, style.mark)
 		t += step
 
 
@@ -80,12 +80,12 @@ static func patch(map: Node, at: Vector2, size: float, shade: float) -> void:
 	var points := PackedVector2Array()
 	for i in 8:
 		points.append(map._iso(at + Vector2.from_angle(TAU * i / 8) * size))
-	map.board.draw_colored_polygon(points, Color(1, 1, 1, shade) if shade > 0 else Color(0, 0, 0, -shade))
+	map.painter.draw_colored_polygon(points, Color(1, 1, 1, shade) if shade > 0 else Color(0, 0, 0, -shade))
 
 
 # Puno, cactus, bato, atbp. ayon sa tema; bato sa silangan.
 static func scenery(map: Node, at: Vector2, area: int) -> void:
-	var board: Control = map.board
+	var board: Control = map.painter
 	var p: Vector2 = map._iso(at)
 	var theme := theme_of(map.continent)
 	var kind: String = map.WorldData.THEMES[theme].prop

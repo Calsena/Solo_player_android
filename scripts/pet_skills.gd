@@ -3,7 +3,7 @@
 #          1 = Pet (summon), 2 = Pet Attack + AUTO, 3 = Protect + AUTO,
 #          4 = Follow + AUTO, 5-6 = passive, 7-8 = active + AUTO.
 # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
-# VERSION: v6 | 2026-12-30 | Auto Attack/Follow/Protect, 2 passive + 2 active
+# VERSION: v7 | 2026-12-30 | listahan ng pet CD: 7 s tapos dahan-dahang nawawala
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -14,12 +14,16 @@ const COLUMNS := 4  # 2 hanay lang para lumaki nang hindi sumasagi sa joystick
 const SLOTS := 8
 const TOP := 176.0
 const SCALE := 0.8  # liit o laki ng buong panel  # ilalim ng character frame at ng pamagat
+const PICKER_SHOW := 7.0  # segundo na kita ang listahan ng pet at CD
+const PICKER_FADE := 1.5  # segundo ng dahan-dahang pagkawala
 const DIM := Color(0, 0, 0, 0.35)
 const IDLE := Color("5a6072")
 const ON := Color("2f8a4a")
 const SKILL := Color("3f6fb5")
 
 var battle: Node
+var home := Vector2(12, TOP)  # puwesto kapag nakalabas; galing sa battle
+var slide := 1.0  # 0 = nakatago (slide_handle.gd)
 var picker: PanelContainer  # listahan ng pet sa bag; null kung sarado
 var rows: Array[Button] = []
 
@@ -31,7 +35,11 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = battle.controls.visible  # nakatago habang may ritwal
+	visible = battle.controls.visible and slide > 0.0  # nakatago habang may ritwal o naka-slide
+	position = home - Vector2((1.0 - slide) * 60.0, 0)
+	modulate.a = slide
+	if picker and slide < 1.0:
+		_toggle_picker()
 	_refresh_picker()
 	queue_redraw()
 
@@ -92,8 +100,9 @@ func _toggle_picker() -> void:
 		return
 	picker = PanelContainer.new()
 	picker.theme = HudStyle.theme()
+	picker.z_index = 1  # nasa ibabaw ng enemy frame
 	picker.scale = Vector2.ONE / SCALE  # normal ang laki ng listahan
-	picker.position = Vector2(size.x + 16, 0)
+	picker.position = Vector2(0, size.y + 16)  # sa ilalim; nasa kanan na ng pet frame ang panel
 	add_child(picker)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(250, minf(battle.pet.resting.size() * 52.0, 208.0))
@@ -112,6 +121,10 @@ func _toggle_picker() -> void:
 		list.add_child(button)
 		rows.append(button)
 	_refresh_picker()
+	var fade := picker.create_tween()
+	fade.tween_interval(PICKER_SHOW)
+	fade.tween_property(picker, "modulate:a", 0.0, PICKER_FADE)
+	fade.tween_callback(_toggle_picker)
 
 
 func _refresh_picker() -> void:

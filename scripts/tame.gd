@@ -59,7 +59,7 @@ func _place(node: Control, width: float, up: float, height: float) -> void:
 
 # Tinatawag ng battle pagkamatay ng mob.
 func offer(mob: Node) -> void:
-	if busy:
+	if busy or battle.hero.position.distance_to(mob.position) > REACH:  # pinatay ng pet sa malayo
 		return
 	# Buong kopya ng napatay: stats at level.
 	var strength: float = mob.data.mult * WorldData.place(battle.world, battle.continent).power
@@ -107,6 +107,8 @@ func _ritual() -> void:
 		stand = battle._bounded(spot + way * 2.1)
 	battle.pet.prey = null
 	battle.pet.side = way.x * 1.2  # sa likod ng hero ang pet, hindi sa ibabaw ng pedestal
+	if battle.pet.node.position.distance_to(stand) > 12.0:  # malayo ang pet: isama agad sa ritwal
+		battle.pet.node.position = stand + Vector3(battle.pet.side, 0, 0.6)
 	battle.pan = Vector3.ZERO
 	battle.focus = (spot + stand) / 2 + Vector3(0, 0.7, 0)
 	var walk := create_tween()

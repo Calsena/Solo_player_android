@@ -15,7 +15,7 @@ const DATA := {
 	"deaggro": 13.0,  # metro: bibitaw kapag lumampas dito ang hero
 	"speed": 1.2,  # metro bawat segundo
 	"reach": 1.1,  # abot ng atake, metro
-	"cooldown": 1.5,  # segundo sa pagitan ng atake
+	"cooldown": 1.32,  # segundo sa pagitan ng atake
 }
 
 

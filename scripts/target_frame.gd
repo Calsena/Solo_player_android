@@ -1,15 +1,20 @@
 # FILE: target_frame.gd
 # PURPOSE: Enemy frame: larawan, pangalan at HP ng tina-target, may ilang layout.
 # DEPENDS: hud_style.gd, models.gd
-# VERSION: v6 | 2026-12-30 | Side: iwas sa mas malapad na player skills
+# VERSION: v7 | 2026-12-30 | 1 = target ng player (sa ilalim niya), 2 = target ng pet (sa ilalim ng pet frame)
 extends VBoxContainer
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Models := preload("res://scripts/models.gd")
 const NAMES := ["Classic", "Card", "Boss", "Side"]
 const PICTURE := Vector2(72, 72)
+const TOP := 180.0  # ilalim ng character frame at pet frame
+const PLAYER_X := 104.0  # kaliwa ng pangalan at HP; nasa kaliwa nito ang larawan
+const PLAYER_WIDTH := 240.0
+const PET_WIDTH := 150.0
 
 var battle: Node
+var of_pet := false  # true = target ng pet
 var title := Label.new()
 var bar := ProgressBar.new()
 var amount := Label.new()
@@ -26,10 +31,6 @@ func _init() -> void:
 	theme = HudStyle.theme()
 	visible = false
 	mouse_filter = MOUSE_FILTER_IGNORE  # hindi hinaharang ang tap sa mapa
-	set_anchors_preset(PRESET_CENTER_TOP)
-	offset_left = -130
-	offset_right = 130
-	offset_top = 16
 	add_theme_constant_override("separation", 6)
 	alignment = ALIGNMENT_CENTER
 	custom_minimum_size.y = PICTURE.y
@@ -110,16 +111,12 @@ func _place_picture() -> void:
 func apply(to: int) -> void:
 	style = clampi(to, 0, NAMES.size() - 1)
 	var side := style == 3
-	set_anchors_preset(PRESET_TOP_RIGHT if side else PRESET_CENTER_TOP)
-	# Classic at Card: nasa pagitan ng pet frame at Settings. Boss: sa ilalim ng mga frame.
-	offset_left = [60.0, 60.0, -190.0, -580.0][style]
-	offset_right = [300.0, 300.0, 130.0, -410.0][style]
-	offset_top = [20.0, 20.0, 180.0, 384.0][style]
-	offset_bottom = offset_top
-	title.add_theme_font_size_override("font_size", [20, 20, 26, 17][style])
+	set_anchors_preset(PRESET_TOP_LEFT)
+	place(offset_left if of_pet else PLAYER_X)
+	title.add_theme_font_size_override("font_size", 17 if of_pet else [20, 20, 26, 17][style])
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side else HORIZONTAL_ALIGNMENT_CENTER
-	amount.add_theme_font_size_override("font_size", [13, 13, 18, 12][style])
-	bar.custom_minimum_size.y = [18, 22, 30, 18][style]
+	amount.add_theme_font_size_override("font_size", 12 if of_pet else [13, 13, 18, 12][style])
+	bar.custom_minimum_size.y = 18 if of_pet else [18, 22, 30, 18][style]
 	panel = StyleBoxFlat.new()
 	panel.bg_color = Color(0, 0, 0, 0.6)
 	panel.border_color = Color("d9c08a") if style in [1, 2] else Color("c0504d")
@@ -130,6 +127,14 @@ func apply(to: int) -> void:
 	queue_redraw()
 
 
+# Puwesto at lapad; "left" = simula ng pangalan at HP.
+func place(left: float) -> void:
+	offset_left = left
+	offset_right = left + (PET_WIDTH if of_pet else PLAYER_WIDTH)
+	offset_top = TOP
+	offset_bottom = TOP
+
+
 func _draw() -> void:
 	if panel:
 		draw_style_box(panel, Rect2(Vector2(-(PICTURE.x + 20), -8), size + Vector2(PICTURE.x + 32, 16)))
@@ -137,6 +142,8 @@ func _draw() -> void:
 
 func _process(_delta: float) -> void:
 	var mob: Variant = battle.target
+	if of_pet:
+		mob = battle.pet.prey if battle.pet.down <= 0 else null
 	visible = is_instance_valid(mob) and mob.hp > 0
 	if not visible:
 		return
@@ -149,5 +156,5 @@ func _process(_delta: float) -> void:
 	bar.max_value = mob.max_hp
 	bar.value = mob.hp
 	amount.text = "%d / %d" % [ceili(mob.hp), ceili(mob.max_hp)]
-	if style == 2:  # Boss: may porsiyento
+	if style == 2 and not of_pet:  # Boss: may porsiyento
 		amount.text += "  (%d%%)" % ceili(mob.hp * 100.0 / mob.max_hp)

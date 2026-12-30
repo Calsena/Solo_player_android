@@ -21,12 +21,12 @@ static func label(item: String) -> String:
 const BAG_TYPES := {
 	"gem": {"label": "Gem & Ore", "slots": 5},  # gem, ore, at bato
 	"gear": {"label": "Gear", "slots": 10},
-	"potion": {"label": "Potion & Food", "slots": 3},
-	"other": {"label": "Others", "slots": 5},
+	"potion": {"label": "Potion, Teleport & Food", "card": "Potion, Teleport\n& Food Bag", "slots": 3},
+	"other": {"label": "Raw Material", "slots": 5},
 }
 # Saang bag napupunta ang bawat item; ang wala rito ay sa "other".
 const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "Mithril Ore": "gem", "Adamantite Ore": "gem",
-	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion"}
+	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Teleport Scroll": "potion"}
 const DEFAULT_BAG := 99  # capacity ng panimulang bag
 const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hindi nagpapatong
 
@@ -40,6 +40,11 @@ static func starting_bags() -> Dictionary:
 			slots.append(0)
 		bags[type] = slots
 	return bags
+
+
+# Pangalan sa maliit na card; dalawang linya kapag mahaba.
+static func card_name(type: String) -> String:
+	return BAG_TYPES[type].get("card", BAG_TYPES[type].label + " Bag")
 
 
 static func bag_of(item: String) -> String:

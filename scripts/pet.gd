@@ -1,7 +1,7 @@
 # FILE: pet.gd
 # PURPOSE: Pet ng hero: HP, SP, EXP, level, 4 na bag (tig-isa bawat uri), at model na sumusunod.
 # DEPENDS: item_data.gd, models.gd, stat_data.gd, mob_roster.gd, mob_data.gd, mobs/mob.gd
-# VERSION: v4 | 2026-12-30 | umaatake lang sa mob na inatake ng player
+# VERSION: v5 | 2026-12-30 | aggro 100-300 m (Settings); tumatakbo pabalik sa 300 m
 extends RefCounted
 
 const ItemData := preload("res://scripts/item_data.gd")
@@ -12,7 +12,8 @@ const Mob := preload("res://scripts/mobs/mob.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const REST := 60 * 60  # segundo bago puwedeng i-summon ulit ang namatay na pet
-const HUNT_RANGE := 6.0  # layo mula sa hero na puwedeng atakihin
+const LEASH := 300.0  # metro: ganito kalayo sa player, iiwan ang laban at tatakbo pabalik
+const RUN_SPEED := 9.0  # pinakamabilis na takbo ng pet, metro bawat segundo
 const MAX_LEVEL := 500
 const NAME := "Water Spirit"
 const WATER := preload("res://assets/shaders/water.gdshader")
@@ -34,6 +35,7 @@ var prey: Variant  # inaatakeng mob
 var locked: Variant = null  # target lock ng pet
 var resting := []  # mga pet na nasa bag ng player: {form, level, xp, ready_at}
 var down := 0.0  # segundo bago mag-respawn
+var returning := false  # tumatakbo pabalik sa player; hindi muna umaatake
 var wait := 0.0  # oras bago ang susunod na atake
 
 
@@ -224,6 +226,11 @@ func turn(battle: Node, delta: float) -> void:
 		prey = null
 		locked = null
 		return
+	if node.position.distance_to(hero.position) >= LEASH:
+		_go_back(battle)
+	if returning:
+		prey = null
+		return
 	if not _reachable(battle, locked):
 		locked = null
 	var guard: Variant = _guard(battle) if battle.pet_protect else null
@@ -259,7 +266,7 @@ func turn(battle: Node, delta: float) -> void:
 
 # Tinatawag ng player_attack kapag tinamaan ng player ang mob.
 func assist(mob: Variant) -> void:
-	if not form.is_empty() and not is_instance_valid(locked):
+	if not form.is_empty() and not returning and not is_instance_valid(locked):
 		prey = mob
 
 
@@ -268,7 +275,21 @@ func _valid(battle: Node, mob: Variant) -> bool:
 
 
 func _reachable(battle: Node, mob: Variant) -> bool:
-	return is_instance_valid(mob) and mob.hp > 0 and battle.mobs.has(mob) and battle.hero.position.distance_to(mob.position) < HUNT_RANGE
+	# Aggro: sinusukat mula sa pet o sa player; hindi lalampas sa LEASH mula sa player.
+	if node == null or not is_instance_valid(mob) or mob.hp <= 0 or not battle.mobs.has(mob):
+		return false
+	var from_hero: float = battle.hero.position.distance_to(mob.position)
+	return from_hero < LEASH and minf(from_hero, node.position.distance_to(mob.position)) < battle.pet_range
+
+
+# Lampas sa LEASH: bibitaw sa laban, at kakalma ang mga mob na humahabol sa pet.
+func _go_back(battle: Node) -> void:
+	returning = true
+	prey = null
+	locked = null
+	for mob in battle.mobs:
+		if mob.angry and mob.foe == "pet":
+			mob.calm()
 
 
 # Mob na umaatake sa player: ang target ng player kung isa siya roon, kung hindi ang pinakamalapit.
@@ -292,7 +313,9 @@ func toggle_lock(battle: Node) -> void:
 	if form.is_empty() or not node or down > 0:
 		battle._popup(battle.hero.position, "No pet", Color("9fb0c8"))
 		return
-	for mob in [prey, battle.target] + battle.mobs:
+	var nearest: Array = battle.mobs.duplicate()
+	nearest.sort_custom(func(a, b): return node.position.distance_to(a.position) < node.position.distance_to(b.position))
+	for mob in [prey, battle.target] + nearest:
 		if _reachable(battle, mob) and (mob == prey or mob == battle.target or mob.angry or not mob.has_meta("tier")):
 			locked = mob
 			prey = mob
@@ -308,6 +331,7 @@ func hurt(battle: Node, damage: float) -> void:
 	if not form.is_empty():
 		_fall(battle)
 	down = 3.0
+	returning = false
 	prey = null
 	locked = null
 	node.visible = false
@@ -391,6 +415,7 @@ func summon(battle: Node, index: int) -> void:
 	hp = max_hp()
 	sp = 100.0
 	down = 0.0
+	returning = false
 	prey = null
 	locked = null
 	_swap_model(battle.hero.position + Vector3(side, 0, 0.6))
@@ -412,6 +437,7 @@ func visit_graveyard(battle: Node) -> void:
 
 func revive(hero: Node3D) -> void:
 	down = 0.0
+	returning = false
 	prey = null
 	hp = max_hp()
 	sp = 100.0
@@ -437,14 +463,32 @@ func follow(hero: Node3D, delta: float) -> void:
 		from.y = 0.0
 		goal = prey.position + from.normalized() * form.reach
 	var gap := node.position.distance_to(goal)
-	if gap > 12.0:  # naiwan nang malayo (teleport o cinematic)
+	if gap > LEASH + 50.0:  # teleport o cinematic lang; sa karaniwang layo ay tatakbo
 		node.position = goal
+		returning = false
 		return
+	if returning and gap < 1.0:
+		returning = false
+	_animate(gap > 0.15)
 	if gap > 0.15:
 		time += delta
 		var way := goal - node.position
 		node.rotation.y = atan2(way.x, way.z)
-		node.position = node.position.move_toward(goal, maxf(gap * 3.0, 2.0) * delta)
-		node.position.y = absf(sin(time * 10.0)) * 0.12
+		node.position = node.position.move_toward(goal, clampf(gap * 3.0, 2.0, RUN_SPEED) * delta)
+		node.position.y = 0.0 if returning or gap > 3.0 else absf(sin(time * 10.0)) * 0.12  # malayo: takbo, walang talon
 	else:
 		node.position.y = 0.0
+
+
+# Takbo o idle ng na-tame na mob na may sariling animation.
+func _animate(moving: bool) -> void:
+	if form.is_empty() or node.get_child_count() == 0 or not node.get_child(0).has_meta("anim"):
+		return
+	var model := node.get_child(0)
+	var anim: AnimationPlayer = model.get_meta("anim")
+	var clips: Dictionary = model.get_meta("clips", {"idle": "Idle_4", "run": "Running"})
+	var clip: String = clips.run if moving else clips.idle
+	if clip == "":
+		anim.stop()
+	elif anim.current_animation != clip:
+		anim.play(clip)

@@ -7,6 +7,7 @@ extends RefCounted
 const Unit := preload("res://scripts/unit.gd")
 const StatData := preload("res://scripts/stat_data.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
+const SkillData := preload("res://scripts/skill_data.gd")
 
 # Isang mob lang ang tinatamaan ng skill at splash. false = ibalik ang AoE sa susunod na update.
 const SINGLE_TARGET := true
@@ -24,13 +25,14 @@ func _init(owner: Node) -> void:
 # Pagpili ng target at basic attack; "stick" = galaw ng joystick.
 func turn(delta: float, stick: Vector2) -> void:
 	var hunting: bool = battle.hunt.kind != ""
-	# Auto Defend: puntahan ang nananakot, maliban kung may sariling pinindot na target.
-	var threat: Unit = _threat() if battle.defend else null
+	# Defend (AUTO o hawak ang button): puntahan ang nananakot, maliban kung may sariling pinindot na target.
+	var guard: bool = battle.defend or battle.controls.defending
+	var threat: Unit = _threat() if guard else null
 	if is_instance_valid(battle.locked) and battle.locked.hp > 0:
 		battle.target = battle.locked
 	elif threat and (not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (_threatens(battle.target) or is_same(battle.target, battle.tapped))):
 		battle.target = threat
-	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (battle.hunt.allows(battle.target) or (battle.defend and _threatens(battle.target)) or is_same(battle.target, battle.locked)):
+	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (battle.hunt.allows(battle.target) or (guard and _threatens(battle.target)) or is_same(battle.target, battle.locked)):
 		battle.target = null
 		if battle.auto or battle.controls.attacking or hunting:
 			for mob in battle.mobs:
@@ -52,7 +54,7 @@ func turn(delta: float, stick: Vector2) -> void:
 					battle.target = mob
 			if hunting and battle.auto and not battle.target and stick == Vector2.ZERO:
 				battle.hunt.go_back()
-	if not battle.target or not (hunting or battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped) or (battle.defend and _threatens(battle.target))):
+	if not battle.target or not (hunting or battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped) or (guard and _threatens(battle.target))):
 		return
 	var style: Dictionary = battle.STYLES[battle.id]
 	# Bawal umatake mula sa loob ng graveyard: lalabas muna.
@@ -62,8 +64,7 @@ func turn(delta: float, stick: Vector2) -> void:
 			battle._walk(battle.target.position, delta)
 		return
 	# AUTO ng skill slot: kusang gumagamit habang lumalaban; ang heal ng Acolyte ay kapag bawas na ang HP.
-	if battle.player_skill_auto[0] and battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
-		skill()
+	if _auto_skill():
 		return
 	if battle.hero.cooldown > 0:
 		return
@@ -90,6 +91,52 @@ func turn(delta: float, stick: Vector2) -> void:
 	tween.tween_property(shot, "position", battle.target.position + Vector3(0, 0.5, 0), 0.25)
 	tween.tween_callback(_strike.bind(battle.target.position, battle.target))
 	tween.tween_callback(shot.queue_free)
+
+
+# Unang slot na naka-AUTO at handa. Ang heal ay kapag bawas na ang HP.
+func _auto_skill() -> bool:
+	var slots: Array = battle.skills.slots.active
+	for n in slots.size():
+		var id: String = slots[n]
+		if id == "" or not battle.player_skill_auto[n]:
+			continue
+		if id == "class":
+			if battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
+				skill()
+				return true
+		elif (SkillData.SKILLS[id].kind != "heal" or battle.hero.hp < battle.hero.max_hp * 0.6) and cast_learned(id):
+			return true
+	return false
+
+
+# Skill mula sa Skill Book. "manual" = may paliwanag kapag hindi tumuloy. True kung nagamit.
+func cast_learned(id: String, manual := false) -> bool:
+	var info: Dictionary = SkillData.SKILLS[id]
+	if battle.hero.hp <= 0 or battle.skills.wait.get(id, 0.0) > 0 or battle.sp < info.sp:
+		return false
+	if info.kind == "heal":
+		if battle.hero.hp >= battle.hero.max_hp:
+			if manual:
+				battle._popup(battle.hero.position, "HP is full", Color("9fb0c8"))
+			return false
+		var heal := minf(battle.hero.max_hp * info.power, battle.hero.max_hp - battle.hero.hp)
+		battle.hero.hurt(-heal)
+		battle._popup(battle.hero.position, "+%d" % int(heal), Color("7dff8a"))
+		battle.hero.cast()
+		battle._refresh()
+	else:
+		var aim: Unit = _aim(_radius())
+		if not aim:
+			if manual:
+				battle._popup(battle.hero.position, "No target", Color("9fb0c8"))
+			return false
+		battle.hero.face(aim.position)
+		battle.hero.cast()
+		battle.pet.assist(aim)
+		_hit(aim, info.power)
+	battle.sp -= info.sp
+	battle.skills.wait[id] = info.cd * (1.0 - battle.derived.cdr)
+	return true
 
 
 # Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown, bawas ng CDR.

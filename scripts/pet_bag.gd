@@ -38,9 +38,9 @@ func _fill() -> void:
 	var column := 0
 	for key in ItemData.BAG_TYPES:
 		var size: int = pet.bags[key]
-		var text := "%s Bag\n%s" % [ItemData.BAG_TYPES[key].label, "%d / %d slots" % [pet.used(key), size] if size else "no bag"]
+		var text := "%s\n%s" % [ItemData.card_name(key), "%d / %d slots" % [pet.used(key), size] if size else "no bag"]
 		var card := _button(content, text, Rect2(64 + column * 292, 84, 276, 84), Color("3f6fa8") if key == type else WORN_COLOR if size else SLOT_COLOR)
-		card.add_theme_font_size_override("font_size", 19)
+		card.add_theme_font_size_override("font_size", 16 if ItemData.BAG_TYPES[key].has("card") else 19)
 		_bag_icon(card, key if size else "empty", Rect2(12, 14, 48, 48))
 		card.pressed.connect(func():
 			type = key
