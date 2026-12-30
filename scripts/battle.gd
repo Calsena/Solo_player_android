@@ -14,6 +14,7 @@ const BIG_HALF := Vector2(2500, 2500)  # lahat ng kontinente: 5 km x 5 km (1 uni
 const GROUND_VIEW := 200.0  # kalahati ng lupang iginuguhit sa malaking mapa
 const CHUNK := 40.0  # laki ng bawat piraso ng palamuti sa malaking mapa
 const CAM := Vector3(0, 13.65, 18.9)  # naka-zoom out para mas malawak ang tanaw
+const FOCUS_CAM := Vector3(0, 3.9, 6.6)  # malapit na tanaw, parehong anggulo ng camera
 const ZOOM_MIN := 70  # porsiyento; mas mababa = mas malayo ang camera
 const ZOOM_MAX := 160
 const ZOOM_STEP := 10
@@ -84,6 +85,7 @@ var spawn_timer := 0.0
 var down_timer := 0.0
 var grave := Vector3.INF  # graveyard ng kontinente; Earth lang
 var cinema: Node  # cinematic ng pagbangon; null kung wala
+var focus := Vector3.INF  # puntong tinututukan ng camera sa ritwal; INF kung wala
 var save_timer := 0.0
 var last_saved := ""  # laman ng huling isinulat na save
 var clock := 0.0
@@ -815,6 +817,8 @@ func _drag_camera(from: Vector2, to: Vector2) -> void:
 
 
 func _camera_goal() -> Vector3:
+	if focus != Vector3.INF:
+		return focus + FOCUS_CAM
 	return hero.position + CAM * (100.0 / zoom) + pan
 
 
@@ -909,6 +913,7 @@ func _process(delta: float) -> void:
 
 	_hero_turn(delta)
 	player_attack.spirit_turn(delta)
+	pet.turn(self, delta)
 	for mob in mobs:
 		if mob.take_turn(self, delta):
 			return

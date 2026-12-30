@@ -1,11 +1,17 @@
 # FILE: pet.gd
 # PURPOSE: Pet ng hero: HP, SP, EXP, level, 4 na bag (tig-isa bawat uri), at model na sumusunod.
-# DEPENDS: item_data.gd, models.gd
-# VERSION: v2 | 2026-12-30 | Water Spirit at anyo ng na-tame
+# DEPENDS: item_data.gd, models.gd, stat_data.gd, mob_roster.gd, mob_data.gd, mobs/mob.gd
+# VERSION: v3 | 2026-12-30 | kopya ng stats at level ng na-tame, umaatake, EXP kapag may anyo na
 extends RefCounted
 
 const ItemData := preload("res://scripts/item_data.gd")
 const Models := preload("res://scripts/models.gd")
+const StatData := preload("res://scripts/stat_data.gd")
+const Graveyard := preload("res://scripts/graveyard.gd")
+const Mob := preload("res://scripts/mobs/mob.gd")
+const MobRoster := preload("res://scripts/mob_roster.gd")
+const MobData := preload("res://scripts/mob_data.gd")
+const HUNT_RANGE := 6.0  # layo mula sa hero na puwedeng atakihin
 const MAX_LEVEL := 500
 const NAME := "Water Spirit"
 const WATER := preload("res://assets/shaders/water.gdshader")
@@ -21,7 +27,10 @@ var bags := {}  # uri -> capacity ng nakakabit na bag; 0 = walang bag
 var spare := {}  # uri -> capacity ng bag na tinanggal, para maikabit ulit
 var node: Node3D  # model sa mundo
 var time := 0.0
-var form := {}  # itsura ng na-tame na mob; walang laman = Water Spirit
+var side := -1.2  # kaliwa o kanan ng hero
+var form := {}  # itsura at stats ng na-tame na mob; walang laman = Water Spirit
+var prey: Variant  # inaatakeng mob
+var wait := 0.0  # oras bago ang susunod na atake
 
 
 func load_data(data: Dictionary) -> void:
@@ -35,6 +44,8 @@ func load_data(data: Dictionary) -> void:
 	for type in ItemData.BAG_TYPES:
 		if not bags.has(type):
 			bags[type] = ItemData.DEFAULT_BAG
+	if not form.is_empty() and not form.has("atk"):  # na-tame bago nagkaroon ng stats
+		_fill_stats()
 	hp = max_hp()
 
 
@@ -43,7 +54,39 @@ func data() -> Dictionary:
 
 
 func max_hp() -> float:
-	return 50.0 + level * 10
+	if form.is_empty():
+		return 50.0 + level * 10
+	return _grown("hp", 0.12)
+
+
+# Eksaktong stats ng mob sa level nang ma-tame; lumalaki sa parehong formula ng mob.
+func _grown(key: String, rate: float) -> float:
+	return form[key] * (1.0 + rate * (level - 1)) / (1.0 + rate * (form.level - 1))
+
+
+func atk() -> float:
+	return _grown("atk", 0.10)
+
+
+# Para sa lumang save: stats ng mob na may parehong pangalan, sa kasalukuyang level ng pet.
+func _fill_stats() -> void:
+	var scripts: Array = MobData.SCRIPTS.duplicate()
+	for list in MobRoster.LIST:
+		scripts.append_array(list)
+	for script in scripts:
+		if script.DATA.name == form.name:
+			var values := Mob.stats(script.DATA, level, 1.0)
+			_copy_stats(script.DATA, {"level": level, "hp": values.hp, "atk": values.atk, "pdef": values.pdef, "mdef": values.mdef, "guard": 0.8 * script.DATA.mult})
+			return
+	form = {}  # wala na ang mob: balik Water Spirit
+
+
+func _copy_stats(info: Dictionary, stats: Dictionary) -> void:
+	for key in ["level", "hp", "atk", "pdef", "mdef", "guard"]:
+		form[key] = stats[key]
+	form.magic = Mob.is_magic(info)
+	for key in ["reach", "cooldown", "speed"]:
+		form[key] = info[key]
 
 
 func need_xp() -> int:
@@ -51,7 +94,7 @@ func need_xp() -> int:
 
 
 func gain_xp(amount: int) -> void:
-	if level >= MAX_LEVEL:
+	if form.is_empty() or level >= MAX_LEVEL:  # Water Spirit: walang EXP
 		return
 	xp += amount
 	while level < MAX_LEVEL and xp >= need_xp():
@@ -106,11 +149,16 @@ func title() -> String:
 # Palitan ang anyo ayon sa na-tame na mob.
 func set_form(mob: Dictionary) -> void:
 	form = {}
-	for key in ["name", "shape", "color"]:
+	for key in ["name", "shape", "color", "tint"]:
 		if mob.has(key):
 			form[key] = mob[key]
 	if form.has("shape"):
 		form.boss = false  # maliit lang bilang pet
+	_copy_stats(mob, mob)
+	level = mob.level
+	xp = 0
+	hp = max_hp()
+	prey = null
 	if node:
 		var old := node
 		node = make_model(form)
@@ -156,12 +204,54 @@ static func _water(tint: Color, wobble: float) -> ShaderMaterial:
 	return material
 
 
-# Sumusunod sa likod ng hero.
+# Umaatake lang kapag may anyo na. Tinatawag ng battle habang tuloy ang laban.
+func turn(battle: Node, delta: float) -> void:
+	wait -= delta
+	if form.is_empty() or not node:
+		return
+	var hero: Node3D = battle.hero
+	if hero.hp <= 0 or Graveyard.inside(battle, hero.position):
+		prey = null
+		return
+	if not _valid(battle, prey):
+		prey = null
+		for mob in battle.mobs:
+			if _valid(battle, mob) and (not prey or node.position.distance_to(mob.position) < node.position.distance_to(prey.position)):
+				prey = mob
+	if not prey or wait > 0 or node.position.distance_to(prey.position) > form.reach + 0.3:
+		return
+	wait = form.cooldown
+	var way: Vector3 = prey.position - node.position
+	node.rotation.y = atan2(way.x, way.z)
+	var model := node.get_child(0) as Node3D
+	var rest := model.position
+	var lunge := model.create_tween()
+	lunge.tween_property(model, "position", rest + Vector3(0, 0, 0.5), 0.1)
+	lunge.tween_property(model, "position", rest, 0.15)
+	var dealt := StatData.damage(atk(), prey.mdef if form.magic else prey.pdef)
+	prey.angry = true
+	prey.hurt(dealt)
+	prey.flinch()
+	battle._popup(prey.position, str(int(dealt)), Color("8fe0ff"))
+	if prey.hp <= 0:
+		battle._reward(prey)
+		prey = null
+
+
+func _valid(battle: Node, mob: Variant) -> bool:
+	return is_instance_valid(mob) and mob.hp > 0 and battle.mobs.has(mob) and battle.hunt.allows(mob) and battle.hero.position.distance_to(mob.position) < HUNT_RANGE
+
+
+# Sumusunod sa likod ng hero, o lumalapit sa inaatake.
 func follow(hero: Node3D, delta: float) -> void:
 	sp = minf(sp + delta * 4.0, 100.0)
 	if not node:
 		return
-	var goal := hero.position + Vector3(-1.2, 0, 0.6)
+	var goal := hero.position + Vector3(side, 0, 0.6)
+	if is_instance_valid(prey):
+		var from: Vector3 = node.position - prey.position
+		from.y = 0.0
+		goal = prey.position + from.normalized() * form.reach
 	var gap := node.position.distance_to(goal)
 	if gap > 12.0:  # naiwan nang malayo (teleport o cinematic)
 		node.position = goal
