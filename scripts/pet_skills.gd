@@ -1,20 +1,22 @@
 # FILE: pet_skills.gd
-# PURPOSE: 8 skill slot ng pet (2 column) sa ilalim ng character frame.
+# PURPOSE: 8 skill slot ng pet (4 column) sa ilalim ng character frame.
 #          1 = Pet (summon), 2 = bakante, 3 = Pet Attack, 4 = Pet Follow, 5-6 = passive, 7-8 = active + AUTO.
 # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
-# VERSION: v2 | 2026-12-30 | 8 slots
+# VERSION: v4 | 2026-12-30 | 80% ang laki
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const RespawnClock := preload("res://scripts/respawn_clock.gd")
-const CELL := 50.0  # hanggang dito lang para hindi sumagi sa joystick
-const GAP := 4.0
-const COLUMNS := 2
+const CELL := 76.0
+const GAP := 8.0
+const COLUMNS := 4  # 2 hanay lang para lumaki nang hindi sumasagi sa joystick
 const SLOTS := 8
-const TOP := 170.0  # ilalim ng character frame at ng pamagat
+const TOP := 176.0
+const SCALE := 0.8  # liit o laki ng buong panel  # ilalim ng character frame at ng pamagat
 const DIM := Color(0, 0, 0, 0.35)
 const IDLE := Color("5a6072")
 const ON := Color("2f8a4a")
+const SKILL := Color("3f6fb5")
 
 var battle: Node
 var picker: PanelContainer  # listahan ng pet sa bag; null kung sarado
@@ -23,7 +25,8 @@ var rows: Array[Button] = []
 
 func _ready() -> void:
 	position = Vector2(12, TOP)
-	size = Vector2(CELL * COLUMNS + GAP, (CELL + GAP) * 4 - GAP)
+	scale = Vector2.ONE * SCALE
+	size = Vector2(CELL * COLUMNS + GAP, (CELL + GAP) * 2 - GAP)
 
 
 func _process(_delta: float) -> void:
@@ -61,7 +64,7 @@ func _press(slot: int, y: float) -> void:
 				pet.locked = null
 			battle._store()
 		6, 7:
-			if y > CELL - 20:  # ibabang bahagi = AUTO
+			if y > CELL - 30:  # ibabang bahagi = AUTO
 				battle.pet_skill_auto[slot - 6] = not battle.pet_skill_auto[slot - 6]
 				battle._store()
 			else:
@@ -78,7 +81,8 @@ func _toggle_picker() -> void:
 		return
 	picker = PanelContainer.new()
 	picker.theme = HudStyle.theme()
-	picker.position = Vector2(size.x + 8, 0)
+	picker.scale = Vector2.ONE / SCALE  # normal ang laki ng listahan
+	picker.position = Vector2(size.x + 16, 0)
 	add_child(picker)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(250, minf(battle.pet.resting.size() * 52.0, 208.0))
@@ -124,31 +128,76 @@ func _summon(index: int) -> void:
 
 
 func _draw() -> void:
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.06, 0.08, 0.12, 0.6)
+	back.border_color = Color("d9c08a")
+	back.set_border_width_all(2)
+	back.set_corner_radius_all(16)
+	draw_style_box(back, Rect2(-8, -28, size.x + 16, size.y + 36))
 	var font := HudStyle.theme().default_font
-	draw_string_outline(font, Vector2(0, -5), "PET SKILLS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, 5, Color.BLACK)
-	draw_string(font, Vector2(0, -5), "PET SKILLS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("d9c08a"))
+	draw_string_outline(font, Vector2(0, -9), "PET SKILLS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, 5, Color.BLACK)
+	draw_string(font, Vector2(0, -9), "PET SKILLS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("d9c08a"))
 	var pet: RefCounted = battle.pet
-	_slot(0, ON if not pet.form.is_empty() else IDLE, pet.title().get_slice(" ", 0), "Lv %d" % pet.level)
-	_slot(1, DIM, "", "")
-	_slot(2, ON if is_instance_valid(pet.locked) else IDLE, "PET", "ATTACK")
-	_slot(3, ON if battle.pet_follow else IDLE, "PET", "FOLLOW")
+	var locked := is_instance_valid(pet.locked)
+	var tamed: bool = not pet.form.is_empty()
+	_slot(0, ON if tamed else IDLE, tamed)
+	_paw(0)
+	_label(0, pet.title().get_slice(" ", 0), 56)
+	_label(0, "Lv %d" % pet.level, 70)
+	_slot(1, DIM, false)
+	_icon(1, "lock", 40, 18, 0.3)
+	_slot(2, ON if locked else IDLE, locked)
+	_icon(2, "attack", 40, 8, 1.0)
+	_label(2, "ATTACK", 66)
+	_slot(3, ON if battle.pet_follow else IDLE, battle.pet_follow)
+	_paw(3)
+	_label(3, "FOLLOW", 66)
 	for i in [4, 5]:
-		_slot(i, DIM, "PASSIVE", "-")
+		_slot(i, DIM, false)
+		_icon(i, "lock", 36, 12, 0.35)
+		_label(i, "PASSIVE", 66)
 	for i in [6, 7]:
-		_slot(i, IDLE, "SKILL %d" % (i - 5), "")
-		var chip := Rect2(_cell(i).position + Vector2(4, CELL - 19), Vector2(CELL - 8, 15))
-		draw_rect(chip, ON if battle.pet_skill_auto[i - 6] else Color(0, 0, 0, 0.5))
-		draw_string(font, chip.position + Vector2(0, 12), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 11, Color.WHITE)
+		var on: bool = battle.pet_skill_auto[i - 6]
+		_slot(i, SKILL, on)
+		_icon(i, "skill", 30, 4, 1.0)
+		_label(i, "SKILL %d" % (i - 5), 44)
+		var chip := StyleBoxFlat.new()
+		chip.bg_color = ON if on else Color(0, 0, 0, 0.55)
+		chip.set_corner_radius_all(8)
+		var area := Rect2(_cell(i).position + Vector2(6, CELL - 28), Vector2(CELL - 12, 20))
+		draw_style_box(chip, area)
+		draw_string(font, area.position + Vector2(0, 15), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 13, Color.WHITE)
 
 
-func _slot(i: int, tint: Color, top: String, bottom: String) -> void:
-	var font := HudStyle.theme().default_font
-	var rect := _cell(i)
+# 3D na kahon gaya ng ibang button; gintong gilid kapag naka-ON.
+func _slot(i: int, tint: Color, active: bool) -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = tint
-	style.border_color = Color("8fe0ff")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	draw_style_box(style, rect)
-	draw_string(font, rect.position + Vector2(2, 21), top, HORIZONTAL_ALIGNMENT_CENTER, CELL - 4, 11, Color.WHITE)
-	draw_string(font, rect.position + Vector2(2, 38), bottom, HORIZONTAL_ALIGNMENT_CENTER, CELL - 4, 11, Color.WHITE)
+	style.border_color = Color("ffd84a") if active else tint.darkened(0.45)
+	style.set_border_width_all(3 if active else 1)
+	style.border_width_bottom = 6
+	style.set_corner_radius_all(14)
+	style.shadow_color = Color(0, 0, 0, 0.35)
+	style.shadow_size = 4
+	style.shadow_offset = Vector2(0, 3)
+	draw_style_box(style, _cell(i))
+
+
+func _icon(i: int, id: String, side: float, top: float, alpha: float) -> void:
+	var at := _cell(i).position + Vector2((CELL - side) / 2, top)
+	draw_texture_rect(HudStyle.icon(id), Rect2(at, Vector2(side, side)), false, Color(1, 1, 1, alpha))
+
+
+# Bakas ng paa: icon ng pet at Pet Follow.
+func _paw(i: int) -> void:
+	var at := _cell(i).position + Vector2(CELL / 2, 28)
+	draw_circle(at + Vector2(0, 5), 10, Color.WHITE)
+	for toe: Vector2 in [Vector2(-14, -4), Vector2(-6, -13), Vector2(6, -13), Vector2(14, -4)]:
+		draw_circle(at + toe, 5, Color.WHITE)
+
+
+func _label(i: int, text: String, y: float) -> void:
+	var font := HudStyle.theme().default_font
+	var at := _cell(i).position + Vector2(3, y)
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, CELL - 6, 13, 4, Color.BLACK)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, CELL - 6, 13, Color.WHITE)

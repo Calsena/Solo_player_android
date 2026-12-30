@@ -39,6 +39,7 @@ const Pet := preload("res://scripts/pet.gd")
 const PetFrame := preload("res://scripts/pet_frame.gd")
 const PetBag := preload("res://scripts/pet_bag.gd")
 const PetSkills := preload("res://scripts/pet_skills.gd")
+const PlayerSkills := preload("res://scripts/player_skills.gd")
 const Tame := preload("res://scripts/tame.gd")
 const Bosses := preload("res://scripts/bosses.gd")
 const RespawnClock := preload("res://scripts/respawn_clock.gd")
@@ -333,6 +334,9 @@ func _build_ui() -> void:
 	var pet_skills := PetSkills.new()
 	pet_skills.battle = self
 	ui.add_child(pet_skills)
+	var player_skills := PlayerSkills.new()
+	player_skills.battle = self
+	ui.add_child(player_skills)
 	var mob_list := MobList.new()
 	mob_list.battle = self
 	ui.add_child(mob_list)

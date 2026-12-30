@@ -1,26 +1,44 @@
 # FILE: mob_list.gd
 # PURPOSE: View List sa loob ng View Radius: NPC, building, boss, mob, at iba pa, may layo ng pinakamalapit.
 # DEPENDS: battle.gd, hud_style.gd
-# VERSION: v2 | 2026-12-30 | general na View List, nasa ilalim ng minimap
+# VERSION: v4 | 2026-12-30 | mas maliit, may panel at scroll
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
-const ROW := 24.0
-const WIDTH := 270.0
-const MAX_ROWS := 10
+const ROW := 20.0
+const WIDTH := 220.0
+const HEAD := 26.0  # taas ng pamagat
+const MAX_ROWS := 7  # lampas dito, i-scroll
 const GROUPS := ["NPC", "BUILDINGS", "BOSSES", "MOBS", "OTHERS"]  # ayos sa listahan
 
 var battle: Node
 var rows := []  # {title, sprite, tint, count, gap, group}
 var wait := 0.0
+var scroll := 0.0  # pixel na naitaas ng listahan
+var content := 0.0  # taas ng buong listahan
 
 
 func _ready() -> void:
-	mouse_filter = MOUSE_FILTER_IGNORE  # hindi hinaharang ang tap sa mapa
+	clip_contents = true  # putol ang lampas sa panel
 	set_anchors_preset(PRESET_TOP_RIGHT)
-	offset_right = -24
+	offset_right = -224  # kapantay ng Settings, hindi sumasagi sa minimap
 	offset_left = offset_right - WIDTH
-	offset_top = 208
+	offset_top = 100
+	offset_bottom = offset_top + HEAD
+
+
+# Hilahin ang daliri (o mouse wheel sa PC) para mag-scroll.
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		_scroll_by(-event.relative.y)
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_scroll_by(-ROW if event.button_index == MOUSE_BUTTON_WHEEL_UP else ROW)
+	accept_event()
+
+
+func _scroll_by(amount: float) -> void:
+	scroll = clampf(scroll + amount, 0.0, maxf(content - MAX_ROWS * ROW, 0.0))
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -79,20 +97,47 @@ func _draw() -> void:
 			group = row.group
 			lines.append(group)
 		lines.append(row)
-	var shown := mini(lines.size(), MAX_ROWS)
-	draw_rect(Rect2(0, 0, WIDTH, 26 + shown * ROW), Color(0, 0, 0, 0.45))
-	draw_string(font, Vector2(8, 19), "View List (%d m)" % battle.view_radius, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("d9c08a"))
-	for i in shown:
-		var top := 26 + i * ROW
+	content = lines.size() * ROW
+	var view := minf(content, MAX_ROWS * ROW)
+	var height := HEAD + view + 6
+	size.y = height
+	scroll = clampf(scroll, 0.0, content - view)
+	var more := content > view
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.06, 0.08, 0.12, 0.6)
+	panel.set_corner_radius_all(12)
+	draw_style_box(panel, Rect2(0, 0, WIDTH, height))
+	for i in lines.size():
+		var top := HEAD + 2 + i * ROW - scroll
+		if top + ROW < HEAD or top > HEAD + view:
+			continue
 		if lines[i] is String:
-			draw_string(font, Vector2(8, top + 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("9fb0c8"))
+			draw_string(font, Vector2(8, top + 14), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("8fe0ff"))
+			draw_line(Vector2(70, top + 10), Vector2(WIDTH - 12, top + 10), Color(1, 1, 1, 0.15), 1)
 			continue
 		var row: Dictionary = lines[i]
 		var tint: Color = row.tint if row.group == "BOSSES" else Color.WHITE
+		draw_rect(Rect2(5, top + 1, WIDTH - 15, ROW - 2), Color(1, 1, 1, 0.07))
 		if row.sprite:
-			draw_texture_rect(row.sprite, Rect2(8, top + 1, 20, 20), false, row.tint)
+			draw_texture_rect(row.sprite, Rect2(9, top + 2, 16, 16), false, row.tint)
 		else:
-			draw_circle(Vector2(18, top + 11), 7, row.tint)
+			draw_circle(Vector2(17, top + 10), 5, row.tint)
 		var text: String = row.title if row.group == "BUILDINGS" else "%s x%d" % [row.title, row.count]
-		draw_string(font, Vector2(34, top + 17), text, HORIZONTAL_ALIGNMENT_LEFT, 180, 14, tint)
-		draw_string(font, Vector2(WIDTH - 58, top + 17), "%d m" % row.gap, HORIZONTAL_ALIGNMENT_RIGHT, 50, 14, tint)
+		draw_string(font, Vector2(30, top + 15), text, HORIZONTAL_ALIGNMENT_LEFT, 134, 12, tint)
+		draw_string(font, Vector2(WIDTH - 62, top + 15), "%d m" % row.gap, HORIZONTAL_ALIGNMENT_RIGHT, 48, 12, Color("d9c08a"))
+	if more:  # scroll bar
+		var thumb := view * view / content
+		draw_rect(Rect2(WIDTH - 7, HEAD + 2 + scroll / content * view, 3, thumb), Color("d9c08a"))
+	# Pamagat sa ibabaw para matakpan ang umakyat na row.
+	var head := StyleBoxFlat.new()
+	head.bg_color = Color(0.1, 0.12, 0.18, 1.0)
+	head.corner_radius_top_left = 12
+	head.corner_radius_top_right = 12
+	draw_style_box(head, Rect2(0, 0, WIDTH, HEAD))
+	draw_string(font, Vector2(0, 18), "View List (%d m)" % battle.view_radius, HORIZONTAL_ALIGNMENT_CENTER, WIDTH, 13, Color("d9c08a"))
+	var border := StyleBoxFlat.new()
+	border.draw_center = false
+	border.border_color = Color("d9c08a")
+	border.set_border_width_all(2)
+	border.set_corner_radius_all(12)
+	draw_style_box(border, Rect2(0, 0, WIDTH, height))
