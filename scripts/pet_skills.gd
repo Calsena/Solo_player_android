@@ -1,9 +1,9 @@
 # FILE: pet_skills.gd
 # PURPOSE: 8 skill slot ng pet (4 column) sa ilalim ng character frame.
-#          1 = Pet (summon), 2 = Tamer, 3 = Pet Attack + AUTO, 4 = Follow + AUTO,
-#          5 = Protect + AUTO, 6 = passive, 7-8 = active + AUTO.
+#          1 = Pet (summon), 2 = Pet Attack + AUTO, 3 = Protect + AUTO,
+#          4 = Follow + AUTO, 5-6 = passive, 7-8 = active + AUTO.
 # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
-# VERSION: v6 | 2026-12-30 | Tamer slot, Auto Attack/Follow/Protect
+# VERSION: v6 | 2026-12-30 | Auto Attack/Follow/Protect, 2 passive + 2 active
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -54,12 +54,7 @@ func _press(slot: int, y: float) -> void:
 	match slot:
 		0:
 			_toggle_picker()
-		1:  # Tamer: i-tame ang kapapatay na mob
-			if battle.tame.offered:
-				battle.tame._ritual()
-			else:
-				battle._popup(battle.hero.position, "No mob to tame", Color("9fb0c8"))
-		2:  # Pet Attack: itutok ang pet sa target; ibabang bahagi = Auto Attack
+		1:  # Pet Attack: itutok ang pet sa target; ibabang bahagi = Auto Attack
 			if y > CELL - 30:
 				battle.pet_auto = not battle.pet_auto
 				if battle.pet_auto:
@@ -74,7 +69,7 @@ func _press(slot: int, y: float) -> void:
 				pet.prey = null
 				pet.locked = null
 			battle._store()
-		4:  # Auto Protect
+		2:  # Auto Protect
 			battle.pet_protect = not battle.pet_protect
 			if battle.pet_protect:
 				battle.pet_follow = false
@@ -160,28 +155,22 @@ func _draw() -> void:
 	_paw(0)
 	_label(0, pet.title().get_slice(" ", 0), 56)
 	_label(0, "Lv %d" % pet.level, 70)
-	var offered: bool = battle.tame.offered
-	_slot(1, SKILL if offered else IDLE, offered)
-	_label(1, "TAMER", 24)
-	if offered:  # sino at gaano kalaki ang tsansa
-		_label(1, battle.tame.found.name, 42)
-		_label(1, "Lv %d" % battle.tame.found.level, 56)
-		_label(1, "%d%%" % roundi(battle.tame.CHANCE * 100), 70)
-	_slot(2, ON if locked else IDLE, locked)
-	_icon(2, "attack", 30, 4, 1.0)
-	_label(2, "ATTACK", 44)
-	_auto_chip(2, battle.pet_auto)
+	_slot(1, ON if locked else IDLE, locked)
+	_icon(1, "attack", 30, 4, 1.0)
+	_label(1, "ATTACK", 44)
+	_auto_chip(1, battle.pet_auto)
+	_slot(2, ON if battle.pet_protect else IDLE, battle.pet_protect)
+	_paw(2, 18, 0.7)
+	_label(2, "PROTECT", 44)
+	_auto_chip(2, battle.pet_protect)
 	_slot(3, ON if battle.pet_follow else IDLE, battle.pet_follow)
 	_paw(3, 18, 0.7)
 	_label(3, "FOLLOW", 44)
 	_auto_chip(3, battle.pet_follow)
-	_slot(4, ON if battle.pet_protect else IDLE, battle.pet_protect)
-	_paw(4, 18, 0.7)
-	_label(4, "PROTECT", 44)
-	_auto_chip(4, battle.pet_protect)
-	_slot(5, DIM, false)
-	_icon(5, "lock", 36, 12, 0.35)
-	_label(5, "PASSIVE", 66)
+	for i in [4, 5]:
+		_slot(i, DIM, false)
+		_icon(i, "lock", 36, 12, 0.35)
+		_label(i, "PASSIVE %d" % (i - 3), 66)
 	for i in [6, 7]:
 		var on: bool = battle.pet_skill_auto[i - 6]
 		_slot(i, SKILL, on)

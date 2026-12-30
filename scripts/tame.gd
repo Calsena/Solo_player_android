@@ -15,7 +15,7 @@ const WorldData := preload("res://scripts/world_data.gd")
 const GLOW_OK := Color("5fe8ff")
 const GLOW_FAIL := Color("ff5a4a")
 const CHANCE := 0.3  # 30% tagumpay, 70% palya
-const OFFER_TIME := 8.0  # segundo na bukas ang Tamer slot
+const OFFER_TIME := 8.0  # segundo na bukas ang Tamer button
 const REACH := 8.0  # lampas dito, nawawala ang alok
 const PEDESTAL_PATH := "res://assets/ritual/ritual_pedestal.glb"
 const PEDESTAL_WIDTH := 2.2
@@ -28,7 +28,7 @@ const LINES := [
 ]
 
 var battle: Node
-var offered := false  # may puwedeng i-tame; pinipindot sa Tamer slot ng pet_skills.gd
+var offered := false  # may puwedeng i-tame; pinipindot sa Tamer button ng controls.gd
 var subtitle := Label.new()
 var found := {}  # DATA ng mob na puwedeng i-tame
 var spot := Vector3.ZERO

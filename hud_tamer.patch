@@ -1,0 +1,210 @@
+From 537299aa061160b81a68148882b7a6234d4bc3c2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 14:51:16 +0000
+Subject: [PATCH] hud: move Tamer beside Attack, rearrange pet skills (2
+ passive, 2 active), smaller joystick
+
+---
+ scripts/battle.gd     |  8 ++++++++
+ scripts/controls.gd   | 27 ++++++++++++++++++++++----
+ scripts/pet_skills.gd | 45 ++++++++++++++++---------------------------
+ scripts/tame.gd       |  4 ++--
+ 4 files changed, 50 insertions(+), 34 deletions(-)
+
+diff --git a/scripts/battle.gd b/scripts/battle.gd
+index 60fa9be..5dcd30d 100644
+--- a/scripts/battle.gd
++++ b/scripts/battle.gd
+@@ -1094,6 +1094,8 @@ func _update_locks() -> void:
+ 		locked = null
+ 	controls.locked = locked != null
+ 	controls.pet_locked = is_instance_valid(pet.locked)
++	controls.tame_offer = tame.found if tame.offered else {}
++	controls.tame_chance = tame.CHANCE
+ 	var found := [locked, pet.locked]
+ 	for i in 2:
+ 		lock_rings[i].visible = is_instance_valid(found[i])
+@@ -1109,6 +1111,12 @@ func _hero_turn(delta: float) -> void:
+ 		controls.pet_lock_pressed = false
+ 		pet.toggle_lock(self)
+ 	hero.cooldown -= delta
++	if controls.tamer_pressed:
++		controls.tamer_pressed = false
++		if tame.offered:
++			tame._ritual()
++			return
++		_popup(hero.position, "No mob to tame", Color("9fb0c8"))
+ 	if controls.skill_pressed:
+ 		controls.skill_pressed = false
+ 		if controls.skill_wait <= 0 and sp >= 30:
+diff --git a/scripts/controls.gd b/scripts/controls.gd
+index 5308e4d..f34c306 100644
+--- a/scripts/controls.gd
++++ b/scripts/controls.gd
+@@ -1,15 +1,20 @@
+ extends Control
+-# Joystick (kaliwa), Atake (kanan); ang skill ay nasa PLAYER SKILLS panel. Gumagana nang sabay ang dalawang daliri.
++# Joystick (kaliwa), Tamer at Atake (kanan); ang skill ay nasa PLAYER SKILLS panel. Gumagana nang sabay ang dalawang daliri.
+ 
+ const HudStyle := preload("res://scripts/hud_style.gd")
+-const STICK_R := 110.0
++const STICK_R := 80.0
++const KNOB_R := 36.0
+ const ATTACK_R := 72.0
++const TAMER_R := 54.0
+ 
+ var direction := Vector2.ZERO
+ var attacking := false
+ var skill_pressed := false
+ var lock_pressed := false
+ var pet_lock_pressed := false
++var tamer_pressed := false
++var tame_offer := {}  # galing sa battle; may laman kapag may puwedeng i-tame
++var tame_chance := 0.0
+ var locked := false  # galing sa battle, para sa itsura
+ var pet_locked := false
+ var skill_wait := 0.0
+@@ -32,8 +37,12 @@ func _attack() -> Vector2:
+ 	return size - Vector2(110, 110)
+ 
+ 
++func _tamer() -> Vector2:
++	return _attack() + Vector2(-146, 16)  # katabi ng Atake, pantay ang ilalim
++
++
+ func covers(at: Vector2) -> bool:
+-	return at.distance_to(_stick()) < STICK_R * 1.6 or at.distance_to(_attack()) < ATTACK_R
++	return at.distance_to(_stick()) < STICK_R * 1.6 or at.distance_to(_attack()) < ATTACK_R or at.distance_to(_tamer()) < TAMER_R
+ 
+ 
+ func _input(event: InputEvent) -> void:
+@@ -52,6 +61,8 @@ func _input(event: InputEvent) -> void:
+ 		elif event.position.distance_to(_attack()) < ATTACK_R:
+ 			attack_finger = event.index
+ 			attacking = true
++		elif visible and event.position.distance_to(_tamer()) < TAMER_R:
++			tamer_pressed = true
+ 	elif event is InputEventScreenDrag and event.index == stick_finger:
+ 		_drag(event.position)
+ 
+@@ -68,5 +79,13 @@ func _process(delta: float) -> void:
+ 
+ func _draw() -> void:
+ 	draw_circle(_stick(), STICK_R, Color(0, 0, 0, 0.3))
+-	draw_circle(_stick() + knob, 50, Color(1, 1, 1, 0.7))
++	draw_circle(_stick() + knob, KNOB_R, Color(1, 1, 1, 0.7))
+ 	HudStyle.round_button(self, _attack(), ATTACK_R, Color("c0504d"), "attack", "ATTACK", attacking, 18)
++	var offered := not tame_offer.is_empty()
++	HudStyle.round_button(self, _tamer(), TAMER_R, Color("3f6fb5") if offered else Color("5a6072"), "skill", "TAMER", false, 16)
++	if offered:  # sino at gaano kalaki ang tsansa
++		var note := "%s Lv %d  %d%%" % [tame_offer.name, tame_offer.level, roundi(tame_chance * 100)]
++		var at := _tamer() + Vector2(-110, -TAMER_R - 10)
++		var font := HudStyle.theme().default_font
++		draw_string_outline(font, at, note, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, 5, Color.BLACK)
++		draw_string(font, at, note, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, Color.WHITE)
+diff --git a/scripts/pet_skills.gd b/scripts/pet_skills.gd
+index 94945a5..70ab970 100644
+--- a/scripts/pet_skills.gd
++++ b/scripts/pet_skills.gd
+@@ -1,9 +1,9 @@
+ # FILE: pet_skills.gd
+ # PURPOSE: 8 skill slot ng pet (4 column) sa ilalim ng character frame.
+-#          1 = Pet (summon), 2 = Tamer, 3 = Pet Attack + AUTO, 4 = Follow + AUTO,
+-#          5 = Protect + AUTO, 6 = passive, 7-8 = active + AUTO.
++#          1 = Pet (summon), 2 = Pet Attack + AUTO, 3 = Protect + AUTO,
++#          4 = Follow + AUTO, 5-6 = passive, 7-8 = active + AUTO.
+ # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
+-# VERSION: v6 | 2026-12-30 | Tamer slot, Auto Attack/Follow/Protect
++# VERSION: v6 | 2026-12-30 | Auto Attack/Follow/Protect, 2 passive + 2 active
+ extends Control
+ 
+ const HudStyle := preload("res://scripts/hud_style.gd")
+@@ -54,12 +54,7 @@ func _press(slot: int, y: float) -> void:
+ 	match slot:
+ 		0:
+ 			_toggle_picker()
+-		1:  # Tamer: i-tame ang kapapatay na mob
+-			if battle.tame.offered:
+-				battle.tame._ritual()
+-			else:
+-				battle._popup(battle.hero.position, "No mob to tame", Color("9fb0c8"))
+-		2:  # Pet Attack: itutok ang pet sa target; ibabang bahagi = Auto Attack
++		1:  # Pet Attack: itutok ang pet sa target; ibabang bahagi = Auto Attack
+ 			if y > CELL - 30:
+ 				battle.pet_auto = not battle.pet_auto
+ 				if battle.pet_auto:
+@@ -74,7 +69,7 @@ func _press(slot: int, y: float) -> void:
+ 				pet.prey = null
+ 				pet.locked = null
+ 			battle._store()
+-		4:  # Auto Protect
++		2:  # Auto Protect
+ 			battle.pet_protect = not battle.pet_protect
+ 			if battle.pet_protect:
+ 				battle.pet_follow = false
+@@ -160,28 +155,22 @@ func _draw() -> void:
+ 	_paw(0)
+ 	_label(0, pet.title().get_slice(" ", 0), 56)
+ 	_label(0, "Lv %d" % pet.level, 70)
+-	var offered: bool = battle.tame.offered
+-	_slot(1, SKILL if offered else IDLE, offered)
+-	_label(1, "TAMER", 24)
+-	if offered:  # sino at gaano kalaki ang tsansa
+-		_label(1, battle.tame.found.name, 42)
+-		_label(1, "Lv %d" % battle.tame.found.level, 56)
+-		_label(1, "%d%%" % roundi(battle.tame.CHANCE * 100), 70)
+-	_slot(2, ON if locked else IDLE, locked)
+-	_icon(2, "attack", 30, 4, 1.0)
+-	_label(2, "ATTACK", 44)
+-	_auto_chip(2, battle.pet_auto)
++	_slot(1, ON if locked else IDLE, locked)
++	_icon(1, "attack", 30, 4, 1.0)
++	_label(1, "ATTACK", 44)
++	_auto_chip(1, battle.pet_auto)
++	_slot(2, ON if battle.pet_protect else IDLE, battle.pet_protect)
++	_paw(2, 18, 0.7)
++	_label(2, "PROTECT", 44)
++	_auto_chip(2, battle.pet_protect)
+ 	_slot(3, ON if battle.pet_follow else IDLE, battle.pet_follow)
+ 	_paw(3, 18, 0.7)
+ 	_label(3, "FOLLOW", 44)
+ 	_auto_chip(3, battle.pet_follow)
+-	_slot(4, ON if battle.pet_protect else IDLE, battle.pet_protect)
+-	_paw(4, 18, 0.7)
+-	_label(4, "PROTECT", 44)
+-	_auto_chip(4, battle.pet_protect)
+-	_slot(5, DIM, false)
+-	_icon(5, "lock", 36, 12, 0.35)
+-	_label(5, "PASSIVE", 66)
++	for i in [4, 5]:
++		_slot(i, DIM, false)
++		_icon(i, "lock", 36, 12, 0.35)
++		_label(i, "PASSIVE %d" % (i - 3), 66)
+ 	for i in [6, 7]:
+ 		var on: bool = battle.pet_skill_auto[i - 6]
+ 		_slot(i, SKILL, on)
+diff --git a/scripts/tame.gd b/scripts/tame.gd
+index e06eea4..7272a18 100644
+--- a/scripts/tame.gd
++++ b/scripts/tame.gd
+@@ -15,7 +15,7 @@ const WorldData := preload("res://scripts/world_data.gd")
+ const GLOW_OK := Color("5fe8ff")
+ const GLOW_FAIL := Color("ff5a4a")
+ const CHANCE := 0.3  # 30% tagumpay, 70% palya
+-const OFFER_TIME := 8.0  # segundo na bukas ang Tamer slot
++const OFFER_TIME := 8.0  # segundo na bukas ang Tamer button
+ const REACH := 8.0  # lampas dito, nawawala ang alok
+ const PEDESTAL_PATH := "res://assets/ritual/ritual_pedestal.glb"
+ const PEDESTAL_WIDTH := 2.2
+@@ -28,7 +28,7 @@ const LINES := [
+ ]
+ 
+ var battle: Node
+-var offered := false  # may puwedeng i-tame; pinipindot sa Tamer slot ng pet_skills.gd
++var offered := false  # may puwedeng i-tame; pinipindot sa Tamer button ng controls.gd
+ var subtitle := Label.new()
+ var found := {}  # DATA ng mob na puwedeng i-tame
+ var spot := Vector3.ZERO
+-- 
+2.43.0
+

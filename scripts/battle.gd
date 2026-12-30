@@ -1094,6 +1094,8 @@ func _update_locks() -> void:
 		locked = null
 	controls.locked = locked != null
 	controls.pet_locked = is_instance_valid(pet.locked)
+	controls.tame_offer = tame.found if tame.offered else {}
+	controls.tame_chance = tame.CHANCE
 	var found := [locked, pet.locked]
 	for i in 2:
 		lock_rings[i].visible = is_instance_valid(found[i])
@@ -1109,6 +1111,12 @@ func _hero_turn(delta: float) -> void:
 		controls.pet_lock_pressed = false
 		pet.toggle_lock(self)
 	hero.cooldown -= delta
+	if controls.tamer_pressed:
+		controls.tamer_pressed = false
+		if tame.offered:
+			tame._ritual()
+			return
+		_popup(hero.position, "No mob to tame", Color("9fb0c8"))
 	if controls.skill_pressed:
 		controls.skill_pressed = false
 		if controls.skill_wait <= 0 and sp >= 30:
