@@ -1,7 +1,8 @@
 # FILE: stat_data.gd
 # PURPOSE: Stat points at mga hinangong stat (pen, def, bilis, CDR). Dito ang lahat ng pang-balance.
 # DEPENDS: hero_data.gd
-# VERSION: v2 | 2026-12-30 | P.LUK at M.LUK para sa crit
+# VERSION: v3 | 2026-12-30 | VIT para sa HP lang; P.Def sa STR, M.Def sa INT
+# v4 | 2026-12-30 | HP regen (VIT+STR) at SP regen (INT+DEX)
 extends RefCounted
 
 const HeroData := preload("res://scripts/hero_data.gd")
@@ -16,6 +17,14 @@ const WALK := 3.0  # metro kada segundo sa simula
 const MAX_WALK := 4.5
 const MAX_CDR := 0.4
 const MIN_INTERVAL := 0.3  # pinakamabilis na atake, segundo
+# Regen: kabuuan ng 2 stat; bawat REGEN_STEP points ay may dagdag.
+const REGEN_STEP := 10
+const HP_REGEN_BASE := 0.005  # 0.5% ng Max HP kada segundo
+const HP_REGEN_PLUS := 0.0025  # +0.25% bawat hakbang (VIT + STR)
+const MAX_HP_REGEN := 0.03
+const SP_REGEN_BASE := 4.0  # SP kada segundo
+const SP_REGEN_PLUS := 0.5  # bawat hakbang (INT + DEX)
+const MAX_SP_REGEN := 10.0
 
 
 # Points na hindi pa nailalagay. Kinukuwenta, kaya may points din ang mga lumang character.
@@ -54,11 +63,15 @@ static func derive(id: String, added: Dictionary) -> Dictionary:
 	var stats := totals(id, added)
 	var agi: int = HeroData.HEROES[id].stats.AGI
 	var extra: int = added.get("AGI", 0)
+	var hp_steps: int = (stats.VIT + stats.STR) / REGEN_STEP
+	var sp_steps: int = (stats.INT + stats.DEX) / REGEN_STEP
 	return {
+		"hp_regen": minf(HP_REGEN_BASE + hp_steps * HP_REGEN_PLUS, MAX_HP_REGEN),  # bahagi ng Max HP
+		"sp_regen": minf(SP_REGEN_BASE + sp_steps * SP_REGEN_PLUS, MAX_SP_REGEN),
 		"ppen": stats.STR * 0.5 + stats.DEX * 0.3,
 		"mpen": stats.INT * 0.6,
-		"pdef": stats.VIT * 0.8 + stats.STR * 0.2,
-		"mdef": stats.INT * 0.5 + stats.VIT * 0.4,
+		"pdef": stats.STR * 0.8,
+		"mdef": stats.INT * 0.8,
 		"interval": maxf((1.3 - agi * 0.07) / (1.0 + extra * 0.01), MIN_INTERVAL),
 		"walk": minf(WALK * (1.0 + extra * 0.005), MAX_WALK),
 		"cdr": minf(stats.INT * 0.005, MAX_CDR),

@@ -1,4 +1,7 @@
-extends Node3D
+extends CharacterBody3D
+# VERSION: v2 | 2026-12-30 | physics: hindi nagtatagusan ang hero at mga mob
+
+const BODY_RADIUS := 0.35
 
 const Models := preload("res://scripts/models.gd")
 
@@ -20,6 +23,14 @@ var last := Vector3.INF
 func setup(id: String, health: float, attack: float, look := {}) -> void:
 	model = Models.make(id, look)
 	add_child(model)
+	motion_mode = MOTION_MODE_FLOATING  # patag ang mapa, walang gravity
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = BODY_RADIUS
+	capsule.height = 1.4
+	shape.shape = capsule
+	shape.position.y = 0.7
+	add_child(shape)
 	if model.has_meta("anim"):
 		anim = model.get_meta("anim")
 	max_hp = health
@@ -36,6 +47,23 @@ func setup(id: String, health: float, attack: float, look := {}) -> void:
 func hurt(damage: float) -> void:
 	hp = maxf(hp - damage, 0.0)
 	bar.value = hp
+	if hp <= 0:
+		collision_layer = 0  # puwedeng daanan ang patay
+
+
+# Lakad papunta sa puntong ito; umiikot sa katawang nakaharang. True kung may nabangga.
+func step_to(point: Vector3) -> bool:
+	var motion := point - position
+	motion.y = 0.0
+	var hit := move_and_collide(motion)
+	if hit:
+		var rest := hit.get_remainder()
+		var slid := rest.slide(hit.get_normal())
+		if slid.length() < rest.length() * 0.2:  # harapang bangga: tumabi
+			slid = hit.get_normal().cross(Vector3.UP) * rest.length()
+		move_and_collide(slid)
+	position.y = 0.0
+	return hit != null
 
 
 func face(point: Vector3) -> void:
@@ -81,6 +109,7 @@ func fall() -> void:
 
 func revive() -> void:
 	down = false
+	collision_layer = 1
 	model.rotation.x = 0.0
 	if anim:
 		anim.play("Idle_4")

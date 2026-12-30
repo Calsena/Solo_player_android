@@ -14,6 +14,12 @@ const WORN_COLOR := Color("7a5a2a")
 const ITEM_DIR := "res://assets/items/"  # dito ilalagay ang mga image galing Meshy
 const ICON_SIZE := 32.0
 const BOB := 4.0  # taas ng pag-angat-baba (px)
+# Paliwanag sa ilalim ng bawat stat.
+const STAT_HELP := {
+	"STR": "P.Def, P.Pen, HP regen", "AGI": "Attack speed, walk speed",
+	"VIT": "Max HP, HP regen", "INT": "M.Def, M.Pen, CDR, SP regen",
+	"DEX": "P.Pen, SP regen", "PLUK": "Physical crit", "MLUK": "Magic crit",
+}
 # tab -> [slot sa kaliwa, slot sa kanan]
 const TABS := {
 	"Gear": [["crown", "helmet", "facemask", "weapon_r", "gloves", "leggings"], ["cape", "breastplate", "weapon_l", "belt", "shorts", "shoes"]],
@@ -124,7 +130,10 @@ func _fill_stats() -> void:
 	for key in stats:
 		var y := 142 + row * 52
 		var bonus: int = battle.added.get(key, 0)
-		_text(content, "%s   %d%s" % [StatData.LABELS.get(key, key), stats[key], "  (+%d)" % bonus if bonus else ""], Vector2(160, y + 8), 22, Color.WHITE)
+		_text(content, "%s   %d%s" % [StatData.LABELS.get(key, key), stats[key], "  (+%d)" % bonus if bonus else ""], Vector2(160, y), 22, Color.WHITE)
+		# Ang pangunahing stat ng class ang nagpapataas din ng Attack.
+		var attack: String = "Attack, " if battle.STYLES[battle.id].stat == key else ""
+		_text(content, attack + STAT_HELP[key], Vector2(160, y + 29), 12, Color("9fb0c8"))
 		if key in StatData.ADDABLE:
 			var plus := _button(content, "+", Rect2(360, y, 80, 46), Color("3f6fa8") if left else SLOT_COLOR)
 			plus.disabled = left <= 0
@@ -140,10 +149,11 @@ func _fill_stats() -> void:
 		["Physical Def", "%.1f" % d.pdef], ["Magical Def", "%.1f" % d.mdef],
 		["Physical Crit", "%.1f%%" % (d.pcrit * 100)], ["Magic Crit", "%.1f%%" % (d.mcrit * 100)],
 		["Attack Speed", "%.2f / s" % (1.0 / d.interval)], ["Walk Speed", "%.2f m/s" % d.walk],
+		["HP Regen", "%.1f / s" % (battle.hero.max_hp * d.hp_regen)], ["SP Regen", "%.1f / s" % d.sp_regen],
 		["Skill Cooldown", "%.1f s  (-%d%%)" % [6.0 * (1.0 - d.cdr), roundi(d.cdr * 100)]],
 	]
 	for n in lines.size():
-		var y := 84 + n * 40
+		var y := 84 + n * 33  # kasya ang 13 linya sa itaas ng mga tab
 		_text(content, lines[n][0], Vector2(850, y), 21, Color("9fb0c8"))
 		_text(content, lines[n][1], Vector2(1030, y), 21, Color.WHITE)
 

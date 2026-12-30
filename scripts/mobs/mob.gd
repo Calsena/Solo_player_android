@@ -89,7 +89,7 @@ func take_turn(battle: Node, delta: float) -> bool:
 	var hero: Node3D = battle.hero
 	face(hero.position)
 	if position.distance_to(hero.position) > data.reach:
-		position = Graveyard.push_out(battle, battle._bounded(position.move_toward(battle._around(position, hero.position), data.speed * delta)))
+		step_to(Graveyard.push_out(battle, battle._bounded(position.move_toward(battle._around(position, hero.position), data.speed * delta))))
 		return false
 	cooldown -= delta
 	if cooldown <= 0:

@@ -36,6 +36,7 @@ const Hunt := preload("res://scripts/hunt.gd")
 const Pet := preload("res://scripts/pet.gd")
 const PetFrame := preload("res://scripts/pet_frame.gd")
 const PetBag := preload("res://scripts/pet_bag.gd")
+const Tame := preload("res://scripts/tame.gd")
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -92,6 +93,7 @@ var pan := Vector3.ZERO  # layo ng camera sa hero dahil sa drag
 var press_at := Vector2.INF  # simula ng pindot sa mapa
 var dragging := false
 var enemy_frame: TargetFrame
+var tame := Tame.new()
 var ui := CanvasLayer.new()
 var controls := Controls.new()
 var portrait: HudPortrait
@@ -202,6 +204,8 @@ func _ready() -> void:
 	pet.spawn(self, hero.position)
 
 	_build_ui()
+	tame.battle = self
+	add_child(tame)
 	OfflineGain.apply(self, walked)
 	for i in 8:
 		_spawn()
@@ -853,8 +857,12 @@ func _process(delta: float) -> void:
 	marker.visible = move_to != Vector3.INF
 	if marker.visible:
 		marker.position = move_to + Vector3(0, 0.1, 0)
-	sp = minf(sp + delta * 4.0, 100.0)
+	sp = minf(sp + delta * derived.sp_regen, 100.0)
 	sp_bar.value = sp
+	if hero.hp > 0 and hero.hp < hero.max_hp:  # walang regen kapag patay
+		hero.hp = minf(hero.hp + hero.max_hp * derived.hp_regen * delta, hero.max_hp)
+		hero.bar.value = hero.hp
+		hp_bar.value = hero.hp
 	pet.follow(hero, delta)
 	for unit in mobs + [hero]:
 		_place_bar(unit)
@@ -923,19 +931,21 @@ func _hero_turn(delta: float) -> void:
 			return
 	elif move_to != Vector3.INF and not controls.attacking:
 		hero.face(move_to)
-		_walk(move_to, delta)
-		if hero.position.distance_to(move_to) < 0.1:
+		var blocked := _walk(move_to, delta)
+		# Kapag may nakatayo sa mismong pupuntahan, ituring nang nakarating.
+		if hero.position.distance_to(move_to) < (1.0 if blocked else 0.1):
 			move_to = Vector3.INF
 		return
 	player_attack.turn(delta, stick)
 
 
-func _walk(to: Vector3, delta: float) -> void:
-	hero.position = hero.position.move_toward(_around(hero.position, to), derived.walk * delta)
-	hero.position = _bounded(hero.position)
+func _walk(to: Vector3, delta: float) -> bool:
+	var next := hero.position.move_toward(_around(hero.position, to), derived.walk * delta)
+	var blocked: bool = hero.step_to(_bounded(next))
 	clock += delta
 	if not hero.anim:
 		hero.model.position.y = absf(sin(clock * 12.0)) * 0.15  # hakbang
+	return blocked
 
 
 func _popup(at: Vector3, text: String, color: Color) -> void:
@@ -956,6 +966,7 @@ func _popup(at: Vector3, text: String, color: Color) -> void:
 func _reward(mob: Unit) -> void:
 	mobs.erase(mob)
 	mob.bar.queue_free()
+	tame.offer(mob)
 	var tween := mob.create_tween()
 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.tween_callback(mob.queue_free)

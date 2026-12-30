@@ -11,6 +11,9 @@ var battle: Node
 var title := Label.new()
 var bars: Array[ProgressBar] = []  # HP, SP, EXP
 var texts: Array[Label] = []
+var stage := SubViewport.new()
+var model: Node3D
+var shown := {}  # anyo na nasa larawan
 
 
 func _init() -> void:
@@ -62,7 +65,6 @@ func _picture() -> SubViewportContainer:
 	holder.custom_minimum_size = Vector2(58, 70)
 	holder.stretch = true
 	holder.mouse_filter = MOUSE_FILTER_IGNORE
-	var stage := SubViewport.new()
 	stage.own_world_3d = true
 	stage.transparent_bg = true
 	holder.add_child(stage)
@@ -73,7 +75,7 @@ func _picture() -> SubViewportContainer:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 25, 0)
 	stage.add_child(sun)
-	var model := Pet.make_model()
+	model = Pet.make_model()
 	model.rotation.y = 0.35
 	stage.add_child(model)
 	return holder
@@ -81,7 +83,13 @@ func _picture() -> SubViewportContainer:
 
 func _process(_delta: float) -> void:
 	var pet: Pet = battle.pet
-	title.text = "%s  Lv %d" % [Pet.NAME, pet.level]
+	title.text = "%s  Lv %d" % [pet.title(), pet.level]
+	if pet.form != shown:  # nag-transform: palitan ang larawan
+		shown = pet.form.duplicate()
+		model.queue_free()
+		model = Pet.make_model(shown)
+		model.rotation.y = 0.35
+		stage.add_child(model)
 	var maxed := pet.level >= Pet.MAX_LEVEL
 	var values := [[pet.hp, pet.max_hp()], [pet.sp, 100.0], [1 if maxed else pet.xp, 1 if maxed else pet.need_xp()]]
 	for i in 3:

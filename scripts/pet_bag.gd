@@ -1,7 +1,7 @@
 # FILE: pet_bag.gd
 # PURPOSE: Screen ng 4 na bag ng pet: tanggal/kabit ng bag at lipat ng item sa pagitan ng character at pet.
 # DEPENDS: equipment.gd (mga helper), pet.gd, item_data.gd
-# VERSION: v1 | 2026-12-30
+# VERSION: v2 | 2026-12-30 | kabuuang slots ng character at pet
 extends "res://scripts/equipment.gd"
 
 const Pet := preload("res://scripts/pet.gd")
@@ -53,13 +53,29 @@ func _fill() -> void:
 		note = "" if pet.toggle_bag(type) else "Empty the bag first."
 		_saved())
 	_text(content, note, Vector2(284, 196), 20, Color("ff6b5e"))
+	_totals()
 	_side(true, Rect2(64, 250, 560, 440))
 	_side(false, Rect2(656, 250, 560, 440))
 
 
+# Kabuuang slots ng 4 na bag: character at pet.
+func _totals() -> void:
+	var mine := [0, 0]  # [nagamit, kabuuan]
+	var pets := [0, 0]
+	for key in ItemData.BAG_TYPES:
+		mine[0] += battle.bag_used(key)
+		mine[1] += battle.bag_capacity(key)
+		pets[0] += battle.pet.used(key)
+		pets[1] += battle.pet.bags[key]
+	_text(content, "Total slots:  Character %d / %d    Pet %d / %d" % [mine[0], mine[1], pets[0], pets[1]], Vector2(656, 196), 20, Color("d9c08a"))
+
+
 # Isang panig: laman ng pet (pindot = ibalik) o ng character (pindot = ibigay sa pet).
 func _side(of_pet: bool, rect: Rect2) -> void:
-	_text(content, "In Pet  (tap to return)" if of_pet else "In Character  (tap to give)", rect.position, 22, Color("d9c08a"))
+	var used: int = battle.pet.used(type) if of_pet else battle.bag_used(type)
+	var capacity: int = battle.pet.bags[type] if of_pet else battle.bag_capacity(type)
+	var heading := "In Pet  (tap to return)" if of_pet else "In Character  (tap to give)"
+	_text(content, "%s   %d / %d slots" % [heading, used, capacity], rect.position, 22, Color("ff6b5e") if capacity and used >= capacity else Color("d9c08a"))
 	var scroll := ScrollContainer.new()
 	scroll.position = rect.position + Vector2(0, 38)
 	scroll.size = rect.size - Vector2(0, 38)
