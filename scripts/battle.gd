@@ -87,6 +87,8 @@ var target: Unit
 var mobs: Array[Unit] = []
 var respawns: Array = []  # napatay na mob na hinihintay: {clock, left, script, data, level}
 var auto := true
+var pet_auto := false  # OFF = tumutulong lang sa target ng hero
+var defend := true  # kusang lalabanan ang umaatake
 var spawn_timer := 0.0
 var down_timer := 0.0
 var grave := Vector3.INF  # graveyard ng kontinente; Earth lang
@@ -140,6 +142,8 @@ func _ready() -> void:
 		save.set_value("player", "world", world)
 	var place := WorldData.place(world, continent)
 	auto = save.get_value("settings", "auto", true)
+	pet_auto = save.get_value("settings", "pet_auto", false)
+	defend = save.get_value("settings", "defend", true)
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	hunt.kind = save.get_value("player", "hunt", "")
 	pet.load_data(save.get_value(id, "pet", {}))
@@ -1147,9 +1151,14 @@ func _fall() -> void:
 	down_timer = 3.0
 	hero.fall()
 	move_to = Vector3.INF
+	tapped = null
+	hunt.finish()
+	sp = 100.0
+	controls.skill_wait = 0.0
 	target = null
 	for mob in mobs:
-		mob.angry = false
+		mob.calm()
+	pet.revive(hero)
 
 
 func _store() -> void:
@@ -1174,6 +1183,8 @@ func _store() -> void:
 	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
 	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
 	save.set_value("settings", "auto", auto)
+	save.set_value("settings", "pet_auto", pet_auto)
+	save.set_value("settings", "defend", defend)
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))
 	save_timer = 0.0

@@ -19,22 +19,21 @@ func _ready() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
+	box.add_theme_constant_override("separation", 10)
 	center.add_child(box)
 	var title := Label.new()
 	title.text = "Settings"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 36)
 	box.add_child(title)
-	var toggle := _button(box, "", battle.AUTO_ON)
-	var show_auto := func():
-		toggle.text = "Auto Battle: ON" if battle.auto else "Auto Battle: OFF"
-		HudStyle.paint(toggle, battle.AUTO_ON if battle.auto else battle.AUTO_OFF)
-	show_auto.call()
-	toggle.pressed.connect(func():
-		battle.auto = not battle.auto
-		show_auto.call()
-		battle._store())
+	var tabs := TabContainer.new()
+	tabs.use_hidden_tabs_for_min_size = true
+	box.add_child(tabs)
+	var hero_tab := _tab(tabs, "Character")
+	_toggle(hero_tab, "Auto Battle", func(): return battle.auto, func(on): battle.auto = on)
+	_toggle(hero_tab, "Auto Defend", func(): return battle.defend, func(on): battle.defend = on)
+	_toggle(hero_tab, "Auto Add Stats", func(): return battle.auto_stats, battle.set_auto_stats)
+	_toggle(_tab(tabs, "Pet"), "Pet Auto Battle", func(): return battle.pet_auto, func(on): battle.pet_auto = on)
 	_zoom_row(box)
 	var frame := _button(box, "", Color("3f6fa8"))
 	var show_frame := func(): frame.text = "Enemy Frame: %s" % battle.enemy_frame.NAMES[battle.enemy_frame.style]
@@ -50,6 +49,28 @@ func _ready() -> void:
 	_button(box, "Close", Color("5a6072")).pressed.connect(func():
 		get_tree().paused = false
 		queue_free())
+
+
+func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = title
+	page.add_theme_constant_override("separation", 8)
+	tabs.add_child(page)
+	return page
+
+
+func _toggle(parent: Control, title: String, read: Callable, write: Callable) -> void:
+	var button := _button(parent, "", battle.AUTO_ON)
+	button.custom_minimum_size.y = 60
+	var refresh := func():
+		var on: bool = read.call()
+		button.text = "%s: %s" % [title, "ON" if on else "OFF"]
+		HudStyle.paint(button, battle.AUTO_ON if on else battle.AUTO_OFF)
+	refresh.call()
+	button.pressed.connect(func():
+		write.call(not read.call())
+		refresh.call()
+		battle._store())
 
 
 # [-] Zoom: 100% [+]

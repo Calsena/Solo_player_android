@@ -13,6 +13,7 @@ var mdef := 0.0
 var cooldown := 0.0
 var exp_reward := 0
 var angry := false
+var foe := "hero"  # sino ang hinahabol ng mob: "hero" o "pet"
 var model: Node3D
 var bar := ProgressBar.new()
 var sp := 100.0

@@ -160,8 +160,8 @@ func _show(boss: Dictionary) -> void:
 		"reach": 1.0 + tier.size * 0.4, "cooldown": 1.6}, true)
 	if boss.tier == ELEMENTAL:  # golem na kakulay ng elemento, magic ang atake
 		info.merge({"shape": "golem", "color": element()[1], "tint": element()[1], "magic": true}, true)
-	elif BossModel.pick(source) != "":
-		info.glb = BossModel.pick(source)
+	elif BossModel.pick(source, info.name) != "":
+		info.glb = BossModel.pick(source, info.name)
 	var first := WorldData.continent_level(battle.continent)
 	var level: int = WorldData.continent_last_level(battle.continent) if tier.level < 0 else first + tier.level
 	var unit := Boss.new()

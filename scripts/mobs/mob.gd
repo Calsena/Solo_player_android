@@ -89,10 +89,12 @@ func take_turn(battle: Node, delta: float) -> bool:
 		if not wants_aggro(battle):
 			return false
 		angry = true
+		foe = "hero"
 	var hero: Node3D = battle.hero
-	face(hero.position)
-	if position.distance_to(hero.position) > data.reach:
-		step_to(Graveyard.push_out(battle, battle._bounded(position.move_toward(battle._around(position, hero.position), data.speed * delta))))
+	var prey: Node3D = battle.pet.node if _on_pet(battle) else hero
+	face(prey.position)
+	if position.distance_to(prey.position) > data.reach:
+		step_to(Graveyard.push_out(battle, battle._bounded(position.move_toward(battle._around(position, prey.position), data.speed * delta))))
 		return false
 	cooldown -= delta
 	if cooldown <= 0:
@@ -114,6 +116,27 @@ func give_up(battle: Node) -> void:
 		battle.tapped = null
 
 
+func _on_pet(battle: Node) -> bool:
+	return foe == "pet" and battle.pet.node != null and battle.pet.down <= 0
+
+
+# Inatake ng pet. Elemental Boss (3) at Pet Boss (4): ang amo ang binabalikan.
+func pet_hit() -> void:
+	if int(get_meta("tier", -1)) >= 3:
+		foe = "hero"
+	elif not angry:
+		foe = "pet"
+	angry = true
+
+
+# Burahin ang laban: kalmado at buo ulit ang buhay.
+func calm() -> void:
+	angry = false
+	foe = "hero"
+	hp = max_hp
+	bar.value = hp
+
+
 # Nasa loob ba ng "radius" metro ang hero? Zero = hindi kailanman.
 func near(battle: Node, radius: float) -> bool:
 	return position.distance_to(battle.hero.position) < radius
@@ -131,6 +154,10 @@ func attack_hero(battle: Node) -> void:
 # Karaniwang suntok; tinatawag ng mga mob script.
 func basic_attack(battle: Node) -> void:
 	var magic := is_magic(data)
+	if _on_pet(battle):
+		battle.pet.hurt(battle, StatData.damage(atk, battle.pet.form.get("mdef" if magic else "pdef", 0.0)))
+		lunge(0.5)
+		return
 	var dealt := StatData.damage(atk, battle.derived.mdef if magic else battle.derived.pdef)
 	battle.hero.hurt(dealt)
 	lunge(0.5)

@@ -4,18 +4,16 @@ extends RefCounted
 
 const HEIGHT := 1.1  # taas bago i-multiply sa tier.size
 const DIR := "res://assets/mobs/models/%s.glb"
-# model: [idle, run, attack, hit, death]
-const CLIPS := {
-	"goblin": ["Idle", "Running", "Charged_Upward_Slash", "Hit_Reaction_1", "Dead"],
-	"treant": ["Idle", "Running", "Boxing_Guard_Right_Straight_Kick", "Hit_Reaction_1", "Shot_and_Slow_Fall_Backward"],
-	"wild_boar": ["deer_idle01", "dog_run", "", "", "rabbit_ANIM_Rabbit_Death"],
-	"wolf": ["", "dog_run", "", "", ""],
-}
+# Salitang hahanapin sa pangalan ng clip; kaya kahit anong bagong GLB ay gagana.
+const KEYS := {"idle": ["idle"], "run": ["running", "dog_run"], "attack": ["slash", "kick", "cast", "attack"], "hit": ["reaction"], "death": ["dead", "death", "fall"]}
 const SHAPES := {"wolf": "wolf", "boar": "wild_boar", "tree": "treant", "slime": "slime"}
 
 
 # Aling model ang bagay sa mob na ito; "" = basic shape pa rin.
-static func pick(info: Dictionary) -> String:
+static func pick(info: Dictionary, title := "") -> String:
+	var own := title.to_lower().replace(" ", "_")  # hal. "Elder Snow Wolf" -> elder_snow_wolf.glb
+	if own and ResourceLoader.exists(DIR % own):
+		return own
 	if String(info.name).contains("Goblin"):
 		return "goblin"
 	var shapes := {"Wolf": "wolf", "Slime": "slime"}  # lumang mob na walang "shape"
@@ -54,16 +52,23 @@ static func make(file: String) -> Node3D:
 	holder.add_child(fit)
 	root.set_meta("glb", true)
 	var players := body.find_children("*", "AnimationPlayer", true, false)
-	if players and CLIPS.has(file):
+	if players:
 		var anim: AnimationPlayer = players[0]
 		var clips := {}
-		var keys := ["idle", "run", "attack", "hit", "death"]
-		for i in keys.size():
-			var clip: String = CLIPS[file][i]
-			clips[keys[i]] = clip if anim.has_animation(clip) else ""
-			if i < 2 and clips[keys[i]] != "":
-				anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		for key in KEYS:
+			clips[key] = _find(anim, key)
+			if key in ["idle", "run"] and clips[key] != "":
+				anim.get_animation(clips[key]).loop_mode = Animation.LOOP_LINEAR
 		root.set_meta("anim", anim)
 		root.set_meta("clips", clips)
 		root.set_meta("attack", clips.attack)
 	return root
+
+
+static func _find(anim: AnimationPlayer, key: String) -> String:
+	for word in KEYS[key]:
+		for clip in anim.get_animation_list():
+			# Ang "..._Reaction" ay pang-hit lang, hindi atake.
+			if clip.to_lower().contains(word) and (key == "hit" or not clip.contains("Reaction")):
+				return clip
+	return ""

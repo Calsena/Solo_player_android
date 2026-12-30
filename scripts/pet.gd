@@ -30,6 +30,7 @@ var time := 0.0
 var side := -1.2  # kaliwa o kanan ng hero
 var form := {}  # itsura at stats ng na-tame na mob; walang laman = Water Spirit
 var prey: Variant  # inaatakeng mob
+var down := 0.0  # segundo bago mag-respawn
 var wait := 0.0  # oras bago ang susunod na atake
 
 
@@ -207,14 +208,18 @@ static func _water(tint: Color, wobble: float) -> ShaderMaterial:
 # Umaatake lang kapag may anyo na, at sa mob lang na inatake ng player (tingnan ang assist).
 func turn(battle: Node, delta: float) -> void:
 	wait -= delta
-	if form.is_empty() or not node:
+	if form.is_empty() or not node or down > 0:
 		return
 	var hero: Node3D = battle.hero
 	if hero.hp <= 0 or Graveyard.inside(battle, hero.position):
 		prey = null
 		return
 	if not _valid(battle, prey):
-		prey = null  # hindi naghahanap ng sariling target
+		prey = null
+		if battle.pet_auto:  # Auto Battle ng pet: pinakamalapit; hindi gagalawin ang tahimik na boss
+			for mob in battle.mobs:
+				if _valid(battle, mob) and (mob.angry or not mob.has_meta("tier")) and (not prey or node.position.distance_to(mob.position) < node.position.distance_to(prey.position)):
+					prey = mob
 	if not prey or wait > 0 or node.position.distance_to(prey.position) > form.reach + 0.3:
 		return
 	wait = form.cooldown
@@ -226,7 +231,7 @@ func turn(battle: Node, delta: float) -> void:
 	lunge.tween_property(model, "position", rest + Vector3(0, 0, 0.5), 0.1)
 	lunge.tween_property(model, "position", rest, 0.15)
 	var dealt := StatData.damage(atk(), prey.mdef if form.magic else prey.pdef)
-	prey.angry = true
+	prey.pet_hit()
 	prey.hurt(dealt)
 	prey.flinch()
 	battle._popup(prey.position, str(int(dealt)), Color("8fe0ff"))
@@ -245,11 +250,40 @@ func _valid(battle: Node, mob: Variant) -> bool:
 	return is_instance_valid(mob) and mob.hp > 0 and battle.mobs.has(mob) and battle.hunt.allows(mob) and battle.hero.position.distance_to(mob.position) < HUNT_RANGE
 
 
+func hurt(battle: Node, damage: float) -> void:
+	hp = maxf(hp - damage, 0.0)
+	battle._popup(node.position, str(int(damage)), Color("ff6b5e"))
+	if hp > 0:
+		return
+	down = 3.0
+	prey = null
+	node.visible = false
+	for mob in battle.mobs:
+		if mob.foe == "pet":
+			mob.calm()
+
+
+func revive(hero: Node3D) -> void:
+	down = 0.0
+	prey = null
+	hp = max_hp()
+	sp = 100.0
+	if node:
+		node.visible = true
+		node.position = hero.position + Vector3(side, 0, 0.6)
+
+
 # Sumusunod sa likod ng hero, o lumalapit sa inaatake.
 func follow(hero: Node3D, delta: float) -> void:
 	sp = minf(sp + delta * 4.0, 100.0)
 	if not node:
 		return
+	if down > 0:  # patay: babalik sa tabi ng hero, malinis ang estado
+		down -= delta
+		if down <= 0:
+			revive(hero)
+		return
+	hp = minf(hp + max_hp() * 0.01 * delta, max_hp())
 	var goal := hero.position + Vector3(side, 0, 0.6)
 	if is_instance_valid(prey):
 		var from: Vector3 = node.position - prey.position

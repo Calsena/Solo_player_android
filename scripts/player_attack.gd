@@ -24,11 +24,18 @@ func _init(owner: Node) -> void:
 # Pagpili ng target at basic attack; "stick" = galaw ng joystick.
 func turn(delta: float, stick: Vector2) -> void:
 	var hunting: bool = battle.hunt.kind != ""
-	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not battle.hunt.allows(battle.target):
+	# Auto Defend: puntahan ang nananakot, maliban kung may sariling pinindot na target.
+	var threat: Unit = _threat() if battle.defend else null
+	if threat and (not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (_threatens(battle.target) or is_same(battle.target, battle.tapped))):
+		battle.target = threat
+	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (battle.hunt.allows(battle.target) or (battle.defend and _threatens(battle.target))):
 		battle.target = null
 		if battle.auto or battle.controls.attacking or hunting:
 			for mob in battle.mobs:
 				if not battle.hunt.allows(mob):
+					continue
+				# Hayaan sa pet ang mob na siya ang hinahabol.
+				if mob.angry and mob.foe == "pet" and not battle.controls.attacking:
 					continue
 				# Hindi kusang susugod sa tahimik na boss; kailangan siyang pindutin o siya ang lumusob.
 				if mob.has_meta("tier") and not mob.angry and not battle.controls.attacking:
@@ -40,7 +47,7 @@ func turn(delta: float, stick: Vector2) -> void:
 					battle.target = mob
 			if hunting and battle.auto and not battle.target and stick == Vector2.ZERO:
 				battle.hunt.go_back()
-	if not battle.target or not (hunting or battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
+	if not battle.target or not (hunting or battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped) or (battle.defend and _threatens(battle.target))):
 		return
 	var style: Dictionary = battle.STYLES[battle.id]
 	# Bawal umatake mula sa loob ng graveyard: lalabas muna.
@@ -175,6 +182,7 @@ func _strike(center: Vector3, aimed: Variant) -> void:
 
 
 func _hit(mob: Unit, power := 1.0) -> void:
+	mob.foe = "hero"
 	mob.angry = true
 	if mob.get_meta("level") - battle.level >= battle.MISS_GAP:
 		battle._popup(mob.position, "MISS", Color("9fb0c8"))
@@ -190,3 +198,15 @@ func _hit(mob: Unit, power := 1.0) -> void:
 	if mob.hp > 0:
 		return
 	battle._reward(mob)
+
+
+func _threatens(mob: Unit) -> bool:
+	return mob.angry and mob.foe == "hero" and mob.hp > 0
+
+
+func _threat() -> Unit:
+	var best: Unit
+	for mob in battle.mobs:
+		if _threatens(mob) and (not best or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(best.position)):
+			best = mob
+	return best
