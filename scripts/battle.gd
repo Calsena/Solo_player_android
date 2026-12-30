@@ -10,8 +10,7 @@ const TargetFrame := preload("res://scripts/target_frame.gd")
 const PlayerAttack := preload("res://scripts/player_attack.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
 const CASTLE_SCALE := 1.6
-const BIG_HALF := Vector2(2500, 2500)  # Continent 1: 5 km x 5 km (1 unit = 1 metro)
-const SMALL_HALF := Vector2(33, 24)  # ibang kontinente
+const BIG_HALF := Vector2(2500, 2500)  # lahat ng kontinente: 5 km x 5 km (1 unit = 1 metro)
 const GROUND_VIEW := 200.0  # kalahati ng lupang iginuguhit sa malaking mapa
 const CHUNK := 40.0  # laki ng bawat piraso ng palamuti sa malaking mapa
 const CAM := Vector3(0, 13.65, 18.9)  # naka-zoom out para mas malawak ang tanaw
@@ -110,6 +109,7 @@ func _ready() -> void:
 	level = mini(level, WorldData.MAX_LEVEL)
 	if level == WorldData.MAX_LEVEL:
 		xp = 0
+	xp = mini(xp, _need_xp() - 1)  # XP mula sa dating curve: hindi biglang tatalon ang level
 	added = save.get_value(id, "added", {}).duplicate()
 	auto_stats = save.get_value(id, "auto_stats", false)
 	if auto_stats:
@@ -147,12 +147,9 @@ func _ready() -> void:
 	env.environment.ambient_light_energy = 0.25
 	add_child(env)
 	if world == 0:  # mas malaki ang 33 kontinente ng Earth
-		half = SMALL_HALF
-		if continent == 0:
-			half = BIG_HALF
+		half = BIG_HALF
 		if WorldData.has_castle(continent):
 			# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
-			# Sa maliit na mapa, may 4 m na daanan sa likod para hindi lumampas sa gilid.
 			var north := minf(16 + 9 * CASTLE_SCALE, half.y - 4)
 			castle = Rect2(-7 * CASTLE_SCALE, -north, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
 	var ground := PlaneMesh.new()
@@ -631,8 +628,10 @@ func _button(parent: Node, text: String, pos: Vector2) -> Button:
 	return button
 
 
+# Pang-balance ng level: ilang karaniwang mob ang katumbas ng isang level. Mas mataas = mas mahirap.
 func _need_xp() -> int:
-	return 40 << mini(level - 1, 56)  # x2 kada level; may hangganan sa Lv 57 para hindi umapaw ang int
+	var kills := 200 + (level - 1) * 60  # Lv 1 = 200 mob, +60 kada level
+	return kills * roundi((40 + (level - 1) * 30) / 20.0)  # x XP ng karaniwang mob na kasing-level
 
 
 func _apply_stats() -> void:
@@ -921,6 +920,7 @@ func _drop_loot(mob: Unit) -> void:
 	var drop := Loot.new()
 	drop.battle = self
 	drop.xp = mob.exp_reward
+	drop.set_meta("level", mob.get_meta("level"))
 	drop.gold = mob.get_meta("gold")
 	drop.items = Loot.roll(mob.get_meta("boss"))
 	drop.position = Vector3(mob.position.x, 0, mob.position.z)
@@ -931,6 +931,7 @@ func _drop_loot(mob: Unit) -> void:
 func collect(drop: Loot) -> void:
 	pending_loot.erase(drop)
 	gold += drop.gold
+	drop.xp = _gain_xp(drop.xp, drop.get_meta("level"))  # aktuwal na nakuhang XP
 	_popup(hero.position, "+%dg  +%d XP" % [drop.gold, drop.xp], Color("ffd84a"))
 	var found := {}
 	var full := {}  # uri ng bag na puno na
@@ -949,7 +950,6 @@ func collect(drop: Loot) -> void:
 	for type in full:
 		line += 1
 		_popup(hero.position + Vector3(0, line * 0.5, 0), "%s bag full!" % ItemData.BAG_TYPES[type].label, Color("ff6b5e"))
-	_gain_xp(drop.xp)
 	_store()
 	_refresh()
 
@@ -988,9 +988,22 @@ func _flush_loot() -> void:
 		drop.collect()
 
 
-func _gain_xp(amount: int) -> void:
-	if level < WorldData.MAX_LEVEL:
-		xp += amount
+# Walang XP kapag ganito na kalaki ang lamang ng level ng character sa mob.
+const NO_XP_GAP := 10
+# Lamang ng level ng mob sa character:
+const MISS_GAP := 4  # ganito pataas: laging miss ang atake at skill
+const XP_BONUS := 0.05  # +5% XP kada level na mas mataas ang mob (+1 hanggang +3)
+const XP_CUT := 0.1  # -10% XP kada level na mas mababa ang mob
+
+
+# Ibinabalik ang XP na talagang nakuha.
+func _gain_xp(amount: int, mob_level: int) -> int:
+	var used := 0
+	if level < WorldData.MAX_LEVEL and level - mob_level < NO_XP_GAP:
+		var gap := mob_level - level
+		var value := amount * (1.0 + gap * (XP_BONUS if gap > 0 else XP_CUT))
+		used = int(value) + int(randf() < fmod(value, 1.0))  # ang butal ay nagiging tsansa ng +1
+		xp += used
 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
 		xp -= _need_xp()
 		level += 1
@@ -998,8 +1011,10 @@ func _gain_xp(amount: int) -> void:
 			StatData.auto_add(id, level, added)
 		_apply_stats()
 		_popup(hero.position + Vector3(0, 0.5, 0), "LEVEL UP!  +%d stat points" % StatData.POINTS_PER_LEVEL, Color("ffd84a"))
-		if level == WorldData.MAX_LEVEL:
+		if level == WorldData.MAX_LEVEL or level - mob_level >= NO_XP_GAP:
+			used -= xp  # sobrang XP, hindi na binibilang
 			xp = 0
+	return used
 
 
 func _fall() -> void:

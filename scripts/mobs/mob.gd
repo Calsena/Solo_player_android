@@ -64,6 +64,7 @@ func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
 	pdef = values.pdef
 	mdef = values.mdef
 	set_meta("title", title)
+	set_meta("level", level)
 	set_meta("gold", values.gold)
 	set_meta("sprite", data.sprite)
 	set_meta("tint", data.get("tint", Color.WHITE))

@@ -336,9 +336,9 @@ func _draw_scenery(at: Vector2, area: int) -> void:
 		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(0, -3)]), Color("8b8580"))
 
 
-# Puwesto ng kastilyo sa mapa; sa maliit na kontinente ay mas malayo sa gitna.
+# Puwesto ng kastilyo sa mapa.
 func _castle_icon() -> Vector2:
-	return Vector2(0, -0.17 if continent == 0 else -0.53)
+	return Vector2(0, -0.17)
 
 
 func _draw_castle() -> void:
@@ -430,7 +430,7 @@ func _draw_compass() -> void:
 func _draw_panels() -> void:
 	_panel(Rect2(370, 10, 540, 70), GOLD)
 	_write(Vector2(640, 42), "%d. %s  Tactical Map" % [continent + 1, WorldData.continent_name(continent)], 28, GOLD)
-	_write(Vector2(640, 68), "%s  |  Tap map or card to %s" % ["%.0f x %.0f km" % [half.x / 500, half.y / 500] if continent == 0 else "%.0f x %.0f m" % [half.x * 2, half.y * 2], "walk" if _here() else "travel"], 16, MUTED)
+	_write(Vector2(640, 68), "%s  |  Tap map or card to %s" % ["%.0f x %.0f km" % [half.x / 500, half.y / 500] if half.x >= 500 else "%.0f x %.0f m" % [half.x * 2, half.y * 2], "walk" if _here() else "travel"], 16, MUTED)
 
 	var hero_area: int = battle._area_of(battle.hero.position) if _here() else -1
 	for i in cards.size():

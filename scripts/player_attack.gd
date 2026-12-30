@@ -142,6 +142,9 @@ func _strike(center: Vector3, aimed: Variant) -> void:
 
 func _hit(mob: Unit, power := 1.0) -> void:
 	mob.angry = true
+	if mob.get_meta("level") - battle.level >= battle.MISS_GAP:
+		battle._popup(mob.position, "MISS", Color("9fb0c8"))
+		return
 	var magic: bool = battle.STYLES[battle.id].stat == "INT"
 	var dealt := StatData.damage(battle.hero.atk * power, mob.mdef if magic else mob.pdef, battle.derived.mpen if magic else battle.derived.ppen)
 	var crit: bool = randf() < (battle.derived.mcrit if magic else battle.derived.pcrit)

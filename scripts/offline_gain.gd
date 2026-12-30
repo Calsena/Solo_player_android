@@ -50,7 +50,7 @@ static func _mob_here(battle: Node) -> Dictionary:
 		info = MobRoster.area(battle.continent, zone / 3)[zone % 3]
 		level = WorldData.area_levels(battle.continent, zone / 3)[zone % 3]
 	var mob := Mob.stats(info, level, power)
-	mob.merge({"magic": Mob.is_magic(info), "cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE), "boss": info.get("boss", false)})
+	mob.merge({"level": level, "magic": Mob.is_magic(info), "cooldown": info.cooldown, "name": info.name, "sprite": info.sprite, "tint": info.get("tint", Color.WHITE), "boss": info.get("boss", false)})
 	return mob
 
 
@@ -69,10 +69,14 @@ static func apply(battle: Node, walked := 0) -> void:
 	foe.atk = StatData.damage(mob.atk, battle.derived.mdef if mob.magic else battle.derived.pdef)
 	var gain := result(away, foe, hit, battle.hero.max_hp, battle.derived.interval)
 	var before: int = battle.level
+	if mob.level - before >= battle.MISS_GAP:  # hindi matatamaan, kaya walang napatay
+		gain = {"kills": 0, "xp": 0, "gold": 0}
 	if before >= WorldData.MAX_LEVEL:
 		gain.xp = 0  # Gold na lang sa max level
 	battle.gold += gain.gold
-	battle._gain_xp(gain.xp)
+	gain.xp = 0
+	for n in gain.kills:  # isa-isa, dahil nagbabago ang porsiyento ng XP kada level up
+		gain.xp += battle._gain_xp(mob.exp, mob.level)
 	# Laman ng chest ng bawat napatay; ang hindi kasya sa bag ay hindi nakukuha.
 	var rolled := {}
 	for n in gain.kills:

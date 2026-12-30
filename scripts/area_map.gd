@@ -20,7 +20,7 @@ func _ready() -> void:
 	get_tree().paused = true
 	color = Color("14202e")
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	half = battle.BIG_HALF if continent == 0 else battle.SMALL_HALF
+	half = battle.BIG_HALF
 	var fit := half * minf(MAX_SIZE.x / half.x, MAX_SIZE.y / half.y)
 	map = Rect2(Vector2(640, 396) - fit / 2, fit)
 
