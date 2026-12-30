@@ -1,11 +1,15 @@
 # FILE: player_attack.gd
 # PURPOSE: Atake ng player: basic attack, projectile, skill at spirit.
 # DEPENDS: unit.gd, hero_data.gd
-# VERSION: v1 | 2026-12-29 | hiwalay mula sa battle.gd
+# VERSION: v2 | 2026-12-30 | piniling mob lang, single target muna
 extends RefCounted
 
 const Unit := preload("res://scripts/unit.gd")
 const StatData := preload("res://scripts/stat_data.gd")
+const Graveyard := preload("res://scripts/graveyard.gd")
+
+# Isang mob lang ang tinatamaan ng skill at splash. false = ibalik ang AoE sa susunod na update.
+const SINGLE_TARGET := true
 
 var battle: Node
 var spirit: Node3D  # tawag ng Summoner
@@ -19,19 +23,25 @@ func _init(owner: Node) -> void:
 
 # Pagpili ng target at basic attack; "stick" = galaw ng joystick.
 func turn(delta: float, stick: Vector2) -> void:
-	if not is_instance_valid(battle.target) or battle.target.hp <= 0:
+	var hunting: bool = battle.hunt.kind != ""
+	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not battle.hunt.allows(battle.target):
 		battle.target = null
-		if battle.auto or battle.controls.attacking:
+		if battle.auto or battle.controls.attacking or hunting:
 			for mob in battle.mobs:
+				if not battle.hunt.allows(mob):
+					continue
 				# Auto sa Earth: sa zone lang ng hero (o mob na umaatake) para hindi lumipat ng zone.
-				if battle.world == 0 and not battle.controls.attacking and not mob.angry and battle._zone_of(mob.position) != battle._zone_of(battle.hero.position):
+				if not hunting and battle.world == 0 and not battle.controls.attacking and not mob.angry and battle._zone_of(mob.position) != battle._zone_of(battle.hero.position):
 					continue
 				if not battle.target or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(battle.target.position):
 					battle.target = mob
-	if not battle.target or not (battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
+			if hunting and battle.auto and not battle.target and stick == Vector2.ZERO:
+				battle.hunt.go_back()
+	if not battle.target or not (hunting or battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped)):
 		return
 	var style: Dictionary = battle.STYLES[battle.id]
-	if battle.hero.position.distance_to(battle.target.position) > style.range:
+	# Bawal umatake mula sa loob ng graveyard: lalabas muna.
+	if battle.hero.position.distance_to(battle.target.position) > style.range or Graveyard.inside(battle, battle.hero.position):
 		if stick == Vector2.ZERO:
 			battle.hero.face(battle.target.position)
 			battle._walk(battle.target.position, delta)
@@ -70,6 +80,10 @@ func turn(delta: float, stick: Vector2) -> void:
 # Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown, bawas ng CDR.
 func skill() -> void:
 	var radius := 2.5 if battle.STYLES[battle.id].range < 2.0 else 5.0
+	var aim: Unit = _aim(radius)
+	if SINGLE_TARGET and not aim and not battle.id in ["acolyte", "summoner"]:
+		battle._popup(battle.hero.position, "No target", Color("9fb0c8"))
+		return  # walang bawas na SP at cooldown
 	battle.controls.skill_wait = 6.0 * (1.0 - battle.derived.cdr)
 	battle.sp -= 30
 	battle.hero.cast()
@@ -85,8 +99,23 @@ func skill() -> void:
 		return
 	_blast(battle.hero.position, radius)
 	for mob in battle.mobs.duplicate():
-		if battle.hero.position.distance_to(mob.position) < radius:
+		if is_same(mob, aim) if SINGLE_TARGET else battle.hero.position.distance_to(mob.position) < radius:
 			_hit(mob, 2.5)
+
+
+# Ang tina-target kung abot; kung wala, ang pinakamalapit na puwedeng tamaan.
+func _aim(radius: float) -> Unit:
+	var best: Unit
+	if Graveyard.inside(battle, battle.hero.position):
+		return best
+	for mob in battle.mobs:
+		if not battle.hunt.allows(mob) or battle.hero.position.distance_to(mob.position) >= radius:
+			continue
+		if is_same(mob, battle.target):
+			return mob
+		if not best or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(best.position):
+			best = mob
+	return best
 
 
 # Espiritu na sumusunod at umaatake nang 10 segundo.
@@ -111,7 +140,7 @@ func spirit_turn(delta: float) -> void:
 	var goal: Vector3 = battle.hero.position + Vector3(1, 1, 0)
 	var prey: Unit
 	for mob in battle.mobs:
-		if battle.hero.position.distance_to(mob.position) < 6.0 and (not prey or spirit.position.distance_to(mob.position) < spirit.position.distance_to(prey.position)):
+		if battle.hunt.allows(mob) and not Graveyard.inside(battle, battle.hero.position) and battle.hero.position.distance_to(mob.position) < 6.0 and (not prey or spirit.position.distance_to(mob.position) < spirit.position.distance_to(prey.position)):
 			prey = mob
 	if prey:
 		goal = prey.position + Vector3(0, 0.8, 0)
@@ -136,7 +165,7 @@ func _strike(center: Vector3, aimed: Variant) -> void:
 	if radius > 0:
 		_blast(center, radius)
 	for mob in battle.mobs.duplicate():
-		if is_same(mob, aimed) or center.distance_to(mob.position) < radius:
+		if is_same(mob, aimed) or (not SINGLE_TARGET and center.distance_to(mob.position) < radius):
 			_hit(mob)
 
 

@@ -12,7 +12,6 @@ const INK := Color("101a2b")
 const PANEL := Color("18263d")
 const GOLD := Color("d9c08a")
 const MUTED := Color("9fb0c8")
-const GROUND := [Color("6fa552"), Color("7d5a86"), Color("8a7357")]  # gitna, kanluran, silangan
 const ZONES := ["Slime Meadow", "Wolf Ridge", "Goblin Woods"]  # Continent 1
 const SIDES := ["Central Grounds", "West Grounds", "East Grounds"]
 # Pwesto ng mga kawan sa mapa, hinati sa kalahati ng mapa (-1 hanggang 1).
@@ -21,9 +20,14 @@ const PACKS := [  # isang kawan bawat mob, nasa loob ng sarili niyang zone
 	[Vector2(-0.66, 0.14), Vector2(-0.7, -0.62), Vector2(-0.25, 0.75)],
 	[Vector2(0.66, 0.14), Vector2(0.45, -0.66), Vector2(0.7, 0.62)],
 ]
+const NAMES_AT := [Vector2(0.45, 0.45), Vector2(-0.82, 0.82), Vector2(0.84, -0.42)]  # pangalan ng area
 # Palabas lang muna: wala pang quest system (walang bilang at pabuya).
 const Mob := preload("res://scripts/mobs/mob.gd")
 const MapLayout := preload("res://scripts/map_layout.gd")
+const Graveyard := preload("res://scripts/graveyard.gd")
+const Terrain := preload("res://scripts/map_terrain.gd")
+const SCALE_MAX := 6.0  # pinakamalapit na pinch zoom
+const DRAG_START := 16.0  # pixel bago ituring na drag ang pindot
 const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.2, 0.18), "area": 0}  # zone ng Mushroom: silangang bahagi ng gitna
 
 var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
@@ -31,6 +35,15 @@ var quest_card := Rect2(16, 96, 240, 164)
 var scenery := []  # [pwesto, area], nakaayos mula likod papuntang harap
 var time := 0.0
 var zoomed := false  # malapitan sa paligid ng hero
+var view_scale := 1.0  # pinch / wheel
+var view_offset := Vector2.ZERO  # drag
+var press_at := Vector2.INF
+var dragging := false
+var fingers := {}  # index -> puwesto, para sa pinch
+var patches := Terrain.patches()
+var reset_button: Button
+var cancel_button: Button
+var grave := Vector3.ZERO  # graveyard ng kontinenteng nakikita
 var layout := {}  # anyong-lupa ayon sa pangalan ng kontinente
 
 
@@ -39,6 +52,7 @@ func _ready() -> void:
 	super()
 	color = INK
 	layout = MapLayout.of(WorldData.continent_name(continent))
+	grave = Graveyard.spot(battle, continent)
 	# Live ang laro habang bukas ang map para makita ang lakad.
 	add_to_group("tactical_map")
 	get_tree().paused = false
@@ -50,10 +64,17 @@ func _ready() -> void:
 		if _clear(at):
 			scenery.append([at, MobData.area_of(at)])
 	scenery.sort_custom(func(a, b): return a[0].x + a[0].y < b[0].x + b[0].y)
+	reset_button = _nav("Reset", Vector2(920, 12), 96)
+	reset_button.pressed.connect(_reset_view)
+	cancel_button = _nav("", Vector2(1024, 644), 240)
+	cancel_button.add_theme_font_size_override("font_size", 18)
+	HudStyle.paint(cancel_button, Color("5a6072"))
+	cancel_button.pressed.connect(func(): battle.hunt.cancel())
 	if _here():
 		var button := _nav("Zoom", Vector2(1024, 12), 160)
 		button.pressed.connect(func():
 			zoomed = not zoomed
+			_reset_view()
 			button.text = "Full map" if zoomed else "Zoom")
 
 
@@ -81,7 +102,7 @@ func _cover(on: bool) -> void:
 func _clear(at: Vector2) -> bool:
 	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (WorldData.has_castle(continent) and at.distance_to(_castle_icon()) < 0.14):
 		return false
-	if at.distance_to(QUEST.at) < 0.16:
+	if at.distance_to(QUEST.at) < 0.16 or at.distance_to(Vector2(grave.x, grave.z) / half) < 0.07:
 		return false
 	for shape in layout.shapes:  # walang puno o bato sa tubig, lava, atbp.
 		if Geometry2D.is_point_in_polygon(at, shape.points):
@@ -98,16 +119,59 @@ func _clear(at: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	time += delta
+	reset_button.visible = view_scale > 1.0 or view_offset != Vector2.ZERO
+	cancel_button.visible = battle.hunt.kind != ""
+	cancel_button.text = "Cancel target: %s" % battle.hunt.kind
 	board.queue_redraw()
 
 
 func _iso(at: Vector2) -> Vector2:
-	return CENTER + Vector2((at.x - at.y) * ISO.x, (at.x + at.y) * ISO.y) / 4
+	return CENTER + view_offset + Vector2((at.x - at.y) * ISO.x, (at.x + at.y) * ISO.y) / 4 * view_scale
 
 
 func _from_iso(point: Vector2) -> Vector2:
-	var d := (point - CENTER) * 4 / ISO
+	var d := (point - CENTER - view_offset) * 4 / ISO / view_scale
 	return Vector2(d.x + d.y, d.y - d.x) / 2
+
+
+func _reset_view() -> void:
+	view_scale = 1.0
+	view_offset = Vector2.ZERO
+
+
+# Zoom na nakapako sa puntong "around" ng screen.
+func _zoom_at(around: Vector2, factor: float) -> void:
+	var to := clampf(view_scale * factor, 1.0, SCALE_MAX)
+	_pan_to(around - CENTER - (around - CENTER - view_offset) * (to / view_scale), to)
+
+
+func _pan_to(offset: Vector2, to := view_scale) -> void:
+	view_scale = to
+	var limit := ISO / 2 * (to - 1.0) + Vector2(200, 120)
+	view_offset = offset.clamp(-limit, limit)
+	if to == 1.0 and offset.length() < 1.0:
+		view_offset = Vector2.ZERO
+
+
+# Dalawang daliri = pinch zoom.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			fingers[event.index] = event.position
+		else:
+			fingers.erase(event.index)
+		if fingers.size() > 1:  # hindi tap ang pinch
+			press_at = Vector2.INF
+	elif event is InputEventScreenDrag and fingers.has(event.index):
+		var before: Array = fingers.values()
+		fingers[event.index] = event.position
+		if fingers.size() != 2:
+			return
+		var after: Array = fingers.values()
+		var to_board := board.get_global_transform_with_canvas().affine_inverse()
+		var old_gap: float = before[0].distance_to(before[1])
+		if old_gap > 1.0:
+			_zoom_at(to_board * ((after[0] + after[1]) / 2), after[0].distance_to(after[1]) / old_gap)
 
 
 func _tile(from: Vector2, to: Vector2) -> PackedVector2Array:
@@ -136,13 +200,13 @@ func _panel(rect: Rect2, edge: Color) -> void:
 	board.draw_style_box(style, rect)
 
 
-# Kulay ng gitna at daan: ang Continent 1 ay dati, ang iba ay ayon sa tema nila sa laro.
+# Kulay ng lupa at daan: ayon sa tema ng kontinente.
 func _ground(i: int) -> Color:
-	return Color(WorldData.place(0, continent).ground) if i == 0 and continent > 0 else GROUND[i]
+	return Terrain.ground(Color(WorldData.place(0, continent).ground), i)
 
 
 func _road() -> Color:
-	return Color(WorldData.place(0, continent).path) if continent > 0 else Color("c2a675")
+	return Terrain.road_color(continent)
 
 
 func _draw_board() -> void:
@@ -158,11 +222,12 @@ func _draw_board() -> void:
 	_draw_peaks()
 	if WorldData.has_castle(continent):
 		_draw_castle()
+	_draw_names()
 	_draw_quest_zone()
+	_draw_grave()
 	_draw_packs()
 	_draw_route()
 	_draw_hero()
-	_draw_names()
 	_draw_compass()
 	_draw_panels()
 	_draw_status()
@@ -200,13 +265,16 @@ func _patch(area: Rect2, tint: Color, lift := 0.0) -> void:
 func _draw_zoom() -> void:
 	var here := _hero_at()
 	var core: Vector2 = half * MobData.CORE
-	_patch(Rect2(-half.x, -half.y, half.x, half.y * 2), GROUND[1])
-	_patch(Rect2(0, -half.y, half.x, half.y * 2), GROUND[2])
+	_patch(Rect2(-half.x, -half.y, half.x, half.y * 2), _ground(1))
+	_patch(Rect2(0, -half.y, half.x, half.y * 2), _ground(2))
 	_patch(Rect2(-core, core * 2), _ground(0))
 	_draw_features()
 	_draw_zones()
-	_patch(Rect2(-half.x, -1.25, half.x * 2, 2.5), _road())
-	_patch(Rect2(-1.25, -half.y, 2.5, half.y * 2), _road())
+	for axis in 2:  # sumasabay sa lakad ang detalye ng daan
+		var along := here.x if axis == 0 else here.y
+		var across := here.y if axis == 0 else here.x
+		var limit := half.x if axis == 0 else half.y
+		Terrain.road(self, axis, -across / REACH, clampf((-limit - along) / REACH, -1, 1), clampf((limit - along) / REACH, -1, 1), 1.25 / REACH, 3.0 / REACH, -along / REACH)
 	for i in range(-3, 4):  # guhit kada 10 m, sumasabay sa lakad
 		var x := (snappedf(here.x, 10) + i * 10 - here.x) / REACH
 		var z := (snappedf(here.y, 10) + i * 10 - here.y) / REACH
@@ -230,12 +298,15 @@ func _draw_zoom() -> void:
 	if box.has_area() and ((gate - here) / REACH).abs() <= Vector2.ONE:
 		board.draw_rect(Rect2(_near(gate) + Vector2(-7, -20), Vector2(14, 20)), Color("5a3a1e"))
 
+	_draw_grave()
 	var near: Array = battle.mobs.filter(func(mob): return ((Vector2(mob.position.x, mob.position.z) - here) / REACH).abs() <= Vector2.ONE)
 	near.sort_custom(func(a, b): return a.position.x + a.position.z < b.position.x + b.position.z)
 	for mob in near:
 		var p := _near(Vector2(mob.position.x, mob.position.z))
 		board.draw_circle(p, 12, Color(0.85, 0.2, 0.2, 0.55))
 		board.draw_texture_rect(mob.get_meta("sprite"), Rect2(p + Vector2(-24, -42), Vector2(48, 48)), false, mob.get_meta("tint"))
+		if mob.data.name == battle.hunt.kind:
+			_mark_target(p)
 	_draw_peaks()
 	_draw_route()
 	_draw_hero()
@@ -252,17 +323,19 @@ func _draw_land() -> void:
 	board.draw_colored_polygon(PackedVector2Array([front, right, right + drop, front + drop]), Color("45331f"))
 
 	var core := MobData.CORE
-	board.draw_colored_polygon(_tile(Vector2(-1, -1), Vector2(0, 1)), GROUND[1])
-	board.draw_colored_polygon(_tile(Vector2(0, -1), Vector2(1, 1)), GROUND[2])
+	board.draw_colored_polygon(_tile(Vector2(-1, -1), Vector2(0, 1)), _ground(1))
+	board.draw_colored_polygon(_tile(Vector2(0, -1), Vector2(1, 1)), _ground(2))
 	board.draw_colored_polygon(_tile(Vector2(-core, -core), Vector2(core, core)), _ground(0))
+	for spot in patches:
+		Terrain.patch(self, spot[0], spot[1], spot[2])
 	_draw_features()
 	for i in range(-4, 5):  # tactical grid
 		var t := i / 5.0
 		board.draw_line(_iso(Vector2(t, -1)), _iso(Vector2(t, 1)), Color(1, 1, 1, 0.1), 1, true)
 		board.draw_line(_iso(Vector2(-1, t)), _iso(Vector2(1, t)), Color(1, 1, 1, 0.1), 1, true)
 	_draw_zones()
-	for road in [[Vector2(-1, 0), Vector2(1, 0)], [Vector2(0, -1), Vector2(0, 1)]]:
-		board.draw_line(_iso(road[0]), _iso(road[1]), _road(), 7, true)
+	for axis in 2:
+		Terrain.road(self, axis, 0.0, -1.0, 1.0, 0.018, 0.07 / sqrt(view_scale), 0.0)
 	var safe := _tile(Vector2(-core, -core), Vector2(core, core))
 	safe.append(safe[0])
 	board.draw_polyline(safe, Color.WHITE, 2, true)
@@ -320,20 +393,9 @@ func _draw_peaks() -> void:
 			board.draw_colored_polygon(PackedVector2Array([top.lerp(left, 0.35), top, top.lerp(right, 0.35), top.lerp(p, 0.25)]), Color.WHITE)
 
 
-# Puno sa gitna, kabute sa kanluran, bato sa silangan.
+# Palamuti ayon sa tema ng kontinente.
 func _draw_scenery(at: Vector2, area: int) -> void:
-	var p := _iso(at)
-	board.draw_circle(p, 5, Color(0, 0, 0, 0.2))
-	if area == 0:
-		board.draw_line(p, p - Vector2(0, 6), Color("7a4a21"), 3)
-		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -4), p + Vector2(0, -20), p + Vector2(7, -4)]), Color("2f6b3a"))
-	elif area == 1:
-		board.draw_line(p, p - Vector2(0, 8), Color("e8dcc8"), 3)
-		board.draw_circle(p - Vector2(0, 10), 6, Color("c96a8a"))
-		board.draw_circle(p - Vector2(2, 11), 1.5, Color.WHITE)
-	else:
-		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 0), p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(9, 0)]), Color("5f5a57"))
-		board.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, -11), p + Vector2(4, -8), p + Vector2(0, -3)]), Color("8b8580"))
+	Terrain.scenery(self, at, area)
 
 
 # Puwesto ng kastilyo sa mapa.
@@ -366,16 +428,85 @@ func _draw_quest_zone() -> void:
 	_write(pin + Vector2(0, 8), "!", 22)
 
 
+# Inilalayo sa isa't isa (at sa marker) ang mga icon para hindi magpatong; 9 na puwesto sa screen.
+func _pack_spots() -> PackedVector2Array:
+	var spots := PackedVector2Array()
+	for area in PACKS.size():
+		for n in PACKS[area].size():
+			spots.append(_iso(PACKS[area][n]))
+	var blocks := [[_iso(Vector2(grave.x, grave.z) / half), 50.0], [_iso(QUEST.at) + Vector2(0, -14), 46.0]]
+	if WorldData.has_castle(continent):
+		blocks.append([_iso(_castle_icon()) + Vector2(0, -20), 60.0])
+	if _here():
+		blocks.append([_spot(_hero_at()), 46.0])
+	for spot in NAMES_AT:
+		for x in [-58.0, 0.0, 58.0]:  # mahaba ang pangalan
+			blocks.append([_iso(spot) + Vector2(x, 8), 44.0])
+	var squash := Vector2(0.75, 1.0)  # mas malapad kaysa mataas ang icon at pangalan
+	for round in 40:
+		for i in spots.size():
+			for j in range(i + 1, spots.size()):
+				var apart := (spots[i] - spots[j]) * squash
+				if apart.length() < 60.0:
+					var push := (apart.normalized() if apart.length() > 0.1 else Vector2.RIGHT) * (60.0 - apart.length()) / 2
+					spots[i] += push / squash
+					spots[j] -= push / squash
+			for block in blocks:
+				var apart: Vector2 = (spots[i] - block[0]) * squash
+				if apart.length() < block[1]:
+					spots[i] += (apart.normalized() if apart.length() > 0.1 else Vector2.DOWN) * (block[1] - apart.length()) / squash
+	return spots
+
+
+# Pulang singsing at "TARGET" sa piniling mob.
+func _mark_target(p: Vector2) -> void:
+	var size := 25.0 + sin(time * 6) * 3
+	board.draw_arc(p + Vector2(0, -12), size, 0, TAU, 32, INK, 7, true)
+	board.draw_arc(p + Vector2(0, -12), size, 0, TAU, 32, Color("ff4d3d"), 4, true)
+	_write(p + Vector2(0, -42), "TARGET", 14, Color("ff8a7a"))
+
+
 func _draw_packs() -> void:
+	var spots := _pack_spots()
 	for area in PACKS.size():
 		var found := MobRoster.area(continent, area)
 		for n in PACKS[area].size():
-			var p := _iso(PACKS[area][n])
+			var p := spots[area * 3 + n]
+			var real := _iso(PACKS[area][n])
+			if real.distance_to(p) > 8:  # guhit pabalik sa totoong puwesto
+				board.draw_line(real, p, Color(1, 1, 1, 0.6), 2, true)
+				board.draw_circle(real, 4, Color("ff6b5e"))
 			var pulse := fmod(time * 0.7 + n * 0.33, 1.0)
 			board.draw_arc(p, 8 + pulse * 18, 0, TAU, 32, Color(1, 0.42, 0.37, 1.0 - pulse), 2, true)
 			board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
 			board.draw_texture_rect(found[n].sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false, found[n].tint)
 			_write(p + Vector2(0, 22), found[n].name, 13)
+			if _here() and found[n].name == battle.hunt.kind:
+				_mark_target(p)
+
+
+# Lapida at pangalan ng graveyard; sa zoom, kita rin ang safe zone na walang mob.
+func _draw_grave() -> void:
+	var at := Vector2(grave.x, grave.z)
+	var local := (at - _hero_at()) / REACH if zoomed else at / half
+	var radius := Graveyard.SAFE / REACH
+	if zoomed:
+		var ring := PackedVector2Array()
+		for i in 33:  # putulin sa abot ng tanaw
+			ring.append(_iso((local + Vector2.from_angle(TAU * i / 32) * radius).clamp(-Vector2.ONE, Vector2.ONE)))
+		if absf(local.x) < 1 + radius and absf(local.y) < 1 + radius:
+			board.draw_polyline(ring, Color("7dff8a"), 3, true)
+		if absf(local.x) > 1 or absf(local.y) > 1:
+			return
+	var p := _iso(local)
+	for slab in [Vector2(-13, 3), Vector2(13, 3), Vector2(0, 0)]:  # tatlong lapida
+		var base: Vector2 = p + slab
+		board.draw_rect(Rect2(base + Vector2(-6, -15), Vector2(12, 15)), Color("c9ced8"))
+		board.draw_circle(base + Vector2(0, -15), 6, Color("c9ced8"))
+		board.draw_line(base + Vector2(0, -18), base + Vector2(0, -8), INK, 2)
+		board.draw_line(base + Vector2(-3, -15), base + Vector2(3, -15), INK, 2)
+	var covered := _here() and _spot(_hero_at()).distance_to(p) < 45  # nasa ibabaw ang "You"
+	_write(p + Vector2(0, -38 if covered else 20), "Graveyard", 15, Color("e4e8f0"))
 
 
 # Nasa continent na ito ba ang hero? Kung oo, puwedeng lakarin.
@@ -413,13 +544,13 @@ func _draw_hero() -> void:
 
 
 func _draw_names() -> void:
-	for spot in [[0, Vector2(0.27, 0.27)], [1, Vector2(-0.62, 0.66)], [2, Vector2(0.78, -0.22)]]:
-		_write(_iso(spot[1]) + Vector2(0, 12), (ZONES if continent == 0 else SIDES)[spot[0]], 22)
+	for i in NAMES_AT.size():
+		_write(_iso(NAMES_AT[i]) + Vector2(0, 12), (ZONES if continent == 0 else SIDES)[i], 20, Color(1, 1, 1, 0.8))
 
 
 func _draw_compass() -> void:
 	var north := Vector2(880, 170)  # pahilaga = -z, pataas-pakanan sa isometric
-	var way := (_iso(Vector2(0, -1)) - CENTER).normalized()
+	var way := Vector2(ISO.x, -ISO.y).normalized()
 	board.draw_circle(north, 22, PANEL)
 	board.draw_arc(north, 22, 0, TAU, 32, GOLD, 2, true)
 	board.draw_line(north - way * 14, north + way * 14, Color("ff6b5e"), 4, true)
@@ -443,6 +574,8 @@ func _draw_panels() -> void:
 		var levels := WorldData.area_levels(continent, i)
 		for n in 3:
 			board.draw_texture_rect(found[n].sprite, Rect2(at + Vector2(12, 38 + n * 25), Vector2(22, 22)), false, found[n].tint)
+			if _here() and found[n].name == battle.hunt.kind:
+				board.draw_rect(Rect2(at + Vector2(8, 38 + n * 25), Vector2(card.size.x - 16, 23)), Color(1, 0.3, 0.24, 0.45))
 			_write(at + Vector2(40, 55 + n * 25), "%s  Lv %d" % [found[n].name, levels[n]], 15, Color.WHITE, 195)
 		if i == hero_area:
 			_write(at + Vector2(10, 124), "You are here", 14, Color("8fe0ff"), 220)
@@ -455,30 +588,54 @@ func _draw_panels() -> void:
 	_write(top + Vector2(14, 104), "marked ring at the center.", 16, MUTED, 220)
 	_write(top + Vector2(14, 144), "Tap to walk there" if _here() else "Tap to travel", 18, Color("ffd84a"), 220)
 
-	_panel(Rect2(16, 516, 240, 188), GOLD)
-	_write(Vector2(30, 544), "LEGEND", 16, GOLD, 200)
-	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", _road()], ["Center border", Color.WHITE]]
+	_panel(Rect2(16, 488, 240, 216), GOLD)
+	_write(Vector2(30, 516), "LEGEND", 16, GOLD, 200)
+	var rows := [["You", Color("8fe0ff")], ["Mob pack", Color("ff6b5e")], ["Quest zone", Color("ffd84a")], ["Road", _road()], ["Center border", Color.WHITE], ["Graveyard", Color("c9ced8")]]
 	for i in rows.size():
-		var y := 570.0 + i * 28
+		var y := 542.0 + i * 28
 		board.draw_circle(Vector2(40, y - 6), 7, rows[i][1])
 		_write(Vector2(58, y), rows[i][0], 17, Color.WHITE, 190)
 
 
 func _on_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if event is InputEventMagnifyGesture:
+		_zoom_at(event.position, event.factor)
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_at(event.position, 1.15 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.15)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			press_at = event.position
+			dragging = false
+		else:
+			if press_at != Vector2.INF and not dragging:  # sa pagbitaw ang tap, para hindi mapagkamalang drag
+				_tap(event.position)
+			press_at = Vector2.INF
+	elif event is InputEventMouseMotion and press_at != Vector2.INF and fingers.size() < 2:
+		if not dragging and event.position.distance_to(press_at) > DRAG_START:
+			dragging = true
+			_pan_to(view_offset + event.position - press_at)
+		elif dragging:
+			_pan_to(view_offset + event.relative)
+
+
+func _tap(at_screen: Vector2) -> void:
+	for panel in [Rect2(370, 10, 540, 70), Rect2(16, 488, 240, 216)]:  # header at legend
+		if panel.has_point(at_screen):
+			return
+	if _tap_mob(at_screen):
 		return
 	var area := -1
 	var at := Vector2.INF  # hinati sa kalahati ng mapa
 	for i in cards.size():
-		if cards[i].has_point(event.position):
+		if cards[i].has_point(at_screen):
 			area = i
 			var spot: Vector3 = battle._area_spot(i) if _here() else Vector3.ZERO
 			at = Vector2(spot.x, spot.z) / half
-	if quest_card.has_point(event.position):
+	if quest_card.has_point(at_screen):
 		area = QUEST.area
 		at = QUEST.at
 	if area < 0:
-		var point := _from_iso(event.position)
+		var point := _from_iso(at_screen)
 		if absf(point.x) > 1 or absf(point.y) > 1:
 			return
 		if zoomed:  # galing sa paligid ng hero papunta sa hati ng buong mapa
@@ -489,3 +646,33 @@ func _on_input(event: InputEvent) -> void:
 		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))  # bukas pa rin; X ang pangsara
 	else:
 		battle._enter(continent, area)
+
+
+# Pinindot ba ang isang mob? Sa card (hanay), sa kawan sa mapa, o sa mob mismo kapag naka-zoom.
+func _tap_mob(at: Vector2) -> bool:
+	for i in cards.size():
+		var row := floori((at.y - cards[i].position.y - 38) / 25.0)
+		if cards[i].has_point(at) and row >= 0 and row < 3:
+			battle.hunt.from_map(continent, i * 3 + row)
+			return true
+	var best := 30.0
+	var zone := -1
+	var found: Variant = null
+	if zoomed:
+		for mob in battle.mobs:
+			var gap := at.distance_to(_near(Vector2(mob.position.x, mob.position.z)) + Vector2(0, -18))
+			if gap < best:
+				best = gap
+				found = mob
+				zone = battle.hunt.zone_named(continent, mob.data.name)
+	else:
+		var spots := _pack_spots()
+		for i in spots.size():
+			var gap := at.distance_to(spots[i] + Vector2(0, -10))
+			if gap < best:
+				best = gap
+				zone = i
+	if zone < 0:
+		return false
+	battle.hunt.from_map(continent, zone, found)
+	return true

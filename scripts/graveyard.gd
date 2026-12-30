@@ -10,6 +10,7 @@ const MODELS := ["earth", "desert", "snow", "swamp", "volcano", "night_forest", 
 const SURFACE := [0.25, 0.355, 0.325, 0.185, 0.195, 0.195, 0.215]
 const WIDTH := 10.0  # lapad ng graveyard sa metro
 const CLEAR := 9.0  # walang puno o halaman sa loob nito
+const SAFE := 15.0  # radius na walang mob (metro mula sa gitna)
 const LENGTH := 30.0  # segundo ng cinematic
 const RISE_AT := 17.0  # simula ng pagbangon
 
@@ -23,20 +24,39 @@ var done := false
 
 
 # Isang beses lang pipiliin kada kontinente, tapos naka-save na. Sa gitnang area para hindi sa malalakas na mob.
-static func spot(game: Node) -> Vector3:
-	var key := str(game.continent)
+static func spot(game: Node, continent := -1) -> Vector3:
+	if continent < 0:
+		continent = game.continent
+	var key := str(continent)
 	if game.save.has_section_key("graveyard", key):
 		return game.save.get_value("graveyard", key)
-	var reach: Vector2 = game.half * MobData.CORE * 0.9
+	var reach: Vector2 = game.BIG_HALF * MobData.CORE * 0.9
+	var castle: Rect2 = game._castle_of(continent)
 	var at := Vector3.ZERO
 	for attempt in 100:
 		at = Vector3(randf_range(-reach.x, reach.x), 0, randf_range(-reach.y, reach.y))
 		# Hindi sa daan at hindi sa kastilyo.
 		var on_road := absf(at.x) < CLEAR or absf(at.z) < CLEAR
-		if not on_road and not game.castle.grow(CLEAR).has_point(Vector2(at.x, at.z)):
+		if not on_road and not castle.grow(CLEAR).has_point(Vector2(at.x, at.z)):
 			break
 	game.save.set_value("graveyard", key, at)
 	return at
+
+
+# Nasa loob ba ng safe zone? Laging false sa mundong walang graveyard.
+static func inside(game: Node, at: Vector3) -> bool:
+	return game.grave != Vector3.INF and at.distance_to(game.grave) < SAFE
+
+
+# Inilalabas sa gilid ng safe zone ang puntong nasa loob nito.
+static func push_out(game: Node, at: Vector3) -> Vector3:
+	if not inside(game, at):
+		return at
+	var way: Vector3 = at - game.grave
+	way.y = 0.0
+	if way.length() < 0.01:
+		way = Vector3.BACK
+	return game.grave + way.normalized() * (SAFE + 0.1)
 
 
 static func build(game: Node, at: Vector3) -> void:

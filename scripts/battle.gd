@@ -32,6 +32,10 @@ const OfflineGain := preload("res://scripts/offline_gain.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
 const Loot := preload("res://scripts/loot.gd")
 const StatData := preload("res://scripts/stat_data.gd")
+const Hunt := preload("res://scripts/hunt.gd")
+const Pet := preload("res://scripts/pet.gd")
+const PetFrame := preload("res://scripts/pet_frame.gd")
+const PetBag := preload("res://scripts/pet_bag.gd")
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -70,6 +74,8 @@ var gold_text: Label
 var diamond_text: Label
 var hero: Unit
 var player_attack := PlayerAttack.new(self)
+var hunt := Hunt.new(self)  # piniling uri ng mob
+var pet := Pet.new()
 var target: Unit
 var mobs: Array[Unit] = []
 var auto := true
@@ -124,6 +130,8 @@ func _ready() -> void:
 	var place := WorldData.place(world, continent)
 	auto = save.get_value("settings", "auto", true)
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
+	hunt.kind = save.get_value("player", "hunt", "")
+	pet.load_data(save.get_value(id, "pet", {}))
 	equip = save.get_value(id, "equip", ItemData.STARTING[id]).duplicate()
 	bag = save.get_value(id, "bag", []).duplicate(true)
 	loot = save.get_value(id, "loot", {}).duplicate()
@@ -151,10 +159,7 @@ func _ready() -> void:
 	add_child(env)
 	if world == 0:  # mas malaki ang 33 kontinente ng Earth
 		half = BIG_HALF
-		if WorldData.has_castle(continent):
-			# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
-			var north := minf(16 + 9 * CASTLE_SCALE, half.y - 4)
-			castle = Rect2(-7 * CASTLE_SCALE, -north, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
+		castle = _castle_of(continent)
 	var ground := PlaneMesh.new()
 	# Sa 5 km, maliit na piraso lang ang iginuguhit at sumusunod sa hero (nasisira ang daan kapag sobrang laki).
 	var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))
@@ -194,11 +199,13 @@ func _ready() -> void:
 	_add_unit(hero)
 	_tag(hero, hero_name, Color("8fe0ff"))
 	_apply_stats()
+	pet.spawn(self, hero.position)
 
 	_build_ui()
 	OfflineGain.apply(self, walked)
 	for i in 8:
 		_spawn()
+	hunt.arrive()
 
 
 const AUTO_ON := Color("2f8a4a")
@@ -238,6 +245,17 @@ func _build_ui() -> void:
 	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wallet.add_theme_constant_override("separation", 6)
 	box.add_child(wallet)
+	var pet_frame := PetFrame.new()
+	pet_frame.battle = self
+	ui.add_child(pet_frame)
+	pet_frame.position = Vector2(384, 10)
+	# Laging nasa kanan ng character frame kahit mahaba ang pangalan.
+	row.resized.connect(func(): pet_frame.position.x = row.position.x + row.size.x + 10)
+	pet_frame.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var screen := PetBag.new()
+			screen.battle = self
+			ui.add_child(screen))
 	gold_text = _money(wallet, "gold", Color("ffd84a"))
 	diamond_text = _money(wallet, "diamond", Color("8fe0ff"))
 
@@ -266,6 +284,7 @@ func _build_ui() -> void:
 	enemy_frame.apply(save.get_value("settings", "enemy_frame", 0))
 	ui.add_child(enemy_frame)
 	ui.add_child(controls)
+	hunt.build(ui)
 	_refresh()
 
 
@@ -334,6 +353,15 @@ func _build_chunk(key: Vector2i) -> Node3D:
 			_prop(place.prop, Color(place.leaf), spot, chunk)
 	_flowers(chunk, flowers)
 	return chunk
+
+
+# Lugar ng kastilyo ng isang kontinente; walang laman kung wala.
+func _castle_of(to_continent: int) -> Rect2:
+	if not WorldData.has_castle(to_continent):
+		return Rect2()
+	# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
+	var north := minf(16 + 9 * CASTLE_SCALE, BIG_HALF.y - 4)
+	return Rect2(-7 * CASTLE_SCALE, -north, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
 
 
 # MultiMesh: isang draw lang bawat kulay ng bulaklak, at kaunti ang triangle ng bawat isa.
@@ -566,6 +594,7 @@ func _free_slot() -> void:
 
 func _travel(to_world: int, to_continent: int) -> void:
 	_flush_loot()
+	hunt.leaving(to_world, to_continent)
 	save.set_value("player", "world", to_world)
 	save.set_value("player", "continent", to_continent)
 	_store()
@@ -745,13 +774,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _tap(at: Vector2) -> void:
+	var picked: Unit  # pinakamalapit sa daliri kapag dikit-dikit
+	var best := 60.0
 	for mob in mobs:
-		if at.distance_to(camera.unproject_position(mob.position + Vector3(0, 0.5, 0))) < 60:
-			target = mob
-			tapped = mob
-			move_to = Vector3.INF
-			pan = Vector3.ZERO
-			return
+		var gap := at.distance_to(camera.unproject_position(mob.position + Vector3(0, 0.5, 0)))
+		if gap < best:
+			best = gap
+			picked = mob
+	if picked:
+		hunt.pick(picked)
+		pan = Vector3.ZERO
+		return
 	var point: Variant = _ground(at)
 	if point != null:
 		move_to = _bounded(point)
@@ -822,6 +855,7 @@ func _process(delta: float) -> void:
 		marker.position = move_to + Vector3(0, 0.1, 0)
 	sp = minf(sp + delta * 4.0, 100.0)
 	sp_bar.value = sp
+	pet.follow(hero, delta)
 	for unit in mobs + [hero]:
 		_place_bar(unit)
 	save_timer += delta
@@ -977,13 +1011,19 @@ func bag_used(type: String) -> int:
 
 # Ilagay sa bag hangga't kasya; ibinabalik kung ilan ang nailagay.
 func add_item(item: String, count: int) -> int:
+	var added := mini(count, room_for(item))
+	if added > 0:
+		loot[item] = loot.get(item, 0) + added
+	if added < count:  # puno na ang character: sa pet ang sobra
+		added += pet.take(item, count - added)
+	return added
+
+
+# Ilan pa ng item na ito ang kasya sa bag ng character.
+func room_for(item: String) -> int:
 	var type := ItemData.bag_of(item)
 	var have: int = loot.get(item, 0)
-	var room: int = maxi(bag_capacity(type) - bag_used(type), 0) * ItemData.STACK + posmod(-have, ItemData.STACK)
-	var added := mini(count, room)
-	if added > 0:
-		loot[item] = have + added
-	return added
+	return maxi(bag_capacity(type) - bag_used(type), 0) * ItemData.STACK + posmod(-have, ItemData.STACK)
 
 
 # Magkabit o magpalit ng bag sa isang slot (0 = alisin). Hindi puwede kung hindi na kakasya ang laman.
@@ -1017,6 +1057,7 @@ func _gain_xp(amount: int, mob_level: int) -> int:
 		var value := amount * (1.0 + gap * (XP_BONUS if gap > 0 else XP_CUT))
 		used = int(value) + int(randf() < fmod(value, 1.0))  # ang butal ay nagiging tsansa ng +1
 		xp += used
+		pet.gain_xp(used)  # kasabay na lumalakas ang pet
 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
 		xp -= _need_xp()
 		level += 1
@@ -1041,6 +1082,9 @@ func _fall() -> void:
 
 func _store() -> void:
 	save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
+	if not hunt.jump.is_empty():  # teleport: sa tabi ng piniling mob lalabas
+		save.set_value("player", "pos", [0, hunt.jump[0], hunt.jump[1]])
+	save.set_value("player", "hunt", hunt.kind)
 	save.set_value(id, "level", level)
 	save.set_value(id, "xp", xp)
 	save.set_value(id, "added", added)
@@ -1050,6 +1094,7 @@ func _store() -> void:
 	save.set_value(id, "bag", bag)
 	save.set_value(id, "loot", loot)
 	save.set_value(id, "bag_slots", bags)
+	save.set_value(id, "pet", pet.data())
 	# Kung naglalakad pa, itala ang pupuntahan at oras para matuloy kahit isara ang app.
 	var walking := hero != null and not new_area and move_to != Vector3.INF
 	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)

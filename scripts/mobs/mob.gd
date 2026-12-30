@@ -5,6 +5,7 @@
 extends "res://scripts/unit.gd"
 
 const StatData := preload("res://scripts/stat_data.gd")
+const Graveyard := preload("res://scripts/graveyard.gd")
 
 var data := {}  # DATA ng mismong mob script
 
@@ -46,9 +47,9 @@ static func spawn_point(battle: Node) -> Vector3:
 	for attempt in 200:  # makitid ang mga zone, kaya maraming subok
 		at = battle._bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
 		var gap := at.distance_to(hero.position)
-		if gap > 4 and gap < 14 and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
+		if gap > 4 and gap < 14 and not Graveyard.inside(battle, at) and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
 			break
-	return at
+	return Graveyard.push_out(battle, at)
 
 
 # Spawn rule: sa Earth ayon sa "area", sa ibang mundo ayon sa "min_level".
@@ -78,6 +79,9 @@ func spawn(battle: Node, at: Vector3, level: int, power: float) -> void:
 
 # Isang frame ng kilos ng mob. true = bumagsak ang hero.
 func take_turn(battle: Node, delta: float) -> bool:
+	if Graveyard.inside(battle, battle.hero.position):  # ligtas ang hero sa graveyard
+		angry = false
+		return false
 	if not angry:
 		if not wants_aggro(battle):
 			return false
@@ -85,7 +89,7 @@ func take_turn(battle: Node, delta: float) -> bool:
 	var hero: Node3D = battle.hero
 	face(hero.position)
 	if position.distance_to(hero.position) > data.reach:
-		position = battle._bounded(position.move_toward(battle._around(position, hero.position), data.speed * delta))
+		position = Graveyard.push_out(battle, battle._bounded(position.move_toward(battle._around(position, hero.position), data.speed * delta)))
 		return false
 	cooldown -= delta
 	if cooldown <= 0:

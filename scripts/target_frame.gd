@@ -1,13 +1,13 @@
 # FILE: target_frame.gd
 # PURPOSE: Enemy frame: larawan, pangalan at HP ng tina-target, may ilang layout.
 # DEPENDS: hud_style.gd, models.gd
-# VERSION: v3 | 2026-12-29 | may larawan ng mob
+# VERSION: v4 | 2026-12-30 | larawan, pangalan at HP sa iisang kahon
 extends VBoxContainer
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Models := preload("res://scripts/models.gd")
 const NAMES := ["Classic", "Card", "Boss", "Side"]
-const PICTURE := Vector2(80, 80)
+const PICTURE := Vector2(72, 72)
 
 var battle: Node
 var title := Label.new()
@@ -30,7 +30,9 @@ func _init() -> void:
 	offset_left = -130
 	offset_right = 130
 	offset_top = 16
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", 6)
+	alignment = ALIGNMENT_CENTER
+	custom_minimum_size.y = PICTURE.y
 	for label in [title, amount]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -78,7 +80,7 @@ func _build_picture() -> void:
 	back.mouse_filter = MOUSE_FILTER_IGNORE
 	back.size = PICTURE
 	back.draw.connect(func():
-		back.draw_circle(PICTURE / 2, PICTURE.x / 2, Color(0, 0, 0, 0.55))
+		back.draw_circle(PICTURE / 2, PICTURE.x / 2, Color(1, 1, 1, 0.14))
 		back.draw_arc(PICTURE / 2, PICTURE.x / 2 - 1, 0, TAU, 48, Color("c0504d"), 2, true))
 	picture.add_child(back)
 
@@ -99,43 +101,38 @@ func _show_mob(mob: Node) -> void:
 	camera.look_at_from_position(center + Vector3(0, 0.25, 1).normalized() * distance, center)
 
 
-# Kaliwa ng frame; sa Boss ay nasa ilalim para hindi tumama sa player frame.
+# Nasa loob ng kahon, sa kaliwa ng pangalan at HP.
 func _place_picture() -> void:
-	if style == 2:
-		picture.position = global_position + Vector2((size.x - PICTURE.x) / 2, size.y + 8)
-	else:
-		picture.position = global_position - Vector2(PICTURE.x + 20, 4)
+	picture.position = global_position + Vector2(-(PICTURE.x + 10), (size.y - PICTURE.y) / 2)
 
 
-# Classic = dating itsura; ang iba ay binabago lang ang puwesto, laki at kahon.
+# Iisang kahon ang lahat; puwesto, laki, at kulay ng gilid ang nagkakaiba.
 func apply(to: int) -> void:
 	style = clampi(to, 0, NAMES.size() - 1)
 	var side := style == 3
 	set_anchors_preset(PRESET_TOP_RIGHT if side else PRESET_CENTER_TOP)
-	var half_width: float = [130.0, 160.0, 230.0, 0.0][style]
-	offset_left = -244.0 if side else -half_width
-	offset_right = -24.0 if side else half_width
-	offset_top = 224.0 if side else 16.0  # Side: sa ilalim ng minimap
+	# Classic at Card: nasa pagitan ng pet frame at Settings. Boss: sa ilalim ng mga frame.
+	offset_left = [60.0, 60.0, -156.0, -206.0][style]
+	offset_right = [300.0, 300.0, 244.0, -36.0][style]
+	offset_top = [20.0, 20.0, 180.0, 232.0][style]
 	offset_bottom = offset_top
-	title.add_theme_font_size_override("font_size", [20, 20, 28, 17][style])
+	title.add_theme_font_size_override("font_size", [20, 20, 26, 17][style])
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side else HORIZONTAL_ALIGNMENT_CENTER
 	amount.add_theme_font_size_override("font_size", [13, 13, 18, 12][style])
-	bar.custom_minimum_size.y = [18, 22, 32, 14][style]
-	panel = null
-	if style == 1 or side:
-		panel = StyleBoxFlat.new()
-		panel.bg_color = Color(0, 0, 0, 0.55)
-		panel.border_color = Color("d9c08a") if style == 1 else Color("c0504d")
-		panel.set_border_width_all(2)
-		if side:
-			panel.border_width_left = 6
-		panel.set_corner_radius_all(12)
+	bar.custom_minimum_size.y = [18, 22, 30, 18][style]
+	panel = StyleBoxFlat.new()
+	panel.bg_color = Color(0, 0, 0, 0.6)
+	panel.border_color = Color("d9c08a") if style in [1, 2] else Color("c0504d")
+	panel.set_border_width_all(2)
+	if side:
+		panel.border_width_left = 6
+	panel.set_corner_radius_all(14)
 	queue_redraw()
 
 
 func _draw() -> void:
 	if panel:
-		draw_style_box(panel, Rect2(Vector2.ZERO, size).grow_individual(14, 6, 10, 10))
+		draw_style_box(panel, Rect2(Vector2(-(PICTURE.x + 20), -8), size + Vector2(PICTURE.x + 32, 16)))
 
 
 func _process(_delta: float) -> void:
@@ -148,8 +145,9 @@ func _process(_delta: float) -> void:
 		_show_mob(mob)
 	_place_picture()
 	title.text = mob.get_meta("title")
+	title.clip_text = true
 	bar.max_value = mob.max_hp
 	bar.value = mob.hp
-	amount.text = "%d / %d" % [ceili(mob.hp), int(mob.max_hp)]
+	amount.text = "%d / %d" % [ceili(mob.hp), ceili(mob.max_hp)]
 	if style == 2:  # Boss: may porsiyento
 		amount.text += "  (%d%%)" % ceili(mob.hp * 100.0 / mob.max_hp)
