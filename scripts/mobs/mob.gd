@@ -1,7 +1,7 @@
 # FILE: mob.gd
 # PURPOSE: Base ng lahat ng mob: formula ng stats, spawn, at paghabol. Ang halaga ay nasa script ng bawat mob.
 # DEPENDS: unit.gd
-# VERSION: v3 | 2026-12-30 | stats, aggro, at atake galing sa script ng bawat mob
+# VERSION: v4 | 2026-12-30 | de-aggro range ng bawat mob
 extends "res://scripts/unit.gd"
 
 const StatData := preload("res://scripts/stat_data.gd")
@@ -82,6 +82,9 @@ func take_turn(battle: Node, delta: float) -> bool:
 	if Graveyard.inside(battle, battle.hero.position):  # ligtas ang hero sa graveyard
 		angry = false
 		return false
+	if angry and position.distance_to(battle.hero.position) > data.deaggro:
+		give_up(battle)
+		return false
 	if not angry:
 		if not wants_aggro(battle):
 			return false
@@ -99,6 +102,16 @@ func take_turn(battle: Node, delta: float) -> bool:
 			battle._fall()
 			return true
 	return false
+
+
+# Nakalayo ang hero: tigil ang habol, buo ulit ang buhay, at hindi na siya target.
+func give_up(battle: Node) -> void:
+	angry = false
+	hp = max_hp
+	bar.value = hp
+	if battle.target == self:
+		battle.target = null
+		battle.tapped = null
 
 
 # Nasa loob ba ng "radius" metro ang hero? Zero = hindi kailanman.

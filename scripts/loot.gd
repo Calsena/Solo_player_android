@@ -2,7 +2,7 @@
 # PURPOSE: Drop ng napatay na mob: blue orbs (XP), chest (potions/materials), at bag ng pera (Gold).
 #          Nasa lupa nang 2 segundo, tapos lilipad bilang particles papunta sa hero.
 # DEPENDS: battle.gd, unit.gd (Models)
-# VERSION: v3 | 2026-12-30 | image ng item ang lumalabas sa chest
+# VERSION: v4 | 2026-12-30 | materials ng boss
 extends Node3D
 
 const Models := preload("res://scripts/models.gd")
@@ -15,6 +15,13 @@ const CHEST_CHANCE := 1.0  # 1.0 = bawat mob may chest; 0.25 = 25%
 const ITEMS := [  # [pangalan, bigat ng tsansa, kulay]
 	["HP Potion", 30, "ff5a5a"], ["SP Potion", 20, "5a8bff"],
 	["Iron Ore", 22, "c9ced6"], ["Leather", 20, "c08a52"], ["Magic Crystal", 8, "c58bff"],
+	# Bigat 0 = sa boss lang galing (tingnan ang roll_materials). Pang-upgrade ng gear.
+	["Mithril Ore", 0, "9fe8ff"], ["Adamantite Ore", 0, "6fd6a0"], ["Ruby", 0, "ff3a5a"],
+	["Sapphire", 0, "3a6aff"], ["Emerald", 0, "2fd66a"], ["Upgrade Stone", 0, "ffd84a"],
+]
+# Drop ng boss: [pangalan, bigat ng tsansa]
+const BOSS_ITEMS := [
+	["Mithril Ore", 25], ["Adamantite Ore", 15], ["Ruby", 10], ["Sapphire", 10], ["Emerald", 10], ["Upgrade Stone", 30],
 ]
 
 # Mga Meshy model. Kapag wala pa ang file, basic shapes muna.
@@ -50,6 +57,23 @@ static func roll(boss: bool) -> Array:
 			pick -= ITEMS[i][1]
 			if pick <= 0:
 				found.append(i)
+				break
+	return found
+
+
+static func roll_materials(count: int) -> Array:
+	var total := 0
+	for entry in BOSS_ITEMS:
+		total += entry[1]
+	var found: Array = []
+	for n in count:
+		var pick := randi_range(1, total)
+		for entry in BOSS_ITEMS:
+			pick -= entry[1]
+			if pick <= 0:
+				for i in ITEMS.size():
+					if ITEMS[i][0] == entry[0]:
+						found.append(i)
 				break
 	return found
 

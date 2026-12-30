@@ -38,6 +38,10 @@ const Pet := preload("res://scripts/pet.gd")
 const PetFrame := preload("res://scripts/pet_frame.gd")
 const PetBag := preload("res://scripts/pet_bag.gd")
 const Tame := preload("res://scripts/tame.gd")
+const Bosses := preload("res://scripts/bosses.gd")
+const RespawnClock := preload("res://scripts/respawn_clock.gd")
+const BattleStatus := preload("res://scripts/battle_status.gd")
+const MOB_RESPAWN := 10.0  # segundo bago bumalik ang karaniwang mob
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -77,9 +81,11 @@ var diamond_text: Label
 var hero: Unit
 var player_attack := PlayerAttack.new(self)
 var hunt := Hunt.new(self)  # piniling uri ng mob
+var bosses := Bosses.new(self)  # mini, medium, big boss ng kontinente
 var pet := Pet.new()
 var target: Unit
 var mobs: Array[Unit] = []
+var respawns: Array = []  # napatay na mob na hinihintay: {clock, left, script, data, level}
 var auto := true
 var spawn_timer := 0.0
 var down_timer := 0.0
@@ -97,6 +103,7 @@ var dragging := false
 var enemy_frame: TargetFrame
 var tame := Tame.new()
 var ui := CanvasLayer.new()
+var status := BattleStatus.new()  # icon sa itaas ng hero: nasa laban o nakalaya na
 var controls := Controls.new()
 var portrait: HudPortrait
 var sp := 100.0
@@ -209,6 +216,7 @@ func _ready() -> void:
 	tame.battle = self
 	add_child(tame)
 	OfflineGain.apply(self, walked)
+	bosses.load_state()
 	for i in 8:
 		_spawn()
 	hunt.arrive()
@@ -289,6 +297,8 @@ func _build_ui() -> void:
 	enemy_frame.battle = self
 	enemy_frame.apply(save.get_value("settings", "enemy_frame", 0))
 	ui.add_child(enemy_frame)
+	status.battle = self
+	ui.add_child(status)
 	ui.add_child(controls)
 	hunt.build(ui)
 	_refresh()
@@ -591,7 +601,7 @@ func _zone_of(at: Vector3) -> int:
 func _free_slot() -> void:
 	var zone := _zone_of(hero.position)
 	for mob in mobs:
-		if not mob.angry and mob != target and mob != tapped and _zone_of(mob.position) != zone:
+		if not mob.has_meta("tier") and not mob.angry and mob != target and mob != tapped and _zone_of(mob.position) != zone:
 			mobs.erase(mob)
 			mob.bar.queue_free()
 			mob.queue_free()
@@ -730,7 +740,7 @@ func _spawn() -> void:
 	if world == 0:  # 9 mobs sa Earth; may sariling zone at level ang bawat isa
 		var slot := _zone_of(at) % 3
 		var info: Dictionary = MobRoster.area(continent, area)[slot]
-		if info.boss and mobs.any(func(mob): return mob.get_meta("boss")):  # isang mini boss lang sabay
+		if info.boss and (mobs.any(func(mob): return mob.get_meta("boss")) or respawns.any(func(entry): return entry.data.boss)):  # isang mini boss lang sabay
 			return
 		mob_level = WorldData.area_levels(continent, area)[slot]
 		picked = MobRoster.script_of(continent, area, slot).new()  # sariling script ng mob
@@ -739,6 +749,22 @@ func _spawn() -> void:
 		picked = allowed.pick_random().new()
 		picked.data = Mob.other_world(picked.data)
 	picked.spawn(self, at, mob_level, WorldData.place(world, continent).power)
+
+
+# Count-down ng mga napatay; pag zero, babalik ang parehong mob sa parehong puwesto.
+func _update_respawns(delta: float) -> void:
+	for entry in respawns.duplicate():
+		entry.left -= delta
+		entry.clock.show_time(entry.left)
+		var far: bool = world == 0 and entry.clock.position.distance_to(hero.position) > 40.0
+		if not far and entry.left > 0:
+			continue
+		respawns.erase(entry)
+		entry.clock.queue_free()
+		if not far:
+			var mob: Mob = entry.script.new()
+			mob.data = entry.data
+			mob.spawn(self, entry.clock.position, entry.level, WorldData.place(world, continent).power)
 
 
 func _add_unit(unit: Unit) -> void:
@@ -863,6 +889,7 @@ func _process(delta: float) -> void:
 		marker.position = move_to + Vector3(0, 0.1, 0)
 	sp = minf(sp + delta * derived.sp_regen, 100.0)
 	sp_bar.value = sp
+	hero.sp_bar.value = sp
 	if hero.hp > 0 and hero.hp < hero.max_hp:  # walang regen kapag patay
 		hero.hp = minf(hero.hp + hero.max_hp * derived.hp_regen * delta, hero.max_hp)
 		hero.bar.value = hero.hp
@@ -885,7 +912,7 @@ func _process(delta: float) -> void:
 		floor_nodes[1].position.x = x
 		floor_nodes[2].position.z = z
 		for mob in mobs.duplicate():
-			if mob.position.distance_to(hero.position) > 40.0:
+			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > 40.0:
 				mobs.erase(mob)
 				mob.bar.queue_free()
 				mob.queue_free()
@@ -905,9 +932,14 @@ func _process(delta: float) -> void:
 				_refresh()
 		return
 	spawn_timer += delta
-	if world == 0 and mobs.size() >= 8 and spawn_timer > 2.0:
+	bosses.update(delta)
+	_update_respawns(delta)
+	# Hindi kasama sa 8 ang boss; kasama ang may orasan pa.
+	var common := mobs.size() - bosses.count() + respawns.size()
+	if world == 0 and common >= 8 and spawn_timer > 2.0:
 		_free_slot()
-	if mobs.size() < 8 and spawn_timer > 2.0:
+		common = mobs.size() - bosses.count() + respawns.size()
+	if common < 8 and spawn_timer > 2.0:
 		spawn_timer = 0.0
 		_spawn()
 
@@ -970,8 +1002,17 @@ func _popup(at: Vector3, text: String, color: Color) -> void:
 
 func _reward(mob: Unit) -> void:
 	mobs.erase(mob)
+	# Auto Battle OFF: patay na ang pinindot na target, hinto na.
+	if not auto and is_same(mob, tapped):
+		hunt.finish()
 	mob.bar.queue_free()
-	tame.offer(mob)
+	if mob.has_meta("tier"):
+		bosses.defeated(mob)  # hindi nata-tame ang boss
+	else:
+		tame.offer(mob)
+		var clock_node := RespawnClock.new(mob.position, false)
+		add_child(clock_node)
+		respawns.append({"clock": clock_node, "left": MOB_RESPAWN, "script": mob.get_script(), "data": mob.data, "level": mob.get_meta("level")})
 	var tween := mob.create_tween()
 	tween.tween_property(mob, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.tween_callback(mob.queue_free)
@@ -985,7 +1026,10 @@ func _drop_loot(mob: Unit) -> void:
 	drop.xp = mob.exp_reward
 	drop.set_meta("level", mob.get_meta("level"))
 	drop.gold = mob.get_meta("gold")
-	drop.items = Loot.roll(mob.get_meta("boss"))
+	if mob.has_meta("tier"):
+		bosses.fill_drop(drop, mob)
+	else:
+		drop.items = Loot.roll(mob.get_meta("boss"))
 	drop.position = Vector3(mob.position.x, 0, mob.position.z)
 	pending_loot.append(drop)
 	add_child(drop)
@@ -1007,6 +1051,16 @@ func collect(drop: Loot) -> void:
 			continue
 		found[item] = found.get(item, 0) + 1
 	var line := 0
+	# Rare na gamit: laging pumapasok sa bag kahit puno, para hindi masayang.
+	for entry in drop.get_meta("rares", []):
+		bag.append(entry)
+		line += 1
+		_popup(hero.position + Vector3(0, line * 0.5, 0), "RARE! %s" % entry.name, Color("ff7ae0"))
+	if drop.has_meta("tame"):  # super rare: ang boss mismo ang bagong pet
+		var form: Dictionary = drop.get_meta("tame")
+		pet.set_form(form)
+		line += 1
+		_popup(hero.position + Vector3(0, line * 0.5, 0), "SUPER RARE! You tamed %s!" % form.name, Color("ff7ae0"))
 	for item in found:
 		line += 1
 		_popup(hero.position + Vector3(0, line * 0.5, 0), "+%d %s" % [found[item], item], Color("8fe0ff"))
@@ -1101,6 +1155,7 @@ func _store() -> void:
 	if not hunt.jump.is_empty():  # teleport: sa tabi ng piniling mob lalabas
 		save.set_value("player", "pos", [0, hunt.jump[0], hunt.jump[1]])
 	save.set_value("player", "hunt", hunt.kind)
+	bosses.store(save)
 	save.set_value(id, "level", level)
 	save.set_value(id, "xp", xp)
 	save.set_value(id, "added", added)

@@ -1,0 +1,209 @@
+# FILE: bosses.gd
+# PURPOSE: Mini, medium, big, elemental, at pet boss bawat kontinente: puwesto, paggala, 2 oras na respawn, at drop.
+# DEPENDS: battle.gd, boss.gd, mob_roster.gd, world_data.gd, loot.gd
+# VERSION: v4 | 2026-12-30 | orasan sa puwesto ng napatay na boss
+extends RefCounted
+
+const Boss := preload("res://scripts/boss.gd")
+const Mob := preload("res://scripts/mobs/mob.gd")
+const MobRoster := preload("res://scripts/mob_roster.gd")
+const WorldData := preload("res://scripts/world_data.gd")
+const Loot := preload("res://scripts/loot.gd")
+const RespawnClock := preload("res://scripts/respawn_clock.gd")
+
+# ===== Pang-balance: dito baguhin =====
+const RESPAWN := 2 * 60 * 60  # segundo
+const SHOW := 60.0  # metro: dito lumalabas ang katawan ng boss
+const HIDE := 80.0  # metro: lampas dito, puwesto na lang ang ginagalaw
+# source = pang-ilang mob sa roster ang itsura (0-8). level = dagdag sa unang level ng kontinente, -1 = huling level.
+# hp, atk, exp, gold = multiplier ng karaniwang mob. size = laki ng model. rare = tsansa ng BAWAT uri ng rare.
+const TIERS := [
+	{"title": "Mini Boss", "prefix": "Elder", "source": 4, "level": 2, "hp": 15.0, "atk": 1.5, "exp": 10.0, "gold": 20.0,
+		"size": 2.2, "aggro": 20.0, "deaggro": 20.0, "speed": 2.8, "materials": 3, "rare": 0.005, "color": Color("ffd84a")},
+	{"title": "Medium Boss", "prefix": "Giant", "source": 7, "level": 7, "hp": 40.0, "atk": 2.0, "exp": 25.0, "gold": 50.0,
+		"size": 3.0, "aggro": 25.0, "deaggro": 25.0, "speed": 3.0, "materials": 5, "rare": 0.01, "color": Color("ff9a3a")},
+	{"title": "Big Boss", "prefix": "Ancient", "source": 8, "level": -1, "hp": 100.0, "atk": 3.0, "exp": 60.0, "gold": 150.0,
+		"size": 4.0, "aggro": 30.0, "deaggro": 30.0, "speed": 3.2, "materials": 8, "rare": 0.02, "color": Color("ff4d3d")},
+	# "rares" = sariling tsansa bawat uri. Itsura at pangalan ayon sa ELEMENTS.
+	{"title": "Elemental Boss", "prefix": "", "source": 8, "level": -1, "hp": 150.0, "atk": 3.5, "exp": 80.0, "gold": 200.0,
+		"size": 4.5, "aggro": 30.0, "deaggro": 30.0, "speed": 3.2, "materials": 10, "color": Color("c58bff"),
+		"rares": {"Elemental": 0.002, "Title": 0.005, "Aura": 0.005, "Gear": 0.02}},
+	# "tame" = tsansang mapaamo ang boss mismo bilang pet. Gear: siguradong drop.
+	{"title": "Pet Boss", "prefix": "Alpha", "source": 5, "level": 7, "hp": 60.0, "atk": 2.5, "exp": 30.0, "gold": 80.0,
+		"size": 2.8, "aggro": 25.0, "deaggro": 25.0, "speed": 3.0, "materials": 6, "color": Color("ff7ae0"),
+		"rares": {"Gear": 1.0, "Tattoo": 0.002, "Title": 0.002}, "tame": 0.001},
+]
+const ELEMENTAL := 3  # index sa TIERS
+# Salit-salit bawat kontinente: [pangalan, kulay, slot ng napaamong elemental]
+const ELEMENTS := [
+	["Earth", Color("a0783c"), "elemental_1"], ["Water", Color("3f8fe0"), "elemental_2"],
+	["Fire", Color("f2552a"), "elemental_3"], ["Wind", Color("a8f0d0"), "elemental_4"],
+]
+# Rare na gamit: uri -> mga slot na puwedeng lumabas.
+const RARES := {
+	"Earring": ["earring_r1", "earring_r2", "earring_r3", "earring_l1", "earring_l2", "earring_l3"],
+	"Ring": ["ring_r1", "ring_r2", "ring_r3", "ring_r4", "ring_r5", "ring_l1", "ring_l2", "ring_l3", "ring_l4", "ring_l5"],
+	"Gear": ["crown", "helmet", "facemask", "cape", "breastplate", "gloves", "belt", "shorts", "leggings", "shoes"],
+	"Tattoo": ["tattoo_head", "tattoo_r", "tattoo_l"],
+	"Pet": ["pet"], "Aura": ["aura"], "Title": ["title"],
+}
+
+var battle: Node
+var list: Array = []  # {tier, pos, goal, dead_until, unit}
+
+
+func _init(owner: Node) -> void:
+	battle = owner
+
+
+func _key(tier: int) -> String:
+	return "c%d_%d" % [battle.continent, tier]
+
+
+# Sa mga kontinente lang (Earth).
+func load_state() -> void:
+	if battle.world != 0:
+		return
+	for tier in TIERS.size():
+		var saved: Dictionary = battle.save.get_value("boss", _key(tier), {})
+		list.append({"tier": tier, "pos": saved.get("pos", random_spot()), "goal": random_spot(),
+			"dead_until": saved.get("dead_until", 0), "unit": null, "clock": null})
+
+
+func store(save: ConfigFile) -> void:
+	for boss in list:
+		save.set_value("boss", _key(boss.tier), {"pos": boss.pos, "dead_until": boss.dead_until})
+
+
+func random_spot() -> Vector3:
+	var at := Vector3.ZERO
+	for attempt in 20:
+		at = Vector3(randf_range(-0.9, 0.9) * battle.half.x, 0, randf_range(-0.9, 0.9) * battle.half.y)
+		# Hindi sa loob ng kastilyo o malapit sa graveyard at simula.
+		if not battle.castle.grow(5).has_point(Vector2(at.x, at.z)) and at.distance_to(battle.grave) > 150 and at.length() > 150:
+			break
+	return at
+
+
+func alive(boss: Dictionary) -> bool:
+	return int(Time.get_unix_time_from_system()) >= boss.dead_until
+
+
+func element() -> Array:
+	return ELEMENTS[battle.continent % ELEMENTS.size()]
+
+
+func title_of(tier: int) -> String:
+	if tier == ELEMENTAL:
+		return "%s Elemental" % element()[0]
+	var source: Dictionary = MobRoster.LIST[battle.continent % MobRoster.LIST.size()][TIERS[tier].source].DATA
+	return "%s %s" % [TIERS[tier].prefix, source.name]
+
+
+func count() -> int:
+	return list.filter(func(boss): return is_instance_valid(boss.unit)).size()
+
+
+func update(delta: float) -> void:
+	for boss in list:
+		if is_instance_valid(boss.unit):
+			boss.pos = boss.unit.position
+			boss.goal = boss.unit.goal
+			var unit: Node = boss.unit
+			if not unit.angry and unit.position.distance_to(battle.hero.position) > HIDE and unit != battle.target and unit != battle.tapped:
+				_hide(boss)
+		elif not alive(boss):
+			_tick(boss)
+		else:
+			if boss.clock:
+				boss.clock.queue_free()
+				boss.clock = null
+			if boss.pos.distance_to(boss.goal) < 2.0:
+				boss.goal = random_spot()
+			boss.pos = boss.pos.move_toward(boss.goal, TIERS[boss.tier].speed * 0.5 * delta)
+			if boss.pos.distance_to(battle.hero.position) < SHOW:
+				_show(boss)
+
+
+func seconds_left(boss: Dictionary) -> int:
+	return maxi(boss.dead_until - int(Time.get_unix_time_from_system()), 0)
+
+
+# Malaking orasan sa kung saan namatay, habang malapit ang hero.
+func _tick(boss: Dictionary) -> void:
+	var near: bool = boss.pos.distance_to(battle.hero.position) < SHOW
+	if near and not boss.clock:
+		boss.clock = RespawnClock.new(boss.pos, true, TIERS[boss.tier].color)
+		battle.add_child(boss.clock)
+	elif not near and boss.clock:
+		boss.clock.queue_free()
+		boss.clock = null
+	if boss.clock:
+		boss.clock.show_time(seconds_left(boss))
+
+
+func _hide(boss: Dictionary) -> void:
+	battle.mobs.erase(boss.unit)
+	boss.unit.bar.queue_free()
+	boss.unit.queue_free()
+	boss.unit = null
+
+
+func _show(boss: Dictionary) -> void:
+	var tier: Dictionary = TIERS[boss.tier]
+	var source: Dictionary = MobRoster.LIST[battle.continent % MobRoster.LIST.size()][tier.source].DATA
+	var info := source.duplicate()
+	info.merge({"name": title_of(boss.tier), "boss": true, "magic": Mob.is_magic(source),
+		"hp": source.hp * tier.hp, "atk": source.atk * tier.atk, "exp": source.exp * tier.exp, "gold": source.gold * tier.gold,
+		"aggro": tier.aggro, "deaggro": tier.deaggro, "speed": tier.speed, "roam": tier.speed * 0.5,
+		"reach": 1.0 + tier.size * 0.4, "cooldown": 1.6}, true)
+	if boss.tier == ELEMENTAL:  # golem na kakulay ng elemento, magic ang atake
+		info.merge({"shape": "golem", "color": element()[1], "tint": element()[1], "magic": true}, true)
+	var first := WorldData.continent_level(battle.continent)
+	var level: int = WorldData.continent_last_level(battle.continent) if tier.level < 0 else first + tier.level
+	var unit := Boss.new()
+	unit.data = info
+	unit.goal = boss.goal
+	unit.spawn(battle, boss.pos, level, 1.0)
+	unit.set_meta("tier", boss.tier)
+	# Sa loob na node ang laki para hindi mabura ng flinch.
+	if not unit.model.has_meta("anim") and unit.model.get_child_count() > 0:
+		unit.model.get_child(0).scale = Vector3.ONE * tier.size
+	boss.unit = unit
+	battle._popup(battle.hero.position, "%s is near: %s!" % [tier.title, info.name], tier.color)
+
+
+# Patay na: magsimula ang 2 oras.
+func defeated(unit: Node) -> void:
+	var boss: Dictionary = list[unit.get_meta("tier")]
+	boss.unit = null
+	boss.dead_until = int(Time.get_unix_time_from_system()) + RESPAWN
+	boss.pos = unit.position  # dito lalabas ang orasan at dito rin siya babalik
+	if battle.hunt.kind == unit.data.name:
+		battle.hunt.finish()
+
+
+# Laging may materials; ang rare na gamit ay napakababa ng tsansa.
+func fill_drop(drop: Node, unit: Node) -> void:
+	var tier: Dictionary = TIERS[unit.get_meta("tier")]
+	drop.items = Loot.roll_materials(tier.materials)
+	var rares := []
+	var place := WorldData.continent_name(battle.continent)
+	var chances: Dictionary = tier.get("rares", {})
+	for kind in (chances if chances else RARES):
+		if randf() >= chances.get(kind, tier.get("rare", 0.0)):
+			continue
+		if kind == "Elemental":
+			rares.append({"slot": element()[2], "name": "Tamed %s Elemental" % element()[0]})
+		else:
+			rares.append({"slot": RARES[kind].pick_random(), "name": "%s %s" % [place, kind]})
+	drop.set_meta("rares", rares)
+	if randf() < tier.get("tame", 0.0):
+		drop.set_meta("tame", tamed_form(unit))
+
+
+# Kopya ng stats ng boss, gaya ng ginagawa ng tame.gd.
+func tamed_form(unit: Node) -> Dictionary:
+	var form: Dictionary = unit.data.duplicate()
+	form.merge({"level": unit.get_meta("level"), "hp": unit.max_hp, "atk": unit.atk, "pdef": unit.pdef, "mdef": unit.mdef, "guard": 0.0}, true)
+	return form

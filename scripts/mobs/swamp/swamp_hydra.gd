@@ -11,7 +11,8 @@ const DATA := {
 	# Stats sa Level 1; lumalaki ayon sa level (tingnan ang stats() sa mob.gd).
 	"hp": 120.0, "atk": 6.0, "exp": 4.0, "gold": 4.0, "mult": 1.3,
 	# Kilos
-	"aggro": 0.0,  # metro; 0 = hindi lumulusob hangga't hindi inaatake
+	"aggro": 8.0,  # metro: lulusob kapag ganito na kalapit; 0 = hindi kusang lulusob
+	"deaggro": 14.0,  # metro: bibitaw kapag lumampas dito ang hero
 	"speed": 1.2,  # metro bawat segundo
 	"reach": 1.1,  # abot ng atake, metro
 	"cooldown": 1.5,  # segundo sa pagitan ng atake

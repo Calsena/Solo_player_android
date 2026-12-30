@@ -319,6 +319,8 @@ func _unequip(slot: String) -> void:
 
 func _wear(entry: Dictionary) -> void:
 	battle.bag.erase(entry)
+	if battle.equip.has(entry.slot):  # ibalik sa bag ang dating suot
+		battle.bag.append({"slot": entry.slot, "name": battle.equip[entry.slot]})
 	battle.equip[entry.slot] = entry.name
 	_changed()
 

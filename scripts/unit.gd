@@ -1,5 +1,5 @@
 extends CharacterBody3D
-# VERSION: v2 | 2026-12-30 | physics: hindi nagtatagusan ang hero at mga mob
+# VERSION: v3 | 2026-12-30 | HP (pula) at SP (asul) sa itaas ng ulo
 
 const BODY_RADIUS := 0.35
 
@@ -15,6 +15,8 @@ var exp_reward := 0
 var angry := false
 var model: Node3D
 var bar := ProgressBar.new()
+var sp := 100.0
+var sp_bar := ProgressBar.new()  # anak ng bar, kaya sabay silang gumagalaw at nabubura
 var anim: AnimationPlayer  # null kung basic shapes ang model
 var down := false
 var last := Vector3.INF
@@ -42,6 +44,22 @@ func setup(id: String, health: float, attack: float, look := {}) -> void:
 	bar.position = Vector2(-200, -200)
 	bar.max_value = health
 	bar.value = health
+	_paint(bar, Color("c0504d"))
+	sp_bar.show_percentage = false
+	sp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp_bar.position = Vector2(0, 11)
+	sp_bar.size = Vector2(90, 6)
+	sp_bar.max_value = 100.0
+	sp_bar.value = sp
+	_paint(sp_bar, Color("4f81bd"))
+	bar.add_child(sp_bar)
+
+
+func _paint(target: ProgressBar, color: Color) -> void:
+	for part in [["background", Color(0, 0, 0, 0.6)], ["fill", color]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = part[1]
+		target.add_theme_stylebox_override(part[0], style)
 
 
 func hurt(damage: float) -> void:

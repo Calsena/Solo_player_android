@@ -1,7 +1,7 @@
 # FILE: hunt.gd
 # PURPOSE: Piniling uri ng mob: iyon lang ang tina-target hanggang i-cancel; teleport kapag nasa ibang kontinente.
 # DEPENDS: battle.gd, mob_roster.gd, tactical_map.gd (PACKS), hud_style.gd
-# VERSION: v1 | 2026-12-30
+# VERSION: v2 | 2026-12-30 | finish: hinto pagkamatay ng target
 extends RefCounted
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -81,6 +81,15 @@ func cancel() -> void:
 	battle.target = null
 	battle.tapped = null
 	battle.move_to = Vector3.INF
+	_show()
+	battle._store()
+
+
+# Napatay na ang pinili: alisin ang target para hindi lumipat sa iba.
+func finish() -> void:
+	kind = ""
+	battle.target = null
+	battle.tapped = null
 	_show()
 	battle._store()
 

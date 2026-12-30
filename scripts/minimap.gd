@@ -30,5 +30,8 @@ func _draw() -> void:
 	draw_circle(size / 2, size.x / 2, Color(0, 0, 0, 0.45))
 	draw_arc(size / 2, size.x / 2 - 2, 0, TAU, 64, Color("d9c08a"), 4, true)
 	for mob in battle.mobs:
-		_dot(mob.position, Color("ff6b5e"), 4)
+		if mob.has_meta("tier"):
+			_dot(mob.position, Color("ffd84a"), 8)
+		else:
+			_dot(mob.position, Color("ff6b5e"), 4)
 	_dot(battle.hero.position, Color.WHITE, 6)

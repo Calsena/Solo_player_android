@@ -25,7 +25,8 @@ const BAG_TYPES := {
 	"other": {"label": "Others", "slots": 5},
 }
 # Saang bag napupunta ang bawat item; ang wala rito ay sa "other".
-const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "HP Potion": "potion", "SP Potion": "potion"}
+const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "Mithril Ore": "gem", "Adamantite Ore": "gem",
+	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion"}
 const DEFAULT_BAG := 99  # capacity ng panimulang bag
 const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hindi nagpapatong
 

@@ -483,6 +483,22 @@ func _draw_packs() -> void:
 			_write(p + Vector2(0, 22), found[n].name, 13)
 			if _here() and found[n].name == battle.hunt.kind:
 				_mark_target(p)
+	if _here():
+		_draw_bosses()
+
+
+# Buhay na boss: kung nasaan sila ngayon. Patay: abo, may count-down.
+func _draw_bosses() -> void:
+	for boss in battle.bosses.list:
+		var p := _iso(Vector2(boss.pos.x, boss.pos.z) / battle.BIG_HALF)
+		var tint: Color = battle.bosses.TIERS[boss.tier].color
+		board.draw_circle(p, 11, INK)
+		var title: String = battle.bosses.title_of(boss.tier)
+		if not battle.bosses.alive(boss):
+			tint = Color("8a8f9c")
+			title += "  " + battle.RespawnClock.format(battle.bosses.seconds_left(boss))
+		board.draw_circle(p, 8, tint)
+		_write(p + Vector2(0, -18), title, 13, tint)
 
 
 # Lapida at pangalan ng graveyard; sa zoom, kita rin ang safe zone na walang mob.

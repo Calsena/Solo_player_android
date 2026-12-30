@@ -1,7 +1,7 @@
 # FILE: pet.gd
 # PURPOSE: Pet ng hero: HP, SP, EXP, level, 4 na bag (tig-isa bawat uri), at model na sumusunod.
 # DEPENDS: item_data.gd, models.gd, stat_data.gd, mob_roster.gd, mob_data.gd, mobs/mob.gd
-# VERSION: v3 | 2026-12-30 | kopya ng stats at level ng na-tame, umaatake, EXP kapag may anyo na
+# VERSION: v4 | 2026-12-30 | umaatake lang sa mob na inatake ng player
 extends RefCounted
 
 const ItemData := preload("res://scripts/item_data.gd")
@@ -204,7 +204,7 @@ static func _water(tint: Color, wobble: float) -> ShaderMaterial:
 	return material
 
 
-# Umaatake lang kapag may anyo na. Tinatawag ng battle habang tuloy ang laban.
+# Umaatake lang kapag may anyo na, at sa mob lang na inatake ng player (tingnan ang assist).
 func turn(battle: Node, delta: float) -> void:
 	wait -= delta
 	if form.is_empty() or not node:
@@ -214,10 +214,7 @@ func turn(battle: Node, delta: float) -> void:
 		prey = null
 		return
 	if not _valid(battle, prey):
-		prey = null
-		for mob in battle.mobs:
-			if _valid(battle, mob) and (not prey or node.position.distance_to(mob.position) < node.position.distance_to(prey.position)):
-				prey = mob
+		prey = null  # hindi naghahanap ng sariling target
 	if not prey or wait > 0 or node.position.distance_to(prey.position) > form.reach + 0.3:
 		return
 	wait = form.cooldown
@@ -236,6 +233,12 @@ func turn(battle: Node, delta: float) -> void:
 	if prey.hp <= 0:
 		battle._reward(prey)
 		prey = null
+
+
+# Tinatawag ng player_attack kapag tinamaan ng player ang mob.
+func assist(mob: Variant) -> void:
+	if not form.is_empty():
+		prey = mob
 
 
 func _valid(battle: Node, mob: Variant) -> bool:

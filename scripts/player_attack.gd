@@ -1,7 +1,7 @@
 # FILE: player_attack.gd
 # PURPOSE: Atake ng player: basic attack, projectile, skill at spirit.
 # DEPENDS: unit.gd, hero_data.gd
-# VERSION: v2 | 2026-12-30 | piniling mob lang, single target muna
+# VERSION: v3 | 2026-12-30 | sumasabay ang pet sa inatake ng player
 extends RefCounted
 
 const Unit := preload("res://scripts/unit.gd")
@@ -29,6 +29,9 @@ func turn(delta: float, stick: Vector2) -> void:
 		if battle.auto or battle.controls.attacking or hunting:
 			for mob in battle.mobs:
 				if not battle.hunt.allows(mob):
+					continue
+				# Hindi kusang susugod sa tahimik na boss; kailangan siyang pindutin o siya ang lumusob.
+				if mob.has_meta("tier") and not mob.angry and not battle.controls.attacking:
 					continue
 				# Auto sa Earth: sa zone lang ng hero (o mob na umaatake) para hindi lumipat ng zone.
 				if not hunting and battle.world == 0 and not battle.controls.attacking and not mob.angry and battle._zone_of(mob.position) != battle._zone_of(battle.hero.position):
@@ -100,6 +103,7 @@ func skill() -> void:
 	_blast(battle.hero.position, radius)
 	for mob in battle.mobs.duplicate():
 		if is_same(mob, aim) if SINGLE_TARGET else battle.hero.position.distance_to(mob.position) < radius:
+			battle.pet.assist(mob)
 			_hit(mob, 2.5)
 
 
@@ -166,6 +170,7 @@ func _strike(center: Vector3, aimed: Variant) -> void:
 		_blast(center, radius)
 	for mob in battle.mobs.duplicate():
 		if is_same(mob, aimed) or (not SINGLE_TARGET and center.distance_to(mob.position) < radius):
+			battle.pet.assist(mob)
 			_hit(mob)
 
 
