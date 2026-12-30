@@ -1,8 +1,9 @@
 # FILE: pet_skills.gd
 # PURPOSE: 8 skill slot ng pet (4 column) sa ilalim ng character frame.
-#          1 = Pet (summon), 2 = bakante, 3 = Pet Attack, 4 = Pet Follow, 5-6 = passive, 7-8 = active + AUTO.
+#          1 = Pet (summon), 2 = Tamer, 3 = Pet Attack + AUTO, 4 = Follow + AUTO,
+#          5 = Protect + AUTO, 6 = passive, 7-8 = active + AUTO.
 # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
-# VERSION: v5 | 2026-12-30 | sakop na ng card ang lahat ng slot
+# VERSION: v6 | 2026-12-30 | Tamer slot, Auto Attack/Follow/Protect
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -53,15 +54,30 @@ func _press(slot: int, y: float) -> void:
 	match slot:
 		0:
 			_toggle_picker()
-		2:  # Pet Attack: itutok ang pet sa target
-			battle.pet_follow = false
-			pet.toggle_lock(battle)
+		1:  # Tamer: i-tame ang kapapatay na mob
+			if battle.tame.offered:
+				battle.tame._ritual()
+			else:
+				battle._popup(battle.hero.position, "No mob to tame", Color("9fb0c8"))
+		2:  # Pet Attack: itutok ang pet sa target; ibabang bahagi = Auto Attack
+			if y > CELL - 30:
+				battle.pet_auto = not battle.pet_auto
+				if battle.pet_auto:
+					battle.pet_follow = false
+			else:
+				battle.pet_follow = false
+				pet.toggle_lock(battle)
 			battle._store()
 		3:  # Pet Follow
 			battle.pet_follow = not battle.pet_follow
 			if battle.pet_follow:
 				pet.prey = null
 				pet.locked = null
+			battle._store()
+		4:  # Auto Protect
+			battle.pet_protect = not battle.pet_protect
+			if battle.pet_protect:
+				battle.pet_follow = false
 			battle._store()
 		6, 7:
 			if y > CELL - 30:  # ibabang bahagi = AUTO
@@ -144,29 +160,43 @@ func _draw() -> void:
 	_paw(0)
 	_label(0, pet.title().get_slice(" ", 0), 56)
 	_label(0, "Lv %d" % pet.level, 70)
-	_slot(1, DIM, false)
-	_icon(1, "lock", 40, 18, 0.3)
+	var offered: bool = battle.tame.offered
+	_slot(1, SKILL if offered else IDLE, offered)
+	_label(1, "TAMER", 24)
+	if offered:  # sino at gaano kalaki ang tsansa
+		_label(1, battle.tame.found.name, 42)
+		_label(1, "Lv %d" % battle.tame.found.level, 56)
+		_label(1, "%d%%" % roundi(battle.tame.CHANCE * 100), 70)
 	_slot(2, ON if locked else IDLE, locked)
-	_icon(2, "attack", 40, 8, 1.0)
-	_label(2, "ATTACK", 66)
+	_icon(2, "attack", 30, 4, 1.0)
+	_label(2, "ATTACK", 44)
+	_auto_chip(2, battle.pet_auto)
 	_slot(3, ON if battle.pet_follow else IDLE, battle.pet_follow)
-	_paw(3)
-	_label(3, "FOLLOW", 66)
-	for i in [4, 5]:
-		_slot(i, DIM, false)
-		_icon(i, "lock", 36, 12, 0.35)
-		_label(i, "PASSIVE", 66)
+	_paw(3, 18, 0.7)
+	_label(3, "FOLLOW", 44)
+	_auto_chip(3, battle.pet_follow)
+	_slot(4, ON if battle.pet_protect else IDLE, battle.pet_protect)
+	_paw(4, 18, 0.7)
+	_label(4, "PROTECT", 44)
+	_auto_chip(4, battle.pet_protect)
+	_slot(5, DIM, false)
+	_icon(5, "lock", 36, 12, 0.35)
+	_label(5, "PASSIVE", 66)
 	for i in [6, 7]:
 		var on: bool = battle.pet_skill_auto[i - 6]
 		_slot(i, SKILL, on)
 		_icon(i, "skill", 30, 4, 1.0)
 		_label(i, "SKILL %d" % (i - 5), 44)
-		var chip := StyleBoxFlat.new()
-		chip.bg_color = ON if on else Color(0, 0, 0, 0.55)
-		chip.set_corner_radius_all(8)
-		var area := Rect2(_cell(i).position + Vector2(6, CELL - 28), Vector2(CELL - 12, 20))
-		draw_style_box(chip, area)
-		draw_string(font, area.position + Vector2(0, 15), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 13, Color.WHITE)
+		_auto_chip(i, on)
+
+
+func _auto_chip(i: int, on: bool) -> void:
+	var chip := StyleBoxFlat.new()
+	chip.bg_color = ON if on else Color(0, 0, 0, 0.55)
+	chip.set_corner_radius_all(8)
+	var area := Rect2(_cell(i).position + Vector2(6, CELL - 28), Vector2(CELL - 12, 20))
+	draw_style_box(chip, area)
+	draw_string(HudStyle.theme().default_font, area.position + Vector2(0, 15), "AUTO", HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 13, Color.WHITE)
 
 
 # 3D na kahon gaya ng ibang button; gintong gilid kapag naka-ON.
@@ -188,12 +218,12 @@ func _icon(i: int, id: String, side: float, top: float, alpha: float) -> void:
 	draw_texture_rect(HudStyle.icon(id), Rect2(at, Vector2(side, side)), false, Color(1, 1, 1, alpha))
 
 
-# Bakas ng paa: icon ng pet at Pet Follow.
-func _paw(i: int) -> void:
-	var at := _cell(i).position + Vector2(CELL / 2, 28)
-	draw_circle(at + Vector2(0, 5), 10, Color.WHITE)
+# Bakas ng paa: icon ng pet, Follow, at Protect.
+func _paw(i: int, y := 28.0, grow := 1.0) -> void:
+	var at := _cell(i).position + Vector2(CELL / 2, y)
+	draw_circle(at + Vector2(0, 5) * grow, 10 * grow, Color.WHITE)
 	for toe: Vector2 in [Vector2(-14, -4), Vector2(-6, -13), Vector2(6, -13), Vector2(14, -4)]:
-		draw_circle(at + toe, 5, Color.WHITE)
+		draw_circle(at + toe * grow, 5 * grow, Color.WHITE)
 
 
 func _label(i: int, text: String, y: float) -> void:

@@ -1,7 +1,7 @@
 # FILE: tame.gd
-# PURPOSE: Tame button pagkapatay ng mob, at summoning ritual (libro, pedestal, zoom, subtitle).
+# PURPOSE: Alok na i-tame pagkapatay ng mob, at summoning ritual (libro, pedestal, zoom, subtitle).
 # DEPENDS: battle.gd, pet.gd, models.gd, hud_style.gd, summon_anim.gd
-# VERSION: v6 | 2026-12-30 | summon_book.glb, summoning animation at maliit na libro, glow ng pedestal, kopya ng stats, mas malaking pedestal, camera zoom, English subtitle
+# VERSION: v7 | 2026-12-30 | Tame button inilipat sa Pet Skills; summon_book.glb, summoning animation at maliit na libro, glow ng pedestal, kopya ng stats, mas malaking pedestal, camera zoom, English subtitle
 extends Node
 
 const Models := preload("res://scripts/models.gd")
@@ -15,7 +15,7 @@ const WorldData := preload("res://scripts/world_data.gd")
 const GLOW_OK := Color("5fe8ff")
 const GLOW_FAIL := Color("ff5a4a")
 const CHANCE := 0.3  # 30% tagumpay, 70% palya
-const OFFER_TIME := 8.0  # segundo na nakalabas ang button
+const OFFER_TIME := 8.0  # segundo na bukas ang Tamer slot
 const REACH := 8.0  # lampas dito, nawawala ang alok
 const PEDESTAL_PATH := "res://assets/ritual/ritual_pedestal.glb"
 const PEDESTAL_WIDTH := 2.2
@@ -28,7 +28,7 @@ const LINES := [
 ]
 
 var battle: Node
-var button := Button.new()
+var offered := false  # may puwedeng i-tame; pinipindot sa Tamer slot ng pet_skills.gd
 var subtitle := Label.new()
 var found := {}  # DATA ng mob na puwedeng i-tame
 var spot := Vector3.ZERO
@@ -39,16 +39,6 @@ var bones: Skeleton3D
 
 
 func _ready() -> void:
-	button.position = Vector2.ZERO
-	button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_place(button, 260, 190, 70)
-	button.theme = HudStyle.theme()
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 22)
-	HudStyle.paint(button, Color("3a9e9a"))
-	button.visible = false
-	button.pressed.connect(_ritual)
-	battle.ui.add_child(button)
 	subtitle.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_place(subtitle, 800, 200, 90)
 	subtitle.theme = HudStyle.theme()
@@ -77,19 +67,18 @@ func offer(mob: Node) -> void:
 	found.merge({"level": mob.get_meta("level"), "hp": mob.max_hp, "atk": mob.atk, "pdef": mob.pdef, "mdef": mob.mdef, "magic": Mob.is_magic(mob.data), "guard": 0.0 if mob.data.has("pdef") else 0.8 * strength}, true)
 	spot = Vector3(mob.position.x, 0, mob.position.z)
 	left = OFFER_TIME
-	button.text = "Tame %s Lv %d (30%%)" % [found.name, found.level]
-	button.visible = true
+	offered = true
 
 
 func _process(delta: float) -> void:
 	if held:
 		var ahead: Vector3 = battle.hero.model.global_basis.z.normalized()
 		held.global_position = SummonAnim.left_hand(bones) + ahead * 0.08 + Vector3(0, 0.04, 0)
-	if busy or not button.visible:
+	if busy or not offered:
 		return
 	left -= delta
 	if left <= 0 or battle.hero.hp <= 0 or battle.hero.position.distance_to(spot) > REACH:
-		button.visible = false
+		offered = false
 
 
 func _wait(time: float) -> void:
@@ -97,10 +86,10 @@ func _wait(time: float) -> void:
 
 
 func _ritual() -> void:
-	if battle.cinema or battle.hero.hp <= 0:
+	if not offered or battle.cinema or battle.hero.hp <= 0:
 		return
 	busy = true
-	button.visible = false
+	offered = false
 	battle.cinema = self  # nakahinto ang laban habang nagri-ritwal
 	battle.move_to = Vector3.INF
 	battle.controls.visible = false

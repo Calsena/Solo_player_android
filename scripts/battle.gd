@@ -306,8 +306,13 @@ func _build_ui() -> void:
 	pet_frame.battle = self
 	ui.add_child(pet_frame)
 	pet_frame.position = Vector2(384, 10)
-	# Laging nasa kanan ng character frame kahit mahaba ang pangalan.
-	row.resized.connect(func(): pet_frame.position.x = row.position.x + row.size.x + 10)
+	# Laging nasa kanan ng character frame kahit mahaba ang pangalan,
+	# at kapantay ng pangalan at mga bar nito.
+	var align := func():
+		pet_frame.title.custom_minimum_size.y = title.size.y
+		pet_frame.position = Vector2(row.position.x + row.size.x + 10, row.position.y + box.position.y + title.position.y - pet_frame.PAD)
+	row.resized.connect(align)
+	title.item_rect_changed.connect(align)
 	pet_frame.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			var screen := PetBag.new()

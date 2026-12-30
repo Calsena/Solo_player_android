@@ -1,7 +1,7 @@
 # FILE: settings.gd
 # PURPOSE: Settings screen habang naglalaro (naka-pause ang laban).
 # DEPENDS: hud_style.gd, battle.gd
-# VERSION: v5 | 2026-12-30 | Graphics tab: resolution at view radius
+# VERSION: v6 | 2026-12-30 | inalis ang Pet tab (nasa pet_skills.gd na)
 extends ColorRect
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -35,7 +35,7 @@ func _ready() -> void:
 	box.add_child(columns)
 	var tabs := TabContainer.new()
 	tabs.use_hidden_tabs_for_min_size = true
-	tabs.clip_tabs = false  # kita ang tatlong tab nang sabay
+	tabs.clip_tabs = false  # kita ang lahat ng tab nang sabay
 	_style_tabs(tabs)
 	columns.add_child(tabs)
 	var side := VBoxContainer.new()
@@ -45,9 +45,6 @@ func _ready() -> void:
 	_toggle(hero_tab, "Auto Battle", func(): return battle.auto, func(on): battle.auto = on)
 	_toggle(hero_tab, "Auto Defend", func(): return battle.defend, func(on): battle.defend = on)
 	_toggle(hero_tab, "Auto Add Stats", func(): return battle.auto_stats, battle.set_auto_stats)
-	var pet_tab := _tab(tabs, "Pet")
-	_toggle(pet_tab, "Pet Auto Battle", func(): return battle.pet_auto, func(on): battle.pet_auto = on)
-	_toggle(pet_tab, "Auto Protect", func(): return battle.pet_protect, func(on): battle.pet_protect = on)
 	var graphics_tab := _tab(tabs, "Graphics")
 	_choices(graphics_tab, "Resolution", battle.QUALITY_NAMES, range(battle.QUALITY_NAMES.size()), func(): return battle.quality, battle.set_quality)
 	var metres: Array = battle.RADII.map(func(m): return "%dm" % m)

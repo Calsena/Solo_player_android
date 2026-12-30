@@ -1,11 +1,12 @@
 # FILE: pet_frame.gd
 # PURPOSE: Frame ng pet sa kanan ng character frame: larawan, HP, SP, EXP. Pindot = bags ng pet.
 # DEPENDS: pet.gd, hud_style.gd
-# VERSION: v1 | 2026-12-30
+# VERSION: v2 | 2026-12-30 | naka-align sa character frame
 extends PanelContainer
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Pet := preload("res://scripts/pet.gd")
+const PAD := 8  # loob na margin ng frame; gamit din ni battle.gd sa pag-align
 
 var battle: Node
 var title := Label.new()
@@ -23,7 +24,7 @@ func _init() -> void:
 	style.border_color = Color("8fe0ff")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(12)
-	style.set_content_margin_all(8)
+	style.set_content_margin_all(PAD)
 	add_theme_stylebox_override("panel", style)
 	var row := HBoxContainer.new()
 	row.mouse_filter = MOUSE_FILTER_IGNORE
@@ -32,15 +33,16 @@ func _init() -> void:
 	var box := VBoxContainer.new()
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	box.custom_minimum_size.x = 140
-	box.add_theme_constant_override("separation", 3)
+	box.add_theme_constant_override("separation", 6)  # pareho ng character frame
 	row.add_child(box)
 	title.add_theme_font_size_override("font_size", 16)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	for tint in [Color("c0504d"), Color("4f81bd"), Color("e0b341")]:
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.mouse_filter = MOUSE_FILTER_IGNORE
-		bar.custom_minimum_size.y = 14
+		bar.custom_minimum_size.y = 18
 		for part in [["background", Color(0, 0, 0, 0.5)], ["fill", tint]]:
 			var fill := StyleBoxFlat.new()
 			fill.bg_color = part[1]
