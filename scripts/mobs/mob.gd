@@ -45,9 +45,9 @@ static func spawn_point(battle: Node) -> Vector3:
 	var hero: Node3D = battle.hero
 	var at := Vector3.ZERO
 	for attempt in 200:  # makitid ang mga zone, kaya maraming subok
-		at = battle._bounded(hero.position + Vector3(randf_range(5, 14), 0, 0).rotated(Vector3.UP, randf() * TAU))
+		at = battle._bounded(hero.position + Vector3(randf_range(5, 35), 0, 0).rotated(Vector3.UP, randf() * TAU))
 		var gap := at.distance_to(hero.position)
-		if gap > 4 and gap < 14 and not Graveyard.inside(battle, at) and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
+		if gap > 4 and gap < 36 and not Graveyard.inside(battle, at) and (battle.world != 0 or battle._zone_of(at) == battle._zone_of(hero.position)):
 			break
 	return Graveyard.push_out(battle, at)
 

@@ -1,5 +1,6 @@
 extends Control
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const Models := preload("res://scripts/models.gd")
 const HeroSelect := preload("res://scripts/hero_select.gd")
 
@@ -78,11 +79,7 @@ func _ready() -> void:
 	var row := _row(box)
 	_button(row, "Back", func(): get_tree().change_scene_to_file("res://scenes/hero_select.tscn"))
 	var create := _button(row, "Create", _confirm)
-	var green := StyleBoxFlat.new()
-	green.bg_color = Color("1f7a3d")
-	green.set_corner_radius_all(10)
-	for state in ["normal", "hover", "pressed"]:
-		create.add_theme_stylebox_override(state, green)
+	HudStyle.paint(create, Color("1f7a3d"))
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -135,6 +132,7 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	button.text = text
 	button.custom_minimum_size = Vector2(228, 72)
 	button.add_theme_font_size_override("font_size", 32)
+	HudStyle.paint(button, Color("5a6072"))
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button

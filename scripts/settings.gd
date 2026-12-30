@@ -1,7 +1,7 @@
 # FILE: settings.gd
 # PURPOSE: Settings screen habang naglalaro (naka-pause ang laban).
 # DEPENDS: hud_style.gd, battle.gd
-# VERSION: v3 | 2026-12-29 | Zoom at Enemy Frame layout
+# VERSION: v4 | 2026-12-30 | Panel, malalaking tab, dalawang column
 extends ColorRect
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -18,37 +18,78 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _box(Color("232838"), 24, 24, 20))
+	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
+	box.add_theme_constant_override("separation", 16)
+	panel.add_child(box)
 	var title := Label.new()
 	title.text = "Settings"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 36)
 	box.add_child(title)
+	# Kaliwa: mga tab. Kanan: zoom, enemy frame, Leave at Close.
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 20)
+	box.add_child(columns)
 	var tabs := TabContainer.new()
 	tabs.use_hidden_tabs_for_min_size = true
-	box.add_child(tabs)
+	_style_tabs(tabs)
+	columns.add_child(tabs)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 10)
+	columns.add_child(side)
 	var hero_tab := _tab(tabs, "Character")
 	_toggle(hero_tab, "Auto Battle", func(): return battle.auto, func(on): battle.auto = on)
 	_toggle(hero_tab, "Auto Defend", func(): return battle.defend, func(on): battle.defend = on)
 	_toggle(hero_tab, "Auto Add Stats", func(): return battle.auto_stats, battle.set_auto_stats)
-	_toggle(_tab(tabs, "Pet"), "Pet Auto Battle", func(): return battle.pet_auto, func(on): battle.pet_auto = on)
-	_zoom_row(box)
-	var frame := _button(box, "", Color("3f6fa8"))
+	var pet_tab := _tab(tabs, "Pet")
+	_toggle(pet_tab, "Pet Auto Battle", func(): return battle.pet_auto, func(on): battle.pet_auto = on)
+	_toggle(pet_tab, "Auto Protect", func(): return battle.pet_protect, func(on): battle.pet_protect = on)
+	_zoom_row(side)
+	var frame := _button(side, "", Color("3f6fa8"))
 	var show_frame := func(): frame.text = "Enemy Frame: %s" % battle.enemy_frame.NAMES[battle.enemy_frame.style]
 	show_frame.call()
 	frame.pressed.connect(func():
 		battle.set_enemy_frame((battle.enemy_frame.style + 1) % battle.enemy_frame.NAMES.size())
 		show_frame.call())
-	_button(box, "Leave", Color("a8473f")).pressed.connect(func():
+	_button(side, "Leave", Color("a8473f")).pressed.connect(func():
 		battle._flush_loot()
 		battle._store()
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
-	_button(box, "Close", Color("5a6072")).pressed.connect(func():
+	_button(side, "Close", Color("5a6072")).pressed.connect(func():
 		get_tree().paused = false
 		queue_free())
+
+
+func _box(tint: Color, radius: int, side: float, top: float) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = tint
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = side
+	style.content_margin_right = side
+	style.content_margin_top = top
+	style.content_margin_bottom = top
+	return style
+
+
+func _style_tabs(tabs: TabContainer) -> void:
+	var selected := _box(Color("3f6fa8"), 12, 44, 12)
+	var idle := _box(Color("3a4054"), 12, 44, 12)
+	for style in [selected, idle]:  # 3D gaya ng ibang button
+		style.border_color = style.bg_color.darkened(0.45)
+		style.border_width_bottom = 5
+	tabs.add_theme_stylebox_override("tab_selected", selected)
+	tabs.add_theme_stylebox_override("tab_hovered", idle)
+	tabs.add_theme_stylebox_override("tab_unselected", idle)
+	tabs.add_theme_stylebox_override("tab_focus", StyleBoxEmpty.new())
+	tabs.add_theme_stylebox_override("tabbar_background", StyleBoxEmpty.new())
+	tabs.add_theme_stylebox_override("panel", _box(Color("191d2a"), 16, 12, 12))
+	tabs.add_theme_constant_override("tab_separation", 8)
+	tabs.add_theme_constant_override("side_margin", 0)
+	tabs.add_theme_font_size_override("font_size", 24)
 
 
 func _tab(tabs: TabContainer, title: String) -> VBoxContainer:

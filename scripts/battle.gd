@@ -6,6 +6,7 @@ const HudPortrait := preload("res://scripts/hud_portrait.gd")
 const Settings := preload("res://scripts/settings.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Minimap := preload("res://scripts/minimap.gd")
+const MobList := preload("res://scripts/mob_list.gd")
 const TargetFrame := preload("res://scripts/target_frame.gd")
 const PlayerAttack := preload("res://scripts/player_attack.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
@@ -41,6 +42,11 @@ const Tame := preload("res://scripts/tame.gd")
 const Bosses := preload("res://scripts/bosses.gd")
 const RespawnClock := preload("res://scripts/respawn_clock.gd")
 const BattleStatus := preload("res://scripts/battle_status.gd")
+const NEAR := 40.0  # metro: ang mga mob na nakapaligid at kalaban ng Auto Battle
+const SIGHT := 300.0  # metro: abot ng mga mob sa mapa at minimap
+const NEAR_MOBS := 20  # ilan ang laging nakapaligid (dating 8)
+const FAR_MOBS := 80  # dagdag na mob sa pagitan ng NEAR at SIGHT
+const DRAWN := 100.0  # metro: lampas dito, hindi na iginuguhit sa 3D
 const MOB_RESPAWN := 10.0  # segundo bago bumalik ang karaniwang mob
 
 # range = abot ng atake, splash = radius ng AoE
@@ -111,6 +117,10 @@ var portrait: HudPortrait
 var sp := 100.0
 var sp_bar: ProgressBar
 var tapped: Unit
+var locked: Unit  # target lock ng player
+var at_grave := false  # nasa loob ng safe zone noong huling frame
+var pet_protect := true  # ipagtanggol ng pet ang player
+var lock_rings: Array[MeshInstance3D] = []  # [player, pet]
 var move_to := Vector3.INF
 var new_area := false  # pumili ng ibang area: huwag i-save ang lumang puwesto
 var marker: MeshInstance3D
@@ -143,6 +153,7 @@ func _ready() -> void:
 	var place := WorldData.place(world, continent)
 	auto = save.get_value("settings", "auto", true)
 	pet_auto = save.get_value("settings", "pet_auto", false)
+	pet_protect = save.get_value("settings", "pet_protect", true)
 	defend = save.get_value("settings", "defend", true)
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	hunt.kind = save.get_value("player", "hunt", "")
@@ -204,6 +215,13 @@ func _ready() -> void:
 	ring.outer_radius = 0.42
 	marker = Unit.Models.part(self, ring, Color("ffd84a"), Vector3.ZERO)
 	marker.visible = false
+	for spec in [[0.7, Color("ffd84a")], [0.95, Color("4fe0d0")]]:  # magkaibang laki para kita pareho
+		var lock_ring := TorusMesh.new()
+		lock_ring.inner_radius = spec[0]
+		lock_ring.outer_radius = spec[0] + 0.12
+		var shown := Unit.Models.part(self, lock_ring, spec[1], Vector3.ZERO)
+		shown.visible = false
+		lock_rings.append(shown)
 	add_child(ui)
 
 	hero = Unit.new()
@@ -221,8 +239,9 @@ func _ready() -> void:
 	add_child(tame)
 	OfflineGain.apply(self, walked)
 	bosses.load_state()
-	for i in 8:
+	for i in NEAR_MOBS:
 		_spawn()
+	_fill_far(FAR_MOBS)
 	hunt.arrive()
 
 
@@ -297,6 +316,9 @@ func _build_ui() -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_map_menu())
 	_pin(minimap, 24)
+	var mob_list := MobList.new()
+	mob_list.battle = self
+	ui.add_child(mob_list)
 	enemy_frame = TargetFrame.new()
 	enemy_frame.battle = self
 	enemy_frame.apply(save.get_value("settings", "enemy_frame", 0))
@@ -605,7 +627,7 @@ func _zone_of(at: Vector3) -> int:
 func _free_slot() -> void:
 	var zone := _zone_of(hero.position)
 	for mob in mobs:
-		if not mob.has_meta("tier") and not mob.angry and mob != target and mob != tapped and _zone_of(mob.position) != zone:
+		if not mob.has_meta("tier") and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked and _near(mob.position) and _zone_of(mob.position) != zone:
 			mobs.erase(mob)
 			mob.bar.queue_free()
 			mob.queue_free()
@@ -736,8 +758,30 @@ func _refresh() -> void:
 	xp_bar.value = 1 if maxed else xp
 
 
-func _spawn() -> void:
-	var at := Mob.spawn_point(self)
+# Mga mob na malayo, para may makita sa mapa hanggang SIGHT metro.
+func _fill_far(limit: int) -> void:
+	if half != BIG_HALF:
+		return
+	var far := mobs.filter(func(mob): return not mob.has_meta("tier") and not _near(mob.position)).size()
+	for i in mini(FAR_MOBS - far, limit):
+		var at := _bounded(hero.position + Vector3(randf_range(NEAR + 10, SIGHT - 5), 0, 0).rotated(Vector3.UP, randf() * TAU))
+		if not _near(at) and not Graveyard.inside(self, at):
+			_spawn(at)
+
+
+func _near(at: Vector3) -> bool:
+	return world != 0 or at.distance_to(hero.position) <= NEAR
+
+
+# Bilang ng karaniwang mob sa paligid, kasama ang may orasan pa.
+func _common() -> int:
+	return mobs.filter(func(mob): return not mob.has_meta("tier") and _near(mob.position)).size() \
+		+ respawns.filter(func(entry): return _near(entry.clock.position)).size()
+
+
+func _spawn(at := Vector3.INF) -> void:
+	if at == Vector3.INF:
+		at = Mob.spawn_point(self)
 	var area := _area_of(at) if world == 0 else 0
 	var picked: Mob
 	var mob_level := level
@@ -760,7 +804,7 @@ func _update_respawns(delta: float) -> void:
 	for entry in respawns.duplicate():
 		entry.left -= delta
 		entry.clock.show_time(entry.left)
-		var far: bool = world == 0 and entry.clock.position.distance_to(hero.position) > 40.0
+		var far: bool = world == 0 and entry.clock.position.distance_to(hero.position) > SIGHT
 		if not far and entry.left > 0:
 			continue
 		respawns.erase(entry)
@@ -869,7 +913,9 @@ func set_enemy_frame(value: int) -> void:
 # Nakatago ang HP bar kapag nasa likod ng camera ang unit (puwede na dahil sa zoom at drag).
 func _place_bar(unit: Unit) -> void:
 	var head := unit.position + Vector3(0, 2.3, 0)
-	unit.bar.visible = not camera.is_position_behind(head)
+	if unit != hero and not cinema:  # ang cinematic ang may hawak habang bumabangon
+		unit.visible = unit.position.distance_to(hero.position) <= DRAWN
+	unit.bar.visible = unit.visible and not camera.is_position_behind(head)
 	unit.bar.position = camera.unproject_position(head) - Vector2(45, 0)
 
 
@@ -901,6 +947,12 @@ func _process(delta: float) -> void:
 	pet.follow(hero, delta)
 	for unit in mobs + [hero]:
 		_place_bar(unit)
+	_update_locks()
+	if not cinema:
+		var inside := Graveyard.inside(self, hero.position)
+		if inside and not at_grave:
+			pet.visit_graveyard(self)
+		at_grave = inside
 	save_timer += delta
 	if save_timer >= 1.0:
 		_store()
@@ -916,7 +968,7 @@ func _process(delta: float) -> void:
 		floor_nodes[1].position.x = x
 		floor_nodes[2].position.z = z
 		for mob in mobs.duplicate():
-			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > 40.0:
+			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > SIGHT:
 				mobs.erase(mob)
 				mob.bar.queue_free()
 				mob.queue_free()
@@ -939,13 +991,15 @@ func _process(delta: float) -> void:
 	bosses.update(delta)
 	_update_respawns(delta)
 	# Hindi kasama sa 8 ang boss; kasama ang may orasan pa.
-	var common := mobs.size() - bosses.count() + respawns.size()
-	if world == 0 and common >= 8 and spawn_timer > 2.0:
-		_free_slot()
-		common = mobs.size() - bosses.count() + respawns.size()
-	if common < 8 and spawn_timer > 2.0:
+	if spawn_timer > 2.0:
+		var common := _common()
+		if world == 0 and common >= NEAR_MOBS:
+			_free_slot()
+			common = _common()
+		_fill_far(4)
 		spawn_timer = 0.0
-		_spawn()
+		for i in mini(NEAR_MOBS - common, 3):
+			_spawn()
 
 	_hero_turn(delta)
 	player_attack.spirit_turn(delta)
@@ -955,7 +1009,51 @@ func _process(delta: float) -> void:
 			return
 
 
+# Clear state: buhay ang hero at walang mob na humahabol.
+func is_clear() -> bool:
+	return hero.hp > 0 and not mobs.any(func(mob): return mob.angry and mob.hp > 0)
+
+
+# Lock: hindi lilipat ng target hangga't hindi namamatay, lumalayo, o inaalis.
+func _toggle_lock() -> void:
+	if is_instance_valid(locked):
+		locked = null
+		return
+	var pick: Unit = target if _lockable(target) else null
+	if not pick:
+		for mob in mobs:
+			if _lockable(mob) and hunt.allows(mob) and (not pick or hero.position.distance_to(mob.position) < hero.position.distance_to(pick.position)):
+				pick = mob
+	if not pick:
+		_popup(hero.position, "No target", Color("9fb0c8"))
+		return
+	locked = pick
+	target = pick
+
+
+func _lockable(mob: Variant) -> bool:
+	return is_instance_valid(mob) and mob.hp > 0 and mobs.has(mob) and _near(mob.position)
+
+
+func _update_locks() -> void:
+	if not _lockable(locked) or hero.hp <= 0:
+		locked = null
+	controls.locked = locked != null
+	controls.pet_locked = is_instance_valid(pet.locked)
+	var found := [locked, pet.locked]
+	for i in 2:
+		lock_rings[i].visible = is_instance_valid(found[i])
+		if lock_rings[i].visible:
+			lock_rings[i].position = found[i].position + Vector3(0, 0.12, 0)
+
+
 func _hero_turn(delta: float) -> void:
+	if controls.lock_pressed:
+		controls.lock_pressed = false
+		_toggle_lock()
+	if controls.pet_lock_pressed:
+		controls.pet_lock_pressed = false
+		pet.toggle_lock(self)
 	hero.cooldown -= delta
 	if controls.skill_pressed:
 		controls.skill_pressed = false
@@ -1184,6 +1282,7 @@ func _store() -> void:
 	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
 	save.set_value("settings", "auto", auto)
 	save.set_value("settings", "pet_auto", pet_auto)
+	save.set_value("settings", "pet_protect", pet_protect)
 	save.set_value("settings", "defend", defend)
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))

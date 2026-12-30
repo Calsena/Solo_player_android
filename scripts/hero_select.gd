@@ -1,5 +1,6 @@
 extends Control
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const SLOTS := 3
 const Models := preload("res://scripts/models.gd")
 const BOARD := Vector2(1280, 720)  # sukat ng layout, laging nakagitna
@@ -54,6 +55,7 @@ func _ready() -> void:
 	back.position = Vector2(24, 24)
 	back.size = Vector2(180, 72)
 	back.add_theme_font_size_override("font_size", 30)
+	HudStyle.paint(back, Color("5a6072"))
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/slot_select.tscn"))
 	add_child(back)
 
@@ -172,10 +174,7 @@ func _button(text: String, rect: Rect2, color: Color) -> Button:
 
 
 func _paint(button: Button, color: Color, border := Color.TRANSPARENT) -> void:
-	button.add_theme_stylebox_override("normal", _box(color, border))
-	button.add_theme_stylebox_override("hover", _box(color.lightened(0.1), border))
-	button.add_theme_stylebox_override("pressed", _box(color.darkened(0.15), border))
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	HudStyle.paint(button, color, border)
 
 
 func _process(delta: float) -> void:

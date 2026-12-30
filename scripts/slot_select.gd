@@ -1,6 +1,7 @@
 extends Control
 # Unang screen: 3 character slot. Isang save file bawat slot.
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const HeroSelect := preload("res://scripts/hero_select.gd")
 const Models := preload("res://scripts/models.gd")
 const ItemData := preload("res://scripts/item_data.gd")
@@ -120,6 +121,9 @@ func _button(parent: Control, text: String, rect: Rect2, color: Color) -> Button
 
 
 func _paint(button: Button, color: Color, border := Color.TRANSPARENT) -> void:
+	if color != CARD_COLOR:  # ang card ng slot ay nananatiling patag
+		HudStyle.paint(button, color, border)
+		return
 	var states := {"normal": color, "hover": color.lightened(0.08), "pressed": color.darkened(0.15)}
 	for state in states:
 		var style := StyleBoxFlat.new()

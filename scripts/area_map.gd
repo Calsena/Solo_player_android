@@ -1,6 +1,7 @@
 extends ColorRect
 # Buong kontinente mula sa itaas, hati sa mga area ng mob. I-tap ang area para pumunta agad.
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const WorldData := preload("res://scripts/world_data.gd")
@@ -54,6 +55,7 @@ func _nav(text: String, at: Vector2, width: int) -> Button:
 	button.position = at
 	button.size = Vector2(width, 60)
 	button.add_theme_font_size_override("font_size", 28)
+	HudStyle.paint(button, Color("a8473f") if text == "X" else Color("5a6072"))
 	board.add_child(button)
 	return button
 

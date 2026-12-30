@@ -3,6 +3,7 @@
 # DEPENDS: battle.gd, assets/graveyards/*.glb
 extends Node
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 
 const MODELS := ["earth", "desert", "snow", "swamp", "volcano", "night_forest", "sky"]  # kapareho ng THEMES
@@ -119,6 +120,7 @@ func _ready() -> void:
 	skip.text = "SKIP"
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.add_theme_font_size_override("font_size", 28)
+	HudStyle.paint(skip, Color("5a6072"))
 	screen.add_child(skip)
 	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	skip.offset_left = -190

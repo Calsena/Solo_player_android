@@ -71,6 +71,8 @@ func pick(mob: Unit) -> void:
 	_lock(mob.data.name)
 	battle.target = mob
 	battle.tapped = mob
+	if is_instance_valid(battle.locked):  # pumindot ng iba: doon lilipat ang lock
+		battle.locked = mob
 	battle.move_to = Vector3.INF
 
 
@@ -78,6 +80,7 @@ func cancel() -> void:
 	print("[hunt] cancel: ", kind)
 	battle._popup(battle.hero.position, "Target cancelled", Color("9fb0c8"))
 	kind = ""
+	battle.locked = null
 	battle.target = null
 	battle.tapped = null
 	battle.move_to = Vector3.INF
@@ -88,6 +91,7 @@ func cancel() -> void:
 # Napatay na ang pinili: alisin ang target para hindi lumipat sa iba.
 func finish() -> void:
 	kind = ""
+	battle.locked = null
 	battle.target = null
 	battle.tapped = null
 	_show()

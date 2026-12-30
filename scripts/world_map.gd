@@ -1,6 +1,7 @@
 extends ColorRect
 # Full screen na mapa ng Earth. I-tap ang isla para makita ang buong kontinente.
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const MAP := preload("res://assets/maps/earth.png")
 const SPOTS := [  # gitna ng bawat isla sa earth.png
@@ -57,6 +58,7 @@ func _button(text: String, at: Vector2, width: int) -> Button:
 	button.position = at
 	button.size = Vector2(width, 60)
 	button.add_theme_font_size_override("font_size", 28)
+	HudStyle.paint(button, Color("5a6072"))
 	board.add_child(button)
 	return button
 

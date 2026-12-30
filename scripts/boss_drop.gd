@@ -25,6 +25,7 @@ func _ready() -> void:
 		button.text = choice[0]
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size.y = 56
+		HudStyle.paint(button, Color("a8473f") if choice[0] == "Discard" else Color("3f6fa8"))
 		button.pressed.connect(choice[1])
 		add_child(button)
 	hide()

@@ -11,6 +11,7 @@ const Graveyard := preload("res://scripts/graveyard.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const MobData := preload("res://scripts/mob_data.gd")
+const REST := 60 * 60  # segundo bago puwedeng i-summon ulit ang namatay na pet
 const HUNT_RANGE := 6.0  # layo mula sa hero na puwedeng atakihin
 const MAX_LEVEL := 500
 const NAME := "Water Spirit"
@@ -30,6 +31,8 @@ var time := 0.0
 var side := -1.2  # kaliwa o kanan ng hero
 var form := {}  # itsura at stats ng na-tame na mob; walang laman = Water Spirit
 var prey: Variant  # inaatakeng mob
+var locked: Variant = null  # target lock ng pet
+var resting := []  # mga pet na nasa bag ng player: {form, level, xp, ready_at}
 var down := 0.0  # segundo bago mag-respawn
 var wait := 0.0  # oras bago ang susunod na atake
 
@@ -41,6 +44,7 @@ func load_data(data: Dictionary) -> void:
 	gear = data.get("gear", []).duplicate(true)
 	spare = data.get("spare", {}).duplicate()
 	form = data.get("form", {}).duplicate()
+	resting = data.get("resting", []).duplicate(true)
 	bags = data.get("bags", {}).duplicate()
 	for type in ItemData.BAG_TYPES:
 		if not bags.has(type):
@@ -51,7 +55,7 @@ func load_data(data: Dictionary) -> void:
 
 
 func data() -> Dictionary:
-	return {"level": level, "xp": xp, "loot": loot, "gear": gear, "bags": bags, "spare": spare, "form": form}
+	return {"level": level, "xp": xp, "loot": loot, "gear": gear, "bags": bags, "spare": spare, "form": form, "resting": resting}
 
 
 func max_hp() -> float:
@@ -160,6 +164,7 @@ func set_form(mob: Dictionary) -> void:
 	xp = 0
 	hp = max_hp()
 	prey = null
+	locked = null
 	if node:
 		var old := node
 		node = make_model(form)
@@ -205,7 +210,8 @@ static func _water(tint: Color, wobble: float) -> ShaderMaterial:
 	return material
 
 
-# Umaatake lang kapag may anyo na, at sa mob lang na inatake ng player (tingnan ang assist).
+# Umaatake lang kapag may anyo na. Uunahin ang naka-lock, sunod ang umaatake sa player (Auto Protect),
+# sunod ang inatake ng player (tingnan ang assist).
 func turn(battle: Node, delta: float) -> void:
 	wait -= delta
 	if form.is_empty() or not node or down > 0:
@@ -214,7 +220,14 @@ func turn(battle: Node, delta: float) -> void:
 	if hero.hp <= 0 or Graveyard.inside(battle, hero.position):
 		prey = null
 		return
-	if not _valid(battle, prey):
+	if not _reachable(battle, locked):
+		locked = null
+	var guard: Variant = _guard(battle) if battle.pet_protect else null
+	if locked:
+		prey = locked
+	elif guard:
+		prey = guard
+	elif not _valid(battle, prey):
 		prey = null
 		if battle.pet_auto:  # Auto Battle ng pet: pinakamalapit; hindi gagalawin ang tahimik na boss
 			for mob in battle.mobs:
@@ -242,12 +255,45 @@ func turn(battle: Node, delta: float) -> void:
 
 # Tinatawag ng player_attack kapag tinamaan ng player ang mob.
 func assist(mob: Variant) -> void:
-	if not form.is_empty():
+	if not form.is_empty() and not is_instance_valid(locked):
 		prey = mob
 
 
 func _valid(battle: Node, mob: Variant) -> bool:
-	return is_instance_valid(mob) and mob.hp > 0 and battle.mobs.has(mob) and battle.hunt.allows(mob) and battle.hero.position.distance_to(mob.position) < HUNT_RANGE
+	return _reachable(battle, mob) and battle.hunt.allows(mob)
+
+
+func _reachable(battle: Node, mob: Variant) -> bool:
+	return is_instance_valid(mob) and mob.hp > 0 and battle.mobs.has(mob) and battle.hero.position.distance_to(mob.position) < HUNT_RANGE
+
+
+# Mob na umaatake sa player: ang target ng player kung isa siya roon, kung hindi ang pinakamalapit.
+func _guard(battle: Node) -> Variant:
+	var threatens := func(mob: Variant) -> bool: return _reachable(battle, mob) and mob.angry and mob.foe == "hero"
+	if threatens.call(battle.target):
+		return battle.target
+	if threatens.call(prey):
+		return prey
+	var best: Variant = null
+	for mob in battle.mobs:
+		if threatens.call(mob) and (not best or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(best.position)):
+			best = mob
+	return best
+
+
+func toggle_lock(battle: Node) -> void:
+	if is_instance_valid(locked):
+		locked = null
+		return
+	if form.is_empty() or not node or down > 0:
+		battle._popup(battle.hero.position, "No pet", Color("9fb0c8"))
+		return
+	for mob in [prey, battle.target] + battle.mobs:
+		if _reachable(battle, mob) and (mob == prey or mob == battle.target or mob.angry or not mob.has_meta("tier")):
+			locked = mob
+			prey = mob
+			return
+	battle._popup(battle.hero.position, "No target", Color("9fb0c8"))
 
 
 func hurt(battle: Node, damage: float) -> void:
@@ -255,12 +301,109 @@ func hurt(battle: Node, damage: float) -> void:
 	battle._popup(node.position, str(int(damage)), Color("ff6b5e"))
 	if hp > 0:
 		return
+	if not form.is_empty():
+		_fall(battle)
 	down = 3.0
 	prey = null
+	locked = null
 	node.visible = false
 	for mob in battle.mobs:
 		if mob.foe == "pet":
 			mob.calm()
+
+
+# Namatay ang na-tame na pet: magiging bilog na liwanag, babalik sa bag, at Water Spirit muna.
+func _fall(battle: Node) -> void:
+	_light_ball(battle)
+	battle._popup(node.position, "%s returned to your bag" % title(), Color("fff2a8"))
+	resting.append({"form": form, "level": level, "xp": xp, "ready_at": int(Time.get_unix_time_from_system()) + REST})
+	form = {}
+	level = 1
+	xp = 0
+	_swap_model(node.position)
+	node.visible = false
+	battle._store.call_deferred()
+
+
+# Lumiliit ang pet papasok sa liwanag, aangat, lilipad sa player, at maglalaho.
+func _light_ball(battle: Node) -> void:
+	var ball := Node3D.new()
+	ball.position = node.position + Vector3(0, 0.5, 0)
+	node.get_parent().add_child(ball)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(1.0, 0.95, 0.6, 0.95)
+	for spec in [[0.3, 0.95], [0.55, 0.35]]:  # gitna at sinag sa paligid
+		var glow := material.duplicate() as StandardMaterial3D
+		glow.albedo_color.a = spec[1]
+		var shell := Models.part(ball, Models.ball(spec[0], spec[0] * 2), Color.WHITE, Vector3.ZERO)
+		shell.material_override = glow
+	var light := OmniLight3D.new()
+	light.light_color = Color("ffe48a")
+	light.light_energy = 3.0
+	ball.add_child(light)
+	var ghost := make_model(form)
+	ghost.position = node.position
+	node.get_parent().add_child(ghost)
+	var shrink := ghost.create_tween().set_parallel()
+	shrink.tween_property(ghost, "scale", Vector3.ONE * 0.01, 0.5)
+	shrink.tween_property(ghost, "position", ball.position, 0.5)
+	shrink.chain().tween_callback(ghost.queue_free)
+	ball.scale = Vector3.ONE * 0.01
+	var hero: Node3D = battle.hero
+	var from: Vector3 = ball.position + Vector3(0, 1.4, 0)
+	var flight := ball.create_tween()
+	flight.tween_property(ball, "scale", Vector3.ONE, 0.5)
+	flight.tween_property(ball, "position", from, 0.6).set_trans(Tween.TRANS_SINE)
+	flight.tween_method(func(t: float): ball.position = from.lerp(hero.position + Vector3(0, 1.0, 0), t), 0.0, 1.0, 0.7)
+	flight.tween_property(ball, "scale", Vector3.ONE * 0.01, 0.3)
+	flight.tween_callback(ball.queue_free)
+
+
+func _swap_model(at: Vector3) -> void:
+	if not node:
+		return
+	var old := node
+	node = make_model(form)
+	node.position = at
+	old.get_parent().add_child(node)
+	old.queue_free()
+
+
+# Segundo na natitira bago puwede ulit.
+func rest_left(entry: Dictionary) -> int:
+	return maxi(entry.ready_at - int(Time.get_unix_time_from_system()), 0)
+
+
+# Ilabas ang pet mula sa bag; ang kasalukuyang na-tame (kung meron) ang papasok kapalit.
+func summon(battle: Node, index: int) -> void:
+	var entry: Dictionary = resting.pop_at(index)
+	if not form.is_empty():
+		resting.append({"form": form, "level": level, "xp": xp, "ready_at": 0})
+	form = entry.form
+	level = entry.level
+	xp = entry.xp
+	hp = max_hp()
+	sp = 100.0
+	down = 0.0
+	prey = null
+	locked = null
+	_swap_model(battle.hero.position + Vector3(side, 0, 0.6))
+	battle._popup(battle.hero.position, "%s summoned!" % title(), Color("fff2a8"))
+	battle._store()
+
+
+# Pagpasok sa graveyard: wala nang cooldown, at babalik agad ang huling namatay.
+func visit_graveyard(battle: Node) -> void:
+	if resting.is_empty():
+		return
+	for entry in resting:
+		entry.ready_at = 0
+	if form.is_empty():
+		summon(battle, resting.size() - 1)
+	else:
+		battle._store()
 
 
 func revive(hero: Node3D) -> void:

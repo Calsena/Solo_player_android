@@ -19,10 +19,10 @@ func _has_point(point: Vector2) -> bool:
 
 # Kasya ang buong mapa (pati mga kanto) sa loob ng bilog.
 func _dot(at: Vector3, color: Color, radius: float) -> void:
-	# Sa malaking mapa, paligid lang ng hero (40 m) ang ipinapakita.
+	# Sa malaking mapa, paligid lang ng hero (SIGHT metro) ang ipinapakita.
 	var big: bool = battle.half.length() > 100.0
 	var offset: Vector3 = at - (battle.hero.position if big else Vector3.ZERO)
-	var reach: float = 40.0 if big else battle.half.length()
+	var reach: float = battle.SIGHT if big else battle.half.length()
 	draw_circle(size / 2 + (Vector2(offset.x, offset.z) / reach).limit_length(1.0) * (size.x / 2 - 6), radius, color)
 
 

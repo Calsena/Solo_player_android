@@ -2,6 +2,7 @@ extends ColorRect
 # 7 mundo na nakaayos na gulong: Earth sa gitna. I-tap ang planeta para pumunta agad.
 # Meshy model: ilagay sa assets/planets/. Kung wala pa, gawa sa code ang planeta.
 
+const HudStyle := preload("res://scripts/hud_style.gd")
 const WorldData := preload("res://scripts/world_data.gd")
 const Models := preload("res://scripts/models.gd")
 
@@ -79,6 +80,7 @@ func _button(text: String, at: Vector2) -> Button:
 	button.position = at
 	button.size = Vector2(220, 60)
 	button.add_theme_font_size_override("font_size", 28)
+	HudStyle.paint(button, Color("5a6072"))
 	board.add_child(button)
 	return button
 

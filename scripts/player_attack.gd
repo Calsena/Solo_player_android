@@ -26,13 +26,18 @@ func turn(delta: float, stick: Vector2) -> void:
 	var hunting: bool = battle.hunt.kind != ""
 	# Auto Defend: puntahan ang nananakot, maliban kung may sariling pinindot na target.
 	var threat: Unit = _threat() if battle.defend else null
-	if threat and (not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (_threatens(battle.target) or is_same(battle.target, battle.tapped))):
+	if is_instance_valid(battle.locked) and battle.locked.hp > 0:
+		battle.target = battle.locked
+	elif threat and (not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (_threatens(battle.target) or is_same(battle.target, battle.tapped))):
 		battle.target = threat
-	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (battle.hunt.allows(battle.target) or (battle.defend and _threatens(battle.target))):
+	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (battle.hunt.allows(battle.target) or (battle.defend and _threatens(battle.target)) or is_same(battle.target, battle.locked)):
 		battle.target = null
 		if battle.auto or battle.controls.attacking or hunting:
 			for mob in battle.mobs:
 				if not battle.hunt.allows(mob):
+					continue
+				# Hindi kusang dadayo sa malayong mob maliban kung may piniling target.
+				if not hunting and not battle._near(mob.position):
 					continue
 				# Hayaan sa pet ang mob na siya ang hinahabol.
 				if mob.angry and mob.foe == "pet" and not battle.controls.attacking:

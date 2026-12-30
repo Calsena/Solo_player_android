@@ -2,12 +2,11 @@ extends "res://scripts/area_map.gd"
 # Isometric na tactical map ng mga kontinente ng Earth: hunting areas at quest zone.
 # Kapag nasa kontinenteng iyon na, lalakad ang hero sa tinap na punto; kung galing sa iba, diretso sa area.
 
-const HudStyle := preload("res://scripts/hud_style.gd")
 
 const CENTER := Vector2(640, 372)
 const ISO := Vector2(712, 436)  # lapad at taas ng diamond
 const DEPTH := 24.0  # kapal ng lupa
-const REACH := 30.0  # metro mula sa hero hanggang gilid kapag naka-zoom
+const REACH := 300.0  # metro mula sa hero hanggang gilid kapag naka-zoom
 const INK := Color("101a2b")
 const PANEL := Color("18263d")
 const GOLD := Color("d9c08a")
@@ -42,6 +41,7 @@ var dragging := false
 var fingers := {}  # index -> puwesto, para sa pinch
 var patches := Terrain.patches()
 var reset_button: Button
+var bosses: Array = []  # mga boss ng kontinenteng nakikita
 var cancel_button: Button
 var grave := Vector3.ZERO  # graveyard ng kontinenteng nakikita
 var layout := {}  # anyong-lupa ayon sa pangalan ng kontinente
@@ -53,6 +53,7 @@ func _ready() -> void:
 	color = INK
 	layout = MapLayout.of(WorldData.continent_name(continent))
 	grave = Graveyard.spot(battle, continent)
+	bosses = battle.bosses.peek(continent)
 	# Live ang laro habang bukas ang map para makita ang lakad.
 	add_to_group("tactical_map")
 	get_tree().paused = false
@@ -66,6 +67,9 @@ func _ready() -> void:
 	scenery.sort_custom(func(a, b): return a[0].x + a[0].y < b[0].x + b[0].y)
 	reset_button = _nav("Reset", Vector2(920, 12), 96)
 	reset_button.pressed.connect(_reset_view)
+	# - + : zoom sa gitna ng mapa (bukod sa pinch at scroll wheel).
+	_nav("-", Vector2(1024, 540), 115).pressed.connect(func(): _zoom_at(CENTER, 1 / 1.3))
+	_nav("+", Vector2(1149, 540), 115).pressed.connect(func(): _zoom_at(CENTER, 1.3))
 	cancel_button = _nav("", Vector2(1024, 644), 240)
 	cancel_button.add_theme_font_size_override("font_size", 18)
 	HudStyle.paint(cancel_button, Color("5a6072"))
@@ -275,9 +279,9 @@ func _draw_zoom() -> void:
 		var across := here.y if axis == 0 else here.x
 		var limit := half.x if axis == 0 else half.y
 		Terrain.road(self, axis, -across / REACH, clampf((-limit - along) / REACH, -1, 1), clampf((limit - along) / REACH, -1, 1), 1.25 / REACH, 3.0 / REACH, -along / REACH)
-	for i in range(-3, 4):  # guhit kada 10 m, sumasabay sa lakad
-		var x := (snappedf(here.x, 10) + i * 10 - here.x) / REACH
-		var z := (snappedf(here.y, 10) + i * 10 - here.y) / REACH
+	for i in range(-3, 4):  # guhit kada 100 m, sumasabay sa lakad
+		var x := (snappedf(here.x, 100) + i * 100 - here.x) / REACH
+		var z := (snappedf(here.y, 100) + i * 100 - here.y) / REACH
 		if absf(x) <= 1:
 			board.draw_line(_iso(Vector2(x, -1)), _iso(Vector2(x, 1)), Color(1, 1, 1, 0.12), 1, true)
 		if absf(z) <= 1:
@@ -303,14 +307,15 @@ func _draw_zoom() -> void:
 	near.sort_custom(func(a, b): return a.position.x + a.position.z < b.position.x + b.position.z)
 	for mob in near:
 		var p := _near(Vector2(mob.position.x, mob.position.z))
-		board.draw_circle(p, 12, Color(0.85, 0.2, 0.2, 0.55))
-		board.draw_texture_rect(mob.get_meta("sprite"), Rect2(p + Vector2(-24, -42), Vector2(48, 48)), false, mob.get_meta("tint"))
+		board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
+		board.draw_texture_rect(mob.get_meta("sprite"), Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false, mob.get_meta("tint"))
 		if mob.data.name == battle.hunt.kind:
 			_mark_target(p)
 	_draw_peaks()
+	_draw_bosses()
 	_draw_route()
 	_draw_hero()
-	_write(Vector2(640, 626), "%.0f x %.0f m around you" % [REACH * 2, REACH * 2], 18, MUTED)
+	_write(Vector2(640, 626), "Mobs within %.0f m of you" % REACH, 18, MUTED)
 
 
 func _draw_land() -> void:
@@ -483,17 +488,21 @@ func _draw_packs() -> void:
 			_write(p + Vector2(0, 22), found[n].name, 13)
 			if _here() and found[n].name == battle.hunt.kind:
 				_mark_target(p)
-	if _here():
-		_draw_bosses()
+	_draw_bosses()
 
 
 # Buhay na boss: kung nasaan sila ngayon. Patay: abo, may count-down.
 func _draw_bosses() -> void:
-	for boss in battle.bosses.list:
-		var p := _iso(Vector2(boss.pos.x, boss.pos.z) / battle.BIG_HALF)
+	for boss in bosses:
+		var local := Vector2(boss.pos.x, boss.pos.z) / half
+		if zoomed:
+			local = (Vector2(boss.pos.x, boss.pos.z) - _hero_at()) / REACH
+			if absf(local.x) > 1 or absf(local.y) > 1:
+				continue
+		var p := _iso(local)
 		var tint: Color = battle.bosses.TIERS[boss.tier].color
 		board.draw_circle(p, 11, INK)
-		var title: String = battle.bosses.title_of(boss.tier)
+		var title: String = battle.bosses.title_of(boss.tier, continent)
 		if not battle.bosses.alive(boss):
 			tint = Color("8a8f9c")
 			title += "  " + battle.RespawnClock.format(battle.bosses.seconds_left(boss))

@@ -1,7 +1,7 @@
 # FILE: bosses.gd
 # PURPOSE: Mini, medium, big, elemental, at pet boss bawat kontinente: puwesto, paggala, 2 oras na respawn, at drop.
 # DEPENDS: battle.gd, boss.gd, mob_roster.gd, world_data.gd, loot.gd
-# VERSION: v4 | 2026-12-30 | orasan sa puwesto ng napatay na boss
+# VERSION: v5 | 2026-12-30 | peek: mga boss ng ibang kontinente para sa tactical map
 extends RefCounted
 
 const Boss := preload("res://scripts/boss.gd")
@@ -9,6 +9,7 @@ const Mob := preload("res://scripts/mobs/mob.gd")
 const BossModel := preload("res://scripts/boss_model.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const WorldData := preload("res://scripts/world_data.gd")
+const Graveyard := preload("res://scripts/graveyard.gd")
 const Loot := preload("res://scripts/loot.gd")
 const RespawnClock := preload("res://scripts/respawn_clock.gd")
 
@@ -71,17 +72,40 @@ func load_state() -> void:
 			"dead_until": saved.get("dead_until", 0), "unit": null, "clock": null})
 
 
+# Mga boss ng kahit anong kontinente. Kung hindi pa napupuntahan, pipili ng puwesto at ise-save
+# para doon din sila lumabas pagdating ng hero.
+func peek(continent: int) -> Array:
+	if battle.world == 0 and battle.continent == continent:
+		return list
+	var found := []
+	for tier in TIERS.size():
+		var key := "c%d_%d" % [continent, tier]
+		var saved: Dictionary = battle.save.get_value("boss", key, {})
+		if not saved.has("pos"):
+			saved = {"pos": random_spot(continent), "dead_until": 0}
+			battle.save.set_value("boss", key, saved)
+		found.append({"tier": tier, "pos": saved.pos, "dead_until": saved.get("dead_until", 0)})
+	return found
+
+
 func store(save: ConfigFile) -> void:
 	for boss in list:
 		save.set_value("boss", _key(boss.tier), {"pos": boss.pos, "dead_until": boss.dead_until})
 
 
-func random_spot() -> Vector3:
+func random_spot(continent := -1) -> Vector3:
+	var half: Vector2 = battle.half
+	var castle: Rect2 = battle.castle
+	var grave: Vector3 = battle.grave
+	if continent >= 0:  # ibang kontinente: sarili niyang kastilyo at graveyard
+		half = battle.BIG_HALF
+		castle = battle._castle_of(continent)
+		grave = Graveyard.spot(battle, continent)
 	var at := Vector3.ZERO
 	for attempt in 20:
-		at = Vector3(randf_range(-0.9, 0.9) * battle.half.x, 0, randf_range(-0.9, 0.9) * battle.half.y)
+		at = Vector3(randf_range(-0.9, 0.9) * half.x, 0, randf_range(-0.9, 0.9) * half.y)
 		# Hindi sa loob ng kastilyo o malapit sa graveyard at simula.
-		if not battle.castle.grow(5).has_point(Vector2(at.x, at.z)) and at.distance_to(battle.grave) > 150 and at.length() > 150:
+		if not castle.grow(5).has_point(Vector2(at.x, at.z)) and at.distance_to(grave) > 150 and at.length() > 150:
 			break
 	return at
 
@@ -90,14 +114,16 @@ func alive(boss: Dictionary) -> bool:
 	return int(Time.get_unix_time_from_system()) >= boss.dead_until
 
 
-func element() -> Array:
-	return ELEMENTS[battle.continent % ELEMENTS.size()]
+func element(continent := -1) -> Array:
+	return ELEMENTS[(battle.continent if continent < 0 else continent) % ELEMENTS.size()]
 
 
-func title_of(tier: int) -> String:
+func title_of(tier: int, continent := -1) -> String:
+	if continent < 0:
+		continent = battle.continent
 	if tier == ELEMENTAL:
-		return "%s Elemental" % element()[0]
-	var source: Dictionary = MobRoster.LIST[battle.continent % MobRoster.LIST.size()][TIERS[tier].source].DATA
+		return "%s Elemental" % element(continent)[0]
+	var source: Dictionary = MobRoster.LIST[continent % MobRoster.LIST.size()][TIERS[tier].source].DATA
 	return "%s %s" % [TIERS[tier].prefix, source.name]
 
 
