@@ -220,6 +220,10 @@ func turn(battle: Node, delta: float) -> void:
 	if hero.hp <= 0 or Graveyard.inside(battle, hero.position):
 		prey = null
 		return
+	if battle.pet_follow:  # Pet Follow (skill slot 4)
+		prey = null
+		locked = null
+		return
 	if not _reachable(battle, locked):
 		locked = null
 	var guard: Variant = _guard(battle) if battle.pet_protect else null

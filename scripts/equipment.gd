@@ -2,7 +2,6 @@ extends ColorRect
 # Screen ng gamit: character sa gitna, slot sa magkabilang gilid, bag sa baba.
 # Pindot sa slot = hubarin; pindot sa gear sa bag = isuot.
 
-const RespawnClock := preload("res://scripts/respawn_clock.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const HudPortrait := preload("res://scripts/hud_portrait.gd")
@@ -34,7 +33,6 @@ const TABS := {
 
 var battle: Node
 var tab := "Gear"
-var pets_open := false
 var open_bag := ""  # uri ng bag na nakabukas ang window; "" = sarado
 var board := Control.new()
 var content := Control.new()  # binubuo ulit kapag may nagbago
@@ -114,65 +112,7 @@ func _fill() -> void:
 			_fill())
 		i += 1
 
-	var resting: Array = battle.pet.resting
-	_button(content, "Pets in Bag (%d)" % resting.size(), Rect2(1010, 524, 228, 56), Color("7a4fa8")).pressed.connect(func():
-		pets_open = true
-		_fill())
-
 	_fill_bag()
-	if pets_open:
-		_pet_window()
-
-
-# Mga pet na nasa bag: Summon kapag tapos na ang cooldown at nasa clear state.
-func _pet_window() -> void:
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.6)
-	shade.position = Vector2(-2000, -2000)
-	shade.size = Vector2(5280, 4720)
-	content.add_child(shade)
-	var window := Panel.new()
-	window.position = Vector2(290, 80)
-	window.size = Vector2(700, 560)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("18263d")
-	style.border_color = Color("d9c08a")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(20)
-	window.add_theme_stylebox_override("panel", style)
-	content.add_child(window)
-	_text(window, "Pets in Bag", Vector2(32, 18), 32, Color("d9c08a"))
-	var clear: bool = battle.is_clear()
-	_text(window, "Ready to summon" if clear else "In battle: get clear first", Vector2(32, 66), 20, Color("9fb0c8") if clear else Color("ff6b5e"))
-	_button(window, "X", Rect2(606, 18, 70, 56), Color("a8473f")).pressed.connect(func():
-		pets_open = false
-		_fill())
-	var pet: RefCounted = battle.pet
-	if pet.resting.is_empty():
-		_text(window, "No pet in your bag.", Vector2(32, 130), 22, Color.WHITE)
-		return
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(32, 110)
-	scroll.size = Vector2(640, 420)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	window.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 10)
-	scroll.add_child(list)
-	for i in pet.resting.size():
-		var entry: Dictionary = pet.resting[i]
-		var left: int = pet.rest_left(entry)
-		var row := Control.new()
-		row.custom_minimum_size = Vector2(630, 64)
-		list.add_child(row)
-		_text(row, "%s  Lv %d" % [entry.form.name, entry.level], Vector2(8, 16), 24, Color.WHITE)
-		var ready := left == 0 and clear
-		var button := _button(row, "Summon" if left == 0 else "CD %s" % RespawnClock.format(left), Rect2(430, 4, 190, 56), Color("2f8a4a") if ready else Color("5a6072"))
-		button.disabled = not ready
-		button.pressed.connect(func():
-			pet.summon(battle, i)
-			pets_open = false
-			_fill())
 
 
 # Kaliwa: stat points at Auto Add. Kanan: mga hinangong stat.

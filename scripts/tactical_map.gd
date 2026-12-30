@@ -6,7 +6,7 @@ extends "res://scripts/area_map.gd"
 const CENTER := Vector2(640, 372)
 const ISO := Vector2(712, 436)  # lapad at taas ng diamond
 const DEPTH := 24.0  # kapal ng lupa
-const REACH := 300.0  # metro mula sa hero hanggang gilid kapag naka-zoom
+var REACH := 300.0  # metro mula sa hero hanggang gilid kapag naka-zoom; ayon sa View Radius
 const INK := Color("101a2b")
 const PANEL := Color("18263d")
 const GOLD := Color("d9c08a")
@@ -50,6 +50,7 @@ var layout := {}  # anyong-lupa ayon sa pangalan ng kontinente
 func _ready() -> void:
 	theme = HudStyle.theme()
 	super()
+	REACH = battle.view_radius
 	color = INK
 	layout = MapLayout.of(WorldData.continent_name(continent))
 	grave = Graveyard.spot(battle, continent)

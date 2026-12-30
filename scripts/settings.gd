@@ -1,7 +1,7 @@
 # FILE: settings.gd
 # PURPOSE: Settings screen habang naglalaro (naka-pause ang laban).
 # DEPENDS: hud_style.gd, battle.gd
-# VERSION: v4 | 2026-12-30 | Panel, malalaking tab, dalawang column
+# VERSION: v5 | 2026-12-30 | Graphics tab: resolution at view radius
 extends ColorRect
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -35,6 +35,7 @@ func _ready() -> void:
 	box.add_child(columns)
 	var tabs := TabContainer.new()
 	tabs.use_hidden_tabs_for_min_size = true
+	tabs.clip_tabs = false  # kita ang tatlong tab nang sabay
 	_style_tabs(tabs)
 	columns.add_child(tabs)
 	var side := VBoxContainer.new()
@@ -47,6 +48,10 @@ func _ready() -> void:
 	var pet_tab := _tab(tabs, "Pet")
 	_toggle(pet_tab, "Pet Auto Battle", func(): return battle.pet_auto, func(on): battle.pet_auto = on)
 	_toggle(pet_tab, "Auto Protect", func(): return battle.pet_protect, func(on): battle.pet_protect = on)
+	var graphics_tab := _tab(tabs, "Graphics")
+	_choices(graphics_tab, "Resolution", battle.QUALITY_NAMES, range(battle.QUALITY_NAMES.size()), func(): return battle.quality, battle.set_quality)
+	var metres: Array = battle.RADII.map(func(m): return "%dm" % m)
+	_choices(graphics_tab, "View Radius", metres, battle.RADII, func(): return battle.view_radius, battle.set_view_radius)
 	_zoom_row(side)
 	var frame := _button(side, "", Color("3f6fa8"))
 	var show_frame := func(): frame.text = "Enemy Frame: %s" % battle.enemy_frame.NAMES[battle.enemy_frame.style]
@@ -112,6 +117,30 @@ func _toggle(parent: Control, title: String, read: Callable, write: Callable) ->
 		write.call(not read.call())
 		refresh.call()
 		battle._store())
+
+
+# Pamagat at isang hanay ng pagpipilian; berde ang napili.
+func _choices(parent: Control, title: String, names: Array, values: Array, read: Callable, write: Callable) -> void:
+	var label := Label.new()
+	label.text = title
+	label.add_theme_font_size_override("font_size", 22)
+	parent.add_child(label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var buttons: Array[Button] = []
+	var refresh := func():
+		for i in buttons.size():
+			HudStyle.paint(buttons[i], battle.AUTO_ON if values[i] == read.call() else battle.AUTO_OFF)
+	for i in names.size():
+		var button := _button(row, names[i], battle.AUTO_OFF)
+		button.custom_minimum_size = Vector2(80, 60)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.append(button)
+		button.pressed.connect(func():
+			write.call(values[i])
+			refresh.call())
+	refresh.call()
 
 
 # [-] Zoom: 100% [+]

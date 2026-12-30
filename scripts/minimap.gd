@@ -1,6 +1,7 @@
 extends Control
 
 var battle: Node
+var wait := 0.0
 
 
 func _ready() -> void:
@@ -8,7 +9,11 @@ func _ready() -> void:
 	size = Vector2(184, 184)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	wait -= delta
+	if wait > 0:
+		return
+	wait = 0.1  # 10 beses kada segundo ay sapat na (iwas lag)
 	queue_redraw()
 
 
@@ -19,10 +24,10 @@ func _has_point(point: Vector2) -> bool:
 
 # Kasya ang buong mapa (pati mga kanto) sa loob ng bilog.
 func _dot(at: Vector3, color: Color, radius: float) -> void:
-	# Sa malaking mapa, paligid lang ng hero (SIGHT metro) ang ipinapakita.
+	# Sa malaking mapa, paligid lang ng hero (View Radius) ang ipinapakita.
 	var big: bool = battle.half.length() > 100.0
 	var offset: Vector3 = at - (battle.hero.position if big else Vector3.ZERO)
-	var reach: float = battle.SIGHT if big else battle.half.length()
+	var reach: float = battle.view_radius if big else battle.half.length()
 	draw_circle(size / 2 + (Vector2(offset.x, offset.z) / reach).limit_length(1.0) * (size.x / 2 - 6), radius, color)
 
 

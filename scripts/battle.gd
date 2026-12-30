@@ -38,6 +38,7 @@ const Hunt := preload("res://scripts/hunt.gd")
 const Pet := preload("res://scripts/pet.gd")
 const PetFrame := preload("res://scripts/pet_frame.gd")
 const PetBag := preload("res://scripts/pet_bag.gd")
+const PetSkills := preload("res://scripts/pet_skills.gd")
 const Tame := preload("res://scripts/tame.gd")
 const Bosses := preload("res://scripts/bosses.gd")
 const RespawnClock := preload("res://scripts/respawn_clock.gd")
@@ -47,6 +48,9 @@ const SIGHT := 300.0  # metro: abot ng mga mob sa mapa at minimap
 const NEAR_MOBS := 20  # ilan ang laging nakapaligid (dating 8)
 const FAR_MOBS := 80  # dagdag na mob sa pagitan ng NEAR at SIGHT
 const DRAWN := 100.0  # metro: lampas dito, hindi na iginuguhit sa 3D
+const RADII := [50, 100, 200, 300]  # pagpipiliang View Radius sa Settings
+const QUALITY_NAMES := ["Low", "Medium", "High"]
+const RENDER_SCALE := [0.5, 0.75, 1.0]  # resolution ng 3D lang; malinaw pa rin ang UI
 const MOB_RESPAWN := 10.0  # segundo bago bumalik ang karaniwang mob
 
 # range = abot ng atake, splash = radius ng AoE
@@ -105,6 +109,11 @@ var last_saved := ""  # laman ng huling isinulat na save
 var clock := 0.0
 var camera: Camera3D
 var zoom := 100
+var pet_follow := false  # Pet Follow: sumunod lang, huwag umatake
+var pet_skill_auto := [false, false]  # AUTO ng active skill sa slot 7 at 8
+var view_radius := 300  # metro: abot ng mob sa laban, minimap, listahan, at map
+var quality := 2  # index sa QUALITY_NAMES
+var sun: DirectionalLight3D
 var pan := Vector3.ZERO  # layo ng camera sa hero dahil sa drag
 var press_at := Vector2.INF  # simula ng pindot sa mapa
 var dragging := false
@@ -154,6 +163,8 @@ func _ready() -> void:
 	auto = save.get_value("settings", "auto", true)
 	pet_auto = save.get_value("settings", "pet_auto", false)
 	pet_protect = save.get_value("settings", "pet_protect", true)
+	pet_follow = save.get_value("settings", "pet_follow", false)
+	pet_skill_auto = save.get_value("settings", "pet_skill_auto", [false, false]).duplicate()
 	defend = save.get_value("settings", "defend", true)
 	zoom = clampi(save.get_value("settings", "zoom", 100), ZOOM_MIN, ZOOM_MAX)
 	hunt.kind = save.get_value("player", "hunt", "")
@@ -170,9 +181,12 @@ func _ready() -> void:
 	camera.fov = 45
 	add_child(camera)
 	camera.look_at_from_position(Vector3(0, 13.65, 22.05), Vector3(0, 0.63, 0))
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 30, 0)
-	sun.shadow_enabled = true
+	view_radius = save.get_value("settings", "view_radius", int(SIGHT))
+	if not view_radius in RADII:
+		view_radius = int(SIGHT)
+	_apply_quality(save.get_value("settings", "quality", 2))
 	sun.light_energy = 0.7
 	add_child(sun)
 	var env := WorldEnvironment.new()
@@ -316,6 +330,9 @@ func _build_ui() -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_map_menu())
 	_pin(minimap, 24)
+	var pet_skills := PetSkills.new()
+	pet_skills.battle = self
+	ui.add_child(pet_skills)
 	var mob_list := MobList.new()
 	mob_list.battle = self
 	ui.add_child(mob_list)
@@ -763,8 +780,10 @@ func _fill_far(limit: int) -> void:
 	if half != BIG_HALF:
 		return
 	var far := mobs.filter(func(mob): return not mob.has_meta("tier") and not _near(mob.position)).size()
-	for i in mini(FAR_MOBS - far, limit):
-		var at := _bounded(hero.position + Vector3(randf_range(NEAR + 10, SIGHT - 5), 0, 0).rotated(Vector3.UP, randf() * TAU))
+	# Mas maliit na View Radius = mas kaunting malayong mob (80 sa 300 m, wala sa 50 m).
+	var most := int(FAR_MOBS * view_radius / SIGHT) if view_radius > NEAR + 10 else 0
+	for i in mini(most - far, limit):
+		var at := _bounded(hero.position + Vector3(randf_range(NEAR + 10, view_radius - 5), 0, 0).rotated(Vector3.UP, randf() * TAU))
 		if not _near(at) and not Graveyard.inside(self, at):
 			_spawn(at)
 
@@ -804,7 +823,7 @@ func _update_respawns(delta: float) -> void:
 	for entry in respawns.duplicate():
 		entry.left -= delta
 		entry.clock.show_time(entry.left)
-		var far: bool = world == 0 and entry.clock.position.distance_to(hero.position) > SIGHT
+		var far: bool = world == 0 and entry.clock.position.distance_to(hero.position) > view_radius
 		if not far and entry.left > 0:
 			continue
 		respawns.erase(entry)
@@ -905,6 +924,25 @@ func set_zoom(value: int) -> void:
 	_store()
 
 
+# Mula sa Settings (Graphics tab).
+func set_quality(value: int) -> void:
+	_apply_quality(value)
+	_store()
+
+
+func _apply_quality(value: int) -> void:
+	quality = clampi(value, 0, QUALITY_NAMES.size() - 1)
+	get_viewport().scaling_3d_scale = RENDER_SCALE[quality]
+	sun.shadow_enabled = quality == 2  # pinakamabigat sa phone ang anino
+
+
+func set_view_radius(value: int) -> void:
+	view_radius = value
+	for unit in mobs:
+		_place_bar(unit)
+	_store()
+
+
 func set_enemy_frame(value: int) -> void:
 	enemy_frame.apply(value)
 	_store()
@@ -914,7 +952,9 @@ func set_enemy_frame(value: int) -> void:
 func _place_bar(unit: Unit) -> void:
 	var head := unit.position + Vector3(0, 2.3, 0)
 	if unit != hero and not cinema:  # ang cinematic ang may hawak habang bumabangon
-		unit.visible = unit.position.distance_to(hero.position) <= DRAWN
+		unit.visible = unit.position.distance_to(hero.position) <= minf(view_radius, DRAWN)
+		if unit.anim:  # huwag i-animate ang hindi naman nakikita sa screen (iwas lag)
+			unit.anim.active = unit.visible and camera.is_position_in_frustum(unit.position + Vector3(0, 1, 0))
 	unit.bar.visible = unit.visible and not camera.is_position_behind(head)
 	unit.bar.position = camera.unproject_position(head) - Vector2(45, 0)
 
@@ -968,7 +1008,7 @@ func _process(delta: float) -> void:
 		floor_nodes[1].position.x = x
 		floor_nodes[2].position.z = z
 		for mob in mobs.duplicate():
-			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > SIGHT:
+			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > view_radius and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked:
 				mobs.erase(mob)
 				mob.bar.queue_free()
 				mob.queue_free()
@@ -1280,9 +1320,13 @@ func _store() -> void:
 	save.set_value("player", "walk", [world, continent, move_to, int(Time.get_unix_time_from_system())] if walking else null)
 	# Huling oras na naglaro, para sa offline reward. Kada 30 s lang nagbabago para hindi laging sumusulat.
 	save.set_value(id, "seen", int(Time.get_unix_time_from_system()) / 30 * 30)
+	save.set_value("settings", "quality", quality)
+	save.set_value("settings", "view_radius", view_radius)
 	save.set_value("settings", "auto", auto)
 	save.set_value("settings", "pet_auto", pet_auto)
 	save.set_value("settings", "pet_protect", pet_protect)
+	save.set_value("settings", "pet_follow", pet_follow)
+	save.set_value("settings", "pet_skill_auto", pet_skill_auto.duplicate())
 	save.set_value("settings", "defend", defend)
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))

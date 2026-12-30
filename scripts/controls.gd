@@ -1,5 +1,5 @@
 extends Control
-# Joystick (kaliwa), Atake, Skill, Lock at Pet Lock (kanan). Gumagana nang sabay ang dalawang daliri.
+# Joystick (kaliwa), Atake at Skill (kanan). Gumagana nang sabay ang dalawang daliri.
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const STICK_R := 110.0
@@ -35,16 +35,8 @@ func _skill() -> Vector2:
 	return size - Vector2(320, 110)
 
 
-func _lock_at() -> Vector2:
-	return size - Vector2(130, 315)
-
-
-func _pet_lock_at() -> Vector2:
-	return size - Vector2(275, 260)
-
-
 func covers(at: Vector2) -> bool:
-	return at.distance_to(_lock_at()) < 55 or at.distance_to(_pet_lock_at()) < 55 or at.distance_to(_stick()) < STICK_R * 1.6 or at.distance_to(_attack()) < 100 or at.distance_to(_skill()) < 75
+	return at.distance_to(_stick()) < STICK_R * 1.6 or at.distance_to(_attack()) < 100 or at.distance_to(_skill()) < 75
 
 
 func _input(event: InputEvent) -> void:
@@ -65,10 +57,6 @@ func _input(event: InputEvent) -> void:
 			attacking = true
 		elif event.position.distance_to(_skill()) < 75:
 			skill_pressed = true
-		elif event.position.distance_to(_lock_at()) < 55:
-			lock_pressed = true
-		elif event.position.distance_to(_pet_lock_at()) < 55:
-			pet_lock_pressed = true
 	elif event is InputEventScreenDrag and event.index == stick_finger:
 		_drag(event.position)
 
@@ -89,5 +77,3 @@ func _draw() -> void:
 	HudStyle.round_button(self, _attack(), 100, Color("c0504d"), "attack", "ATTACK", attacking)
 	var usable := skill_wait <= 0
 	HudStyle.round_button(self, _skill(), 75, Color("4f81bd") if usable else Color("5a5a5a"), "skill", "SKILL" if usable else str(ceili(skill_wait)), not usable)
-	HudStyle.round_button(self, _lock_at(), 55, Color("d09a2a") if locked else Color("5a6072"), "lock", "LOCKED" if locked else "LOCK", locked, 18)
-	HudStyle.round_button(self, _pet_lock_at(), 55, Color("2a9d92") if pet_locked else Color("5a6072"), "lock", "PET ON" if pet_locked else "PET", pet_locked, 18)
