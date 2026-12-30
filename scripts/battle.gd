@@ -29,6 +29,7 @@ const WorldSelect := preload("res://scripts/world_select.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Equipment := preload("res://scripts/equipment.gd")
 const OfflineGain := preload("res://scripts/offline_gain.gd")
+const Graveyard := preload("res://scripts/graveyard.gd")
 const Loot := preload("res://scripts/loot.gd")
 const StatData := preload("res://scripts/stat_data.gd")
 
@@ -74,6 +75,8 @@ var mobs: Array[Unit] = []
 var auto := true
 var spawn_timer := 0.0
 var down_timer := 0.0
+var grave := Vector3.INF  # graveyard ng kontinente; Earth lang
+var cinema: Node  # cinematic ng pagbangon; null kung wala
 var save_timer := 0.0
 var last_saved := ""  # laman ng huling isinulat na save
 var clock := 0.0
@@ -173,6 +176,9 @@ func _ready() -> void:
 	_flowers(self, flowers)
 	if castle.has_area():
 		_build_castle()
+	if world == 0:
+		grave = Graveyard.spot(self)
+		Graveyard.build(self, grave)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.3
 	ring.outer_radius = 0.42
@@ -321,7 +327,7 @@ func _build_chunk(key: Vector2i) -> Node3D:
 	for i in 80:
 		var spot := Vector3((key.x + rng.randf()) * CHUNK, 0, (key.y + rng.randf()) * CHUNK)
 		if absf(spot.x) < half.x and absf(spot.z) < half.y:
-			if not castle.has_point(Vector2(spot.x, spot.z)):
+			if not castle.has_point(Vector2(spot.x, spot.z)) and spot.distance_to(grave) > Graveyard.CLEAR:
 				flowers[i % 3].append(spot + Vector3(0, 0.08, 0))
 		elif absf(spot.x) < half.x + 8 and absf(spot.z) < half.y + 6 and trees < 20:
 			trees += 1
@@ -824,14 +830,6 @@ func _process(delta: float) -> void:
 		if not WorldData.is_open(world):  # natapos ang event habang naglalaro
 			_travel(0, continent)
 			return
-	if down_timer > 0:
-		down_timer -= delta
-		if down_timer <= 0:
-			_apply_stats()
-			hero.revive()  # babangon kung saan bumagsak
-			_refresh()
-		return
-
 	if half == BIG_HALF:
 		_update_chunks()
 		var limit := half - Vector2(GROUND_VIEW, GROUND_VIEW)
@@ -845,6 +843,21 @@ func _process(delta: float) -> void:
 				mobs.erase(mob)
 				mob.bar.queue_free()
 				mob.queue_free()
+
+	if cinema:
+		return
+	if down_timer > 0:
+		down_timer -= delta
+		if down_timer <= 0:
+			if world == 0:  # sa graveyard babangon, may cinematic
+				cinema = Graveyard.new()
+				cinema.battle = self
+				add_child(cinema)
+			else:
+				_apply_stats()
+				hero.revive()  # babangon kung saan bumagsak
+				_refresh()
+		return
 	spawn_timer += delta
 	if world == 0 and mobs.size() >= 8 and spawn_timer > 2.0:
 		_free_slot()
