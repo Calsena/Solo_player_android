@@ -9,6 +9,15 @@ const BossDrops := preload("res://scripts/boss_drops.gd")
 const JUNK_PRICE := 10  # gold bawat junk
 
 const TABS_HERE := ["Player Market", "Sell Junk"]
+const KINDS := ["All", "Ore", "Gem", "Crystal", "Fish", "Herb", "Crop", "Drops"]
+const SORTS := ["Cheapest", "Most expensive", "Name A-Z"]
+
+var search := ""
+var rarity_at := 0  # 0 = lahat, 1.. = tier + 1
+var sort_at := 0
+var kind_at := 0
+var amount := 1
+var results: Control
 
 var goods := 0
 
@@ -24,16 +33,116 @@ func _fill() -> void:
 	for i in TABS_HERE.size():
 		_button(window, TABS_HERE[i], Rect2(32 + i * 158, 80, 150, 52), Color("3f6fa8") if i == goods else Color("2b3045")).pressed.connect(func():
 			goods = i
-			scroll_at = 0
+			_reset()
 			message = ""
 			_fill())
-	var list := _list(Vector2(32, 146), Vector2(940, 448))
 	if goods == 1:
-		_fill_sell(list)
+		_fill_sell(_list(Vector2(32, 146), Vector2(940, 448)))
 		return
-	var row := _box(list)
-	_label(row, "No player listings yet", Vector2(14, 8), 20, Color.WHITE)
-	_label(row, "Raw materials are sold by other players. This opens with online mode.", Vector2(14, 42), 15, Color("9fb0c8"))
+	_label(window, "Listings open with online mode.", Vector2(360, 96), 15, Color("ff9a9a"))
+	_filters()
+	results = Control.new()
+	results.mouse_filter = MOUSE_FILTER_IGNORE
+	window.add_child(results)
+	_show_results()
+
+
+# Search bar, rarity, sort, at uri.
+func _filters() -> void:
+	var box := LineEdit.new()
+	box.placeholder_text = "Search item name..."
+	box.text = search
+	box.add_theme_font_size_override("font_size", 17)
+	window.add_child(box)
+	box.position = Vector2(32, 144)
+	box.size = Vector2(468, 42)
+	box.text_changed.connect(func(value: String):
+		search = value
+		chosen = 0
+		_show_results())  # hindi buong window para hindi mawala ang keyboard
+	var rarities := ["Rarity: All"]
+	for tier: Array in Gear.RARITIES:
+		rarities.append("Rarity: %s" % tier[0])
+	_choice(rarities, rarity_at, Rect2(514, 144, 222, 42), func(n: int):
+		rarity_at = n
+		chosen = 0
+		_show_results())
+	_choice(SORTS.map(func(order): return "Sort: %s" % order), sort_at, Rect2(746, 144, 222, 42), func(n: int):
+		sort_at = n
+		chosen = 0
+		_show_results())
+	for i in KINDS.size():
+		var chip := _button(window, KINDS[i], Rect2(32 + i * 117.5, 198, 110, 34), Color("7a5a2a") if i == kind_at else Color("2b3045"))
+		chip.add_theme_font_size_override("font_size", 16)
+		chip.pressed.connect(func():
+			kind_at = i
+			_reset()
+			_fill())
+
+
+func _choice(items: Array, at: int, rect: Rect2, action: Callable) -> void:
+	var option := OptionButton.new()
+	for item: String in items:
+		option.add_item(item)
+	option.selected = at
+	option.focus_mode = Control.FOCUS_NONE
+	option.add_theme_font_size_override("font_size", 16)
+	HudStyle.paint(option, Color("2b3045"))
+	window.add_child(option)
+	option.position = rect.position
+	option.size = rect.size
+	option.item_selected.connect(action)
+
+
+# Mga tinda ng ibang player: {"item", "kind", "tier", "price", "stock", "seller"}. Dito ikakabit ang online mode.
+func listings() -> Array:
+	return []
+
+
+func _matching() -> Array:
+	var found := listings().filter(func(entry):
+		return (search == "" or entry.item.to_lower().contains(search.strip_edges().to_lower())) \
+			and (kind_at == 0 or entry.kind == KINDS[kind_at]) and (rarity_at == 0 or entry.tier == rarity_at - 1))
+	found.sort_custom(func(a, b):
+		if sort_at == 2:
+			return a.item < b.item
+		return a.price > b.price if sort_at == 1 else a.price < b.price)
+	return found
+
+
+func _show_results() -> void:
+	for node in results.get_children():
+		results.remove_child(node)
+		node.queue_free()
+	var found := _matching()
+	var area := Rect2(388, 244, 580, SPLIT_BOTTOM - 244)
+	if found.is_empty():
+		_detail(results, Rect2(32, 244, 340, SPLIT_BOTTOM - 244), {"name": "No player listings yet", "tint": Color("9fb0c8"),
+			"lines": [["Raw materials are sold by other players. This opens with online mode.", Color.WHITE]]})
+		for n in 15:  # mga bakanteng slot
+			_panel(results, Rect2(area.position + Vector2((n % 5) * 116, (n / 5) * 116), Vector2(106, 106)), Color("223352"), Color("3a4866"))
+		return
+	chosen = clampi(chosen, 0, found.size() - 1)
+	var entry: Dictionary = found[chosen]
+	amount = clampi(amount, 1, entry.stock)
+	_detail(results, Rect2(32, 244, 340, SPLIT_BOTTOM - 244), {"name": entry.item, "tint": Color(Gear.RARITIES[entry.tier][1]),
+		"lines": [["Seller: %s" % entry.seller, Color.WHITE], ["Available: %d" % entry.stock, Color.WHITE],
+			["Price: %d g each" % entry.price, Color("ffd84a")], ["Quantity: %d  (%d g)" % [amount, amount * entry.price], Color("7dff8a")]],
+		"buttons": [["-", amount > 1, _add.bind(-1), Color("2b3045")], ["+", amount < entry.stock, _add.bind(1), Color("2b3045")],
+			["Buy", false, _show_results]]})  # bubuksan sa online mode
+	_grid(results, area, found.map(func(item): return {"name": item.item, "badge": "x%d" % item.stock}))
+
+
+func _add(step: int) -> void:
+	amount += step
+	_show_results()
+
+
+func _pick_cell(n: int) -> void:
+	chosen = n
+	amount = 1
+	message = ""
+	_fill()
 
 
 func _owned_junk() -> Array:

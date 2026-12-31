@@ -31,6 +31,7 @@ var battle: Node
 var goal := ""  # pangalan ng vendor o "Exit" na pupuntahan; "" = wala
 var approach := Vector3.INF
 var forge: Control
+var leaving := false
 
 
 func _ready() -> void:
@@ -80,19 +81,34 @@ func go(key: String) -> void:
 
 
 func tap(at: Vector2) -> bool:
-	var keys := VENDORS.map(func(vendor): return vendor.name)
-	keys.append("Exit")
-	for key: String in keys:
-		var reach := 50.0 if key == "Exit" else 80.0
-		if at.distance_to(battle.camera.unproject_position(spot(key) + Vector3(0, 1.0, 0))) < reach:
+	if _on_door(at):
+		go("Exit")
+		return true
+	for key: String in VENDORS.map(func(vendor): return vendor.name):
+		if at.distance_to(battle.camera.unproject_position(spot(key) + Vector3(0, 1.0, 0))) < 80.0:
 			go(key)
 			return true
 	goal = ""
 	return false
 
 
+# Tinamaan ba ang tabla ng pinto o ang salitang "EXIT" sa screen?
+func _on_door(at: Vector2) -> bool:
+	var first := DOOR + Vector3(-1.8, 0, 1.0)
+	if battle.camera.is_position_behind(first):
+		return false
+	var area := Rect2(battle.camera.unproject_position(first), Vector2.ZERO)
+	for corner in [Vector3(1.8, 0, 1.0), Vector3(-1.8, 2.2, 0), Vector3(1.8, 2.2, 0)]:
+		area = area.expand(battle.camera.unproject_position(DOOR + corner))
+	return area.grow(16).has_point(at)
+
+
 func update() -> void:
-	if goal == "":
+	# Pagdating sa pinto (joystick man o pindot), labas na.
+	if not leaving and battle.hero.position.distance_to(DOOR) <= 1.6:
+		leaving = true
+		battle.leave_castle()
+	if leaving or goal == "":
 		return
 	if battle.hero.position.distance_to(spot(goal)) <= 2.2:
 		var key := goal

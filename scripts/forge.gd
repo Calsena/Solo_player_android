@@ -14,12 +14,15 @@ const Loot := preload("res://scripts/loot.gd")
 const TABS := ["Ingot", "Prism", "Cut Gem", "Cores", "Refine", "Upgrade", "Set"]
 const GearSets := preload("res://scripts/gear_sets.gd")
 const CharmData := preload("res://scripts/charm_data.gd")
+const SPLIT_BOTTOM := 596.0  # ibabang gilid ng detalye at slots
 
 var battle: Node
 var tab := 0
 var message := ""
 var window := Panel.new()
 var scroll_at := 0
+var chosen := 0  # napiling slot sa kanan
+var grid_at := 0  # scroll ng mga slot
 var set_slot := ""  # pinapalitan ang set; "" = listahan ng suot
 
 
@@ -56,55 +59,112 @@ func _fill() -> void:
 	for i in TABS.size():
 		_button(window, TABS[i], Rect2(32 + i * 134, 80, 128, 52), Color("3f6fa8") if i == tab else Color("2b3045")).pressed.connect(func():
 			tab = i
-			scroll_at = 0
+			_reset()
 			message = ""
 			set_slot = ""
 			_fill())
-	var list := _list(Vector2(32, 146), Vector2(940, 448))
 	if tab == 6:
-		_set_rows(list)
-		return
-	if tab >= 4:
-		var shown := 0
-		for slot: String in Gear.SLOTS:
-			if battle.equip.has(slot):
-				_gear_row(list, slot, tab == 4)
-				shown += 1
-		if shown == 0:
-			_label(_box(list), "Wear a gear first.", Vector2(14, 24), 20, Color("9fb0c8"))
-		return
+		_set_view()
+	elif tab >= 4:
+		_gear_view(tab == 4)
+	else:
+		_craft_view()
+
+
+# Ingot, Prism, Cut Gem, at Cores.
+func _craft_view() -> void:
+	var recipes := []
 	for tier in MineData.TIERS.size():
+		var tint := Color(Gear.RARITIES[tier][1])
 		if tab < 3:
 			var raw: String = MineData.TIERS[tier][tab + 1][0]
-			_row(list, MineData.refined(tier, tab), {raw: MineData.REFINE}, MineData.REFINE_FEE * (tier + 1))
+			recipes.append({"name": MineData.refined(tier, tab), "parts": {raw: MineData.REFINE},
+				"fee": MineData.REFINE_FEE * (tier + 1), "kind": "Refined material", "tint": tint})
 		else:
 			for side in 2:  # 0 = Weapon Core, 1 = Armor Core
 				var parts := {}
-				for kind in 3:
-					parts[MineData.refined(tier, kind)] = MineData.CORE_PARTS[side][kind]
-				_row(list, MineData.core(tier, side), parts, MineData.CORE_FEE * (tier + 1), "Weapon" if side == 0 else "Armor")
+				for part in 3:
+					parts[MineData.refined(tier, part)] = MineData.CORE_PARTS[side][part]
+				recipes.append({"name": MineData.core(tier, side), "parts": parts, "fee": MineData.CORE_FEE * (tier + 1),
+					"kind": "Weapon Core" if side == 0 else "Armor Core", "tint": tint})
+	var entries := []
+	for recipe: Dictionary in recipes:
+		entries.append({"name": recipe.name, "badge": "x%d" % battle.loot.get(recipe.name, 0), "can": not _missing(recipe.parts)})
+	_split(entries, 146.0, func(n: int) -> Dictionary:
+		var recipe: Dictionary = recipes[n]
+		var price: int = 0 if _is_miner() else recipe.fee
+		var can: bool = not _missing(recipe.parts) and battle.gold >= price
+		return {"name": recipe.name, "tint": recipe.tint, "parts": recipe.parts, "gold": price,
+			"lines": [[recipe.kind, Color("9fb0c8")], ["Owned: %d" % battle.loot.get(recipe.name, 0), Color.WHITE]],
+			"buttons": [["Forge" if price == 0 else "Forge  %dg" % price, can, _make.bind(recipe.name, recipe.parts, price)]]})
 
 
-# Level ng suot na Tattoo at Elemental (gamit ng Tattoo Artist). May bayad na gold kahit Miner.
-func _charm_rows(list: Control, slots: Array, empty: String) -> void:
-	var shown := 0
+# Mga suot na gear bilang slot. "pieces" = puwedeng slot.
+func _worn_slots(pieces: Array) -> Array:
+	return pieces.filter(func(slot): return battle.equip.has(slot))
+
+
+func _gear_entry(slot: String) -> Dictionary:
+	var info: Dictionary = battle.worn.get(slot, {})
+	return {"name": Gear.full_name(battle.equip[slot], info), "art": ItemData.label(battle.equip[slot]),
+		"badge": "Lv%d +%d" % [info.get("lv", 1), info.get("ref", 0)]}
+
+
+# Refine at Upgrade.
+func _gear_view(refining: bool) -> void:
+	var slots := _worn_slots(Gear.SLOTS)
+	if slots.is_empty():
+		_notice("Wear a gear first.", 146.0)
+		return
+	var entries := []
 	for slot: String in slots:
-		if not battle.equip.has(slot):
-			continue
-		shown += 1
-		var level: int = battle.worn.get(slot, {}).get("lv", 1)
-		var row := _box(list)
-		_label(row, "%s  Lv %d   (%s)" % [battle.equip[slot], level, CharmData.text(slot, level)], Vector2(14, 8), 20, Color.WHITE)
-		if level >= CharmData.MAX_LEVEL:
-			_label(row, "Max level", Vector2(14, 42), 15, Color("9fb0c8"))
-			continue
-		var parts := CharmData.parts(level)
-		var price := CharmData.price(level)
-		var can: bool = not _missing(parts) and battle.gold >= price
-		_label(row, "Next: %s   -   %s" % [CharmData.text(slot, level + 1), _needs(parts)], Vector2(14, 42), 15, Color("7dff8a") if can else Color("8a8f9c"))
-		_action(row, "Level Up  %dg" % price, can, _level_charm.bind(slot))
-	if shown == 0:
-		_label(_box(list), empty, Vector2(14, 24), 20, Color("9fb0c8"))
+		var entry := _gear_entry(slot)
+		entry["can"] = _gear_state(slot, refining).buttons[0][1]
+		entries.append(entry)
+	_split(entries, 146.0, func(n: int) -> Dictionary: return _gear_state(slots[n], refining))
+
+
+# Set tab: pumili ng suot na gear, tapos ng bagong set.
+func _set_view() -> void:
+	if set_slot == "":
+		var slots := _worn_slots(GearSets.PIECES)
+		if slots.is_empty():
+			_notice("Wear a gear first.", 146.0)
+			return
+		_split(slots.map(_gear_entry), 146.0, func(n: int) -> Dictionary:
+			var slot: String = slots[n]
+			var info: Dictionary = battle.worn.get(slot, {})
+			var level: int = info.get("lv", 1)
+			var note := "No set yet"
+			if info.has("set"):
+				note = "%s Set: %s" % [info["set"], GearSets.focus_of(battle.id, info["set"])]
+			return {"name": Gear.text(slot, battle.equip[slot], info), "art": ItemData.label(battle.equip[slot]), "tint": Gear.color(level),
+				"lines": [[Gear.rarity(level), Gear.color(level)], [note, Color.WHITE]],
+				"buttons": [["Change Set", true, _open_set.bind(slot)]]})
+		return
+	var current: Dictionary = battle.worn.get(set_slot, {})
+	var tier := Gear.tier(current.get("lv", 1))
+	var price := 0 if _is_miner() else GearSets.SET_FEE * (tier + 1)
+	var entries := []
+	for n in GearSets.FOCUS.size():
+		entries.append({"name": "%s Set" % GearSets.NAMES[battle.id][n], "can": not _missing(set_parts(n, tier)),
+			"badge": "Now" if current.get("set", "") == GearSets.NAMES[battle.id][n] else ""})
+	_split(entries, 146.0, func(n: int) -> Dictionary:
+		var set_name: String = GearSets.NAMES[battle.id][n]
+		var parts := set_parts(n, tier)
+		var mine: bool = current.get("set", "") == set_name
+		var label := "Current" if mine else ("Choose" if price == 0 else "Choose  %dg" % price)
+		return {"name": "%s Set" % set_name, "tint": Color("d9c08a"), "parts": parts, "gold": price,
+			"lines": [["Focus: %s" % GearSets.FOCUS[n], Color.WHITE]],
+			"buttons": [["Back", true, _open_set.bind(""), Color("3f6fa8")],
+				[label, not mine and battle.gold >= price and not _missing(parts), _set_to.bind(set_name, price)]]})
+
+
+# "" = balik sa listahan ng suot.
+func _open_set(slot: String) -> void:
+	set_slot = slot
+	_reset()
+	_fill()
 
 
 func _level_charm(slot: String) -> void:
@@ -120,42 +180,6 @@ func _level_charm(slot: String) -> void:
 	battle.worn[slot] = info
 	message = "%s is now Lv %d" % [battle.equip[slot], level + 1]
 	_done()
-
-
-# Set tab: pumili ng suot na gear, tapos ng bagong set.
-func _set_rows(list: Control) -> void:
-	if set_slot == "":
-		var shown := 0
-		for slot: String in GearSets.PIECES:
-			if not battle.equip.has(slot):
-				continue
-			var info: Dictionary = battle.worn.get(slot, {})
-			var level: int = info.get("lv", 1)
-			var row := _box(list)
-			_label(row, "%s   %s" % [Gear.text(slot, battle.equip[slot], info), Gear.rarity(level)], Vector2(14, 8), 20, Gear.color(level))
-			var note := "No set yet"
-			if info.has("set"):
-				note = "%s Set: %s" % [info["set"], GearSets.focus_of(battle.id, info["set"])]
-			_label(row, note, Vector2(14, 42), 15, Color("9fb0c8"))
-			_action(row, "Change Set", true, func():
-				set_slot = slot
-				scroll_at = 0
-				_fill())
-			shown += 1
-		if shown == 0:
-			_label(_box(list), "Wear a gear first.", Vector2(14, 24), 20, Color("9fb0c8"))
-		return
-	var current: Dictionary = battle.worn.get(set_slot, {})
-	var price := 0 if _is_miner() else GearSets.SET_FEE * (Gear.tier(current.get("lv", 1)) + 1)
-	for n in GearSets.FOCUS.size():
-		var set_name: String = GearSets.NAMES[battle.id][n]
-		var row := _box(list)
-		_label(row, "%s Set" % set_name, Vector2(14, 8), 20, Color.WHITE)
-		var parts := set_parts(n, Gear.tier(current.get("lv", 1)))
-		_label(row, "%s   -   %s" % [GearSets.FOCUS[n], _needs(parts)], Vector2(14, 42), 15, Color("9fb0c8"))
-		var mine: bool = current.get("set", "") == set_name
-		var label := "Current" if mine else ("Choose" if price == 0 else "Choose  %dg" % price)
-		_action(row, label, not mine and battle.gold >= price and not _missing(parts), _set_to.bind(set_name, price))
 
 
 # Herb ng focus ng set (30 herbs bawat tier = 30 focus) at 1 Ingot ng tier ng gear.
@@ -176,7 +200,7 @@ func _set_to(set_name: String, price: int) -> void:
 	battle.worn[set_slot] = info
 	message = "Now wearing %s" % Gear.full_name(battle.equip[set_slot], info)
 	set_slot = ""
-	scroll_at = 0
+	_reset()
 	_done()
 
 
@@ -283,34 +307,38 @@ func _worth(entry: Dictionary) -> int:
 	return entry.get("ench", {}).size() * 1000000 + entry.get("lv", 1) * 1000 + entry.get("ref", 0) * 2 + (1 if entry.has("set") else 0)
 
 
-func _gear_row(list: Control, slot: String, refining: bool) -> void:
+# Detalye, kailangan, at button ng Refine o Upgrade ng isang suot na gear.
+func _gear_state(slot: String, refining: bool) -> Dictionary:
 	var item: String = battle.equip[slot]
 	var info: Dictionary = battle.worn.get(slot, {})
 	var level: int = info.get("lv", 1)
 	var refine: int = info.get("ref", 0)
 	var most := Gear.max_refine(level)
-	var row := _box(list)
-	_label(row, "%s   %s" % [Gear.text(slot, item, info), Gear.rarity(level)], Vector2(14, 8), 20, Gear.color(level))
 	var note := ""
 	var can := false
 	var label := ""
 	var action: Callable
+	var parts := {}
+	var extra := []  # kailangan na hindi galing sa loot: [pangalan, mayroon, kailangan]
+	var price := 0
+	var lines := [[Gear.rarity(level), Gear.color(level)], ["Refine +%d of +%d" % [refine, most], Color.WHITE]]
 	if refining:
-		var parts := {"Upgrade Stone": 1, MineData.TIERS[Gear.tier(level)][1][0]: 2}
-		var price := 0 if _is_miner() else Gear.REFINE_FEE * (Gear.tier(level) + 1)
+		var cost := {"Upgrade Stone": 1, MineData.TIERS[Gear.tier(level)][1][0]: 2}
+		price = 0 if _is_miner() else Gear.REFINE_FEE * (Gear.tier(level) + 1)
 		if level < Gear.REFINE_FROM:
 			note = "Refine opens at gear Lv %d" % Gear.REFINE_FROM
 		elif refine >= most:
 			note = "Max refine for Lv %d (+%d)" % [level, most]
 		else:
-			note = "%d%%   %s" % [roundi(Gear.chance(level, refine) * 100), _needs(parts)]
-			can = not _missing(parts) and battle.gold >= price
+			parts = cost
+			lines.append(["Success chance: %d%%" % roundi(Gear.chance(level, refine) * 100), Color("7dff8a")])
+			can = not _missing(cost) and battle.gold >= price
 		label = "Refine" if price == 0 else "Refine  %dg" % price
-		action = _refine.bind(slot, parts, price)
+		action = _refine.bind(slot, cost, price)
 	else:
 		var side := 0 if Gear.is_weapon(slot, item) else 1
-		var parts := {MineData.core(Gear.tier(level), side): 1}
-		var price := 0 if _is_miner() else Gear.UPGRADE_FEE * (Gear.tier(level) + 1)
+		var cost := {MineData.core(Gear.tier(level), side): 1}
+		price = 0 if _is_miner() else Gear.UPGRADE_FEE * (Gear.tier(level) + 1)
 		var need := level * Gear.PLAYER_STEP
 		if level >= Gear.MAX_LEVEL:
 			note = "Max gear level"
@@ -319,16 +347,18 @@ func _gear_row(list: Control, slot: String, refining: bool) -> void:
 		elif refine < most:
 			note = "Refine to +%d first" % most
 		else:
-			note = _needs(parts)
-			can = not _missing(parts) and battle.gold >= price
+			parts = cost
+			can = not _missing(cost) and battle.gold >= price
 			if level >= Gear.REFINE_FROM:  # kailangan din ng extra gear
 				var have := not _spare(slot).is_empty()
-				note += ",  extra %s %d/1" % [ItemData.label(item), 1 if have else 0]
+				extra.append(["Extra %s" % ItemData.label(item), 1 if have else 0, 1])
 				can = can and have
 		label = "Upgrade" if price == 0 else "Upgrade  %dg" % price
-		action = _upgrade.bind(slot, parts, price)
-	_label(row, note, Vector2(14, 42), 15, Color("7dff8a") if can else Color("8a8f9c"))
-	_action(row, label, can, action)
+		action = _upgrade.bind(slot, cost, price)
+	if note != "":
+		lines.append([note, Color("ffd84a")])
+	return {"name": Gear.text(slot, item, info), "art": ItemData.label(item), "tint": Gear.color(level), "lines": lines,
+		"parts": parts, "extra": extra, "gold": price if not parts.is_empty() else 0, "buttons": [[label, can, action]]}
 
 
 func _refine(slot: String, parts: Dictionary, price: int) -> void:
@@ -387,31 +417,194 @@ func _done() -> void:
 	_fill()
 
 
-# Isang recipe: pangalan, kailangan (mayroon/kailangan), at button.
-func _row(list: Control, item: String, parts: Dictionary, fee: int, side := "") -> void:
-	var row := Panel.new()
-	row.custom_minimum_size = Vector2(920, 74)
-	row.mouse_filter = MOUSE_FILTER_PASS  # para ma-swipe
+# ===== Split layout: detalye sa kaliwa, mga slot sa kanan =====
+func _reset() -> void:
+	chosen = 0
+	grid_at = 0
+	scroll_at = 0
+
+
+func _pick_cell(n: int) -> void:
+	chosen = n
+	message = ""
+	_fill()
+
+
+# "entries" = mga slot; "info_of" = detalye ng napiling slot.
+func _split(entries: Array, top: float, info_of: Callable) -> void:
+	chosen = clampi(chosen, 0, maxi(entries.size() - 1, 0))
+	_detail(window, Rect2(32, top, 340, SPLIT_BOTTOM - top), info_of.call(chosen))
+	_grid(window, Rect2(388, top, 580, SPLIT_BOTTOM - top), entries)
+
+
+func _notice(text: String, top: float) -> void:
+	var box := _panel(window, Rect2(32, top, 936, SPLIT_BOTTOM - top), Color("101a2b"))
+	_text_in(box, text, Rect2(20, 20, 896, 80), 20, Color("9fb0c8"))
+
+
+# Larawan sa assets/items (filename = pangalan ng item); null kung wala pa.
+func _art(item: String) -> Texture2D:
+	var path := "res://assets/items/%s.png" % item.to_snake_case()
+	if ResourceLoader.exists(path):
+		return HudStyle.art(path)
+	for kind: String in ["HP Potion", "SP Potion"]:
+		if item.ends_with(kind):
+			return HudStyle.art("res://assets/items/%s.png" % kind.to_snake_case())
+	return null
+
+
+func _panel(parent: Control, rect: Rect2, fill: Color, edge := Color.TRANSPARENT, border := 2) -> Panel:
+	var box := Panel.new()
+	box.position = rect.position
+	box.size = rect.size
+	box.mouse_filter = MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("101a2b")
+	style.bg_color = fill
 	style.set_corner_radius_all(10)
-	row.add_theme_stylebox_override("panel", style)
-	list.add_child(row)
-	var needs := PackedStringArray()
-	var enough := true
+	if edge.a > 0:
+		style.border_color = edge
+		style.set_border_width_all(border)
+	box.add_theme_stylebox_override("panel", style)
+	parent.add_child(box)
+	return box
+
+
+# Label na may sukat; bumabalot kapag mahaba.
+func _text_in(parent: Control, text: String, rect: Rect2, font_size: int, tint: Color, centered := false) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	if centered:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	parent.add_child(label)
+	label.position = rect.position
+	label.size = rect.size
+	return label
+
+
+# PNG ng item; kung wala pa, unang letra ng pangalan.
+func _picture(parent: Control, rect: Rect2, entry: Dictionary, edge: Color, border := 2) -> void:
+	var box := _panel(parent, rect, Color("223352"), edge, border)
+	var texture := _art(entry.get("art", entry.name))
+	if texture:
+		var image := TextureRect.new()
+		image.texture = texture
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.mouse_filter = MOUSE_FILTER_IGNORE
+		box.add_child(image)
+		image.position = Vector2(6, 6)
+		image.size = rect.size - Vector2(12, 12)
+		return
+	var initials := ""
+	for word: String in entry.name.split(" ", false).slice(0, 2):
+		initials += word.left(1)
+	_text_in(box, initials, Rect2(Vector2.ZERO, rect.size), int(rect.size.y / 3.0), Color("c9d3e6"), true)
+
+
+# Mga slot: {"name", "art"?, "badge"?, "can"?}
+func _grid(parent: Control, area: Rect2, entries: Array, columns := 5) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.position = area.position
+	scroll.size = area.size
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+	var side := floorf((area.size.x - 10.0 - (columns - 1) * 10.0) / columns)  # 10 = scrollbar
+	for n in entries.size():
+		var entry: Dictionary = entries[n]
+		var cell := Button.new()
+		cell.custom_minimum_size = Vector2(side, side + 24)
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.mouse_filter = MOUSE_FILTER_PASS  # para ma-swipe
+		for state in ["normal", "hover", "pressed", "focus"]:
+			cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		grid.add_child(cell)
+		var on := n == chosen
+		_picture(cell, Rect2(0, 0, side, side), entry, Color("d9c08a") if on else Color("3a4866"), 4 if on else 2)
+		if entry.get("badge", "") != "":
+			var badge := _text_in(cell, entry.badge, Rect2(4, side - 24, side - 10, 20), 13, Color.WHITE)
+			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			badge.add_theme_constant_override("outline_size", 6)
+			badge.add_theme_color_override("font_outline_color", Color.BLACK)
+		if entry.get("can", false):  # berdeng tuldok = kumpleto ang kailangan
+			_panel(cell, Rect2(side - 18, 6, 12, 12), Color("7dff8a"))
+		var title := Label.new()
+		title.text = entry.name
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_font_size_override("font_size", 12)
+		cell.add_child(title)
+		title.position = Vector2(0, side + 2)
+		title.size = Vector2(side, 20)
+		cell.pressed.connect(_pick_cell.bind(n))
+	scroll.set_deferred("scroll_vertical", grid_at)
+	scroll.get_v_scroll_bar().value_changed.connect(func(value): grid_at = int(value))
+
+
+# {"name", "tint", "art"?, "lines": [[text, kulay]], "parts"?, "extra"?, "gold"?, "buttons"?: [[text, puwede, aksyon, kulay?]]}
+func _detail(parent: Control, area: Rect2, info: Dictionary) -> void:
+	var box := _panel(parent, area, Color("101a2b"))
+	_picture(box, Rect2(14, 12, 92, 92), info, info.tint)
+	_text_in(box, info.name, Rect2(118, 12, area.size.x - 130, 92), 20, info.tint)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	scroll.position = Vector2(14, 112)
+	scroll.size = Vector2(area.size.x - 28, area.size.y - 112 - 70)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 2)
+	scroll.add_child(body)
+	var width := area.size.x - 40
+	for line: Array in info.get("lines", []):
+		_body_line(body, line[0], line[1], width)
+	var needs := []
+	var parts: Dictionary = info.get("parts", {})
 	for part: String in parts:
-		var have: int = battle.loot.get(part, 0)
-		needs.append("%s %d/%d" % [part, have, parts[part]])
-		enough = enough and have >= parts[part]
-	var price := 0 if _is_miner() else fee
-	_label(row, "%s%s   (x%d owned)" % [item, "  [%s]" % side if side else "", battle.loot.get(item, 0)], Vector2(14, 8), 20, Color.WHITE)
-	_label(row, ",  ".join(needs), Vector2(14, 42), 15, Color("7dff8a") if enough else Color("8a8f9c"))
-	var can: bool = enough and battle.gold >= price
-	var button := _button(row, "Forge" if price == 0 else "Forge  %dg" % price, Rect2(736, 10, 170, 54), Color("2f8a4a") if can else Color("5a6072"))
-	button.mouse_filter = MOUSE_FILTER_PASS
-	button.disabled = not can
-	button.modulate.a = 1.0 if can else 0.5
-	button.pressed.connect(_make.bind(item, parts, price))
+		needs.append([part, _have(part), parts[part]])
+	needs.append_array(info.get("extra", []))
+	if info.get("gold", 0) > 0:
+		needs.append(["Gold", battle.gold, info.gold])
+	if not needs.is_empty():
+		_body_line(body, "Requirements", Color("d9c08a"), width)
+	for need: Array in needs:
+		var row := HBoxContainer.new()
+		body.add_child(row)
+		_body_line(row, need[0], Color.WHITE, width - 100)
+		var count := Label.new()
+		count.text = "%d/%d" % [need[1], need[2]]
+		count.custom_minimum_size.x = 92
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.add_theme_font_size_override("font_size", 15)
+		count.add_theme_color_override("font_color", Color("7dff8a") if need[1] >= need[2] else Color("ff8a8a"))
+		row.add_child(count)
+	var buttons: Array = info.get("buttons", [])
+	for n in buttons.size():
+		var spec: Array = buttons[n]
+		var wide := (area.size.x - 28 - (buttons.size() - 1) * 10) / buttons.size()
+		var tint: Color = spec[3] if spec.size() > 3 else Color("2f8a4a")
+		var button := _button(box, spec[0], Rect2(14 + n * (wide + 10), area.size.y - 62, wide, 48), tint if spec[1] else Color("5a6072"))
+		button.disabled = not spec[1]
+		button.modulate.a = 1.0 if spec[1] else 0.5
+		button.pressed.connect(spec[2])
+
+
+func _body_line(parent: Control, text: String, tint: Color, width: float) -> void:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = width
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", tint)
+	parent.add_child(label)
 
 
 func _make(item: String, parts: Dictionary, price: int) -> void:

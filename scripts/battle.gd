@@ -751,9 +751,24 @@ func _gate() -> Vector3:
 	return Vector3(0, 0, castle.end.y + 1.2)
 
 
+# Tinamaan ba ang pinto o ang karatulang "CASTLE" sa screen?
+func _on_gate(at: Vector2) -> bool:
+	if not castle.has_area():
+		return false
+	var front := castle.end.y
+	if camera.is_position_behind(Vector3(0, 0, front)):
+		return false
+	var area := Rect2(camera.unproject_position(Vector3(-2, 0, front)), Vector2.ZERO)
+	for corner in [Vector3(2, 0, front), Vector3(-2, 4, front), Vector3(2, 4, front)]:
+		area = area.expand(camera.unproject_position(corner))
+	return area.grow(16).has_point(at)
+
+
 # Nakarating na ba sa pinto? Papasok sa loob.
 func _check_gate() -> bool:
-	if not gate_goal or hero.hp <= 0:
+	# Pinindot ang gate, o itinulak ang joystick papasok dito.
+	var pushing := castle.has_area() and controls.direction.y < -0.7 and hero.position.distance_to(_gate()) <= 1.5
+	if not (gate_goal or pushing) or hero.hp <= 0:
 		return false
 	if hero.position.distance_to(_gate()) <= 1.5:
 		gate_goal = false
@@ -767,7 +782,7 @@ func _check_gate() -> bool:
 		_store()
 		get_tree().reload_current_scene()
 		return true
-	elif move_to != _bounded(_gate()):  # gumalaw sa iba
+	elif gate_goal and move_to != _bounded(_gate()):  # gumalaw sa iba
 		gate_goal = false
 	return false
 
@@ -1282,6 +1297,11 @@ func _tap(at: Vector2) -> void:
 				_walk_to(floor_at)
 				pan = Vector3.ZERO
 		return
+	if _on_gate(at):  # mauna sa mob para hindi naaagaw ang pindot
+		_walk_to(_gate())
+		gate_goal = true
+		pan = Vector3.ZERO
+		return
 	var picked: Unit  # pinakamalapit sa daliri kapag dikit-dikit
 	var best := 60.0
 	for mob in mobs:
@@ -1294,11 +1314,6 @@ func _tap(at: Vector2) -> void:
 		pan = Vector3.ZERO
 		return
 	if mining.tap(at):
-		return
-	if castle.has_area() and at.distance_to(camera.unproject_position(_gate() + Vector3(0, 1.0, -1.2))) < 45.0:
-		_walk_to(_gate())
-		gate_goal = true
-		pan = Vector3.ZERO
 		return
 	var point: Variant = _ground(at)
 	if point != null:

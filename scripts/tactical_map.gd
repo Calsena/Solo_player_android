@@ -474,9 +474,9 @@ func _draw_scenery(at: Vector2, area: int) -> void:
 	Terrain.scenery(self, at, area)
 
 
-# Puwesto ng kastilyo sa mapa.
+# Puwesto ng kastilyo sa mapa: kapareho ng tunay na puwesto nito sa mundo.
 func _castle_icon() -> Vector2:
-	return Vector2(0, -0.17)
+	return battle._castle_of(continent).get_center() / half
 
 
 func _draw_castle() -> void:
@@ -852,6 +852,8 @@ func _tap(at_screen: Vector2) -> void:
 		return
 	if _tap_mine(at_screen):
 		return
+	if _tap_place(at_screen):
+		return
 	if _tap_mob(at_screen):
 		return
 	var area := -1
@@ -890,6 +892,23 @@ func _tap_boss(row: int) -> void:
 		battle.set_tp(at)
 	else:
 		battle._enter(continent, battle._area_of(at))
+
+
+# Pinindot ang icon ng kastilyo o graveyard: doon mismo pupunta, hindi sa katabi ng icon.
+func _tap_place(at: Vector2) -> bool:
+	if not _here():
+		return false
+	var places := [[grave, Vector2(0, -10)]]
+	var box: Rect2 = battle._castle_of(continent)
+	if box.has_area():
+		places.append([Vector3(0, 0, box.end.y + 1.2), Vector2(0, -24)])  # harap ng pinto
+	for place: Array in places:
+		var spot: Vector3 = place[0]
+		if at.distance_to(_spot(Vector2(spot.x, spot.z)) + place[1]) < 28.0:
+			battle._walk_to(spot)
+			battle.set_tp(spot)
+			return true
+	return false
 
 
 # Pinindot ba ang isang mob? Sa card (hanay), sa kawan sa mapa, o sa mob mismo kapag naka-zoom.

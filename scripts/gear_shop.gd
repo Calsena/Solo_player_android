@@ -31,18 +31,28 @@ func _fill() -> void:
 		picking = true
 		scroll_at = 0
 		_fill())
-	var list := _list(Vector2(32, 132), Vector2(940, 462))
-	for slot: String in Gear.SLOTS:
+	var slots := Gear.SLOTS.filter(func(slot): return Gear.basic_name(slot, battle.id) != "")
+	var entries := []
+	for slot: String in slots:
 		var item := Gear.basic_name(slot, battle.id)
-		if item == "":
-			continue
-		var row := _box(list)
-		var have: int = battle.bag.filter(func(entry): return entry.slot == slot).size()
-		var shown := Gear.full_name(item, {"set": set_name} if slot in GearSets.PIECES else {})
-		_label(row, "%s   (in bag: %d)" % [shown, have], Vector2(14, 8), 20, Color.WHITE)
-		var parts := _cost(slot)
-		_label(row, "Common Lv1  -  %s  -  %s" % [Gear.bonus_text(slot, item), _needs(parts)], Vector2(14, 42), 15, Color("9fb0c8"))
-		_action(row, "Buy  %dg" % Gear.SHOP_PRICE, room > 0 and battle.gold >= Gear.SHOP_PRICE and not _missing(parts), _buy.bind(slot, item))
+		var have := _in_bag(slot)
+		entries.append({"name": ItemData.label(item), "badge": "x%d" % have if have else "",
+			"can": room > 0 and battle.gold >= Gear.SHOP_PRICE and not _missing(_cost(slot))})
+	_split(entries, 132.0, func(n: int) -> Dictionary:
+		var slot: String = slots[n]
+		var item := Gear.basic_name(slot, battle.id)
+		var lines := [["Common Lv 1", Color("9fb0c8")], ["Bonus: %s" % Gear.bonus_text(slot, item), Color.WHITE]]
+		if slot in GearSets.PIECES:
+			lines.append(["Set piece: %s (%s)" % [set_name, GearSets.FOCUS[set_at]], Color.WHITE])
+		lines.append(["In bag: %d" % _in_bag(slot), Color("9fb0c8")])
+		var can: bool = room > 0 and battle.gold >= Gear.SHOP_PRICE and not _missing(_cost(slot))
+		return {"name": Gear.full_name(item, {"set": set_name} if slot in GearSets.PIECES else {}), "art": ItemData.label(item),
+			"tint": Color(Gear.RARITIES[0][1]), "lines": lines, "parts": _cost(slot), "gold": Gear.SHOP_PRICE,
+			"buttons": [["Buy  %dg" % Gear.SHOP_PRICE, can, _buy.bind(slot, item)]]})
+
+
+func _in_bag(slot: String) -> int:
+	return battle.bag.filter(func(entry): return entry.slot == slot).size()
 
 
 # Materials ng isang Common gear; may herb ng focus kung bahagi ng set.
@@ -71,5 +81,5 @@ func _buy(slot: String, item: String) -> void:
 func _choose(n: int) -> void:
 	set_at = n
 	picking = false
-	scroll_at = 0
+	_reset()
 	_fill()

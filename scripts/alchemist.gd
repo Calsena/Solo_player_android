@@ -27,13 +27,14 @@ func _fill() -> void:
 	_label(window, "Alchemist", Vector2(32, 16), 32, Color("d9c08a"))
 	_label(window, message, Vector2(32, 604), 18, Color("8fe0ff"))
 	_button(window, "X", Rect2(906, 14, 70, 56), Color("a8473f")).pressed.connect(queue_free)
-	var list := _list(Vector2(32, 84), Vector2(940, 510))
+	var entries := []
 	for recipe: Array in RECIPES:
-		var row := _box(list)
-		var can := not _missing(recipe[2])
-		_label(row, "%s   (x%d owned)  -  %s" % [recipe[0], battle.loot.get(recipe[0], 0), recipe[1]], Vector2(14, 8), 20, Color.WHITE)
-		_label(row, _needs(recipe[2]), Vector2(14, 42), 15, Color("7dff8a") if can else Color("8a8f9c"))
-		_action(row, "Brew", can, _brew.bind(recipe[0], recipe[2]))
+		entries.append({"name": recipe[0], "badge": "x%d" % battle.loot.get(recipe[0], 0), "can": not _missing(recipe[2])})
+	_split(entries, 84.0, func(n: int) -> Dictionary:
+		var recipe: Array = RECIPES[n]
+		return {"name": recipe[0], "tint": Color("ffd84a"), "parts": recipe[2],
+			"lines": [[recipe[1], Color.WHITE], ["Owned: %d" % battle.loot.get(recipe[0], 0), Color("9fb0c8")]],
+			"buttons": [["Brew", not _missing(recipe[2]), _brew.bind(recipe[0], recipe[2])]]})
 
 
 func _brew(item: String, parts: Dictionary) -> void:
