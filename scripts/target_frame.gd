@@ -6,9 +6,11 @@ extends VBoxContainer
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Models := preload("res://scripts/models.gd")
+const MobSkills := preload("res://scripts/mob_skills.gd")
+const StatusRow := preload("res://scripts/status_row.gd")
 const NAMES := ["Classic", "Card", "Boss", "Side"]
 const PICTURE := Vector2(72, 72)
-const TOP := 180.0  # ilalim ng character frame at pet frame
+const TOP := 206.0  # ilalim ng character frame (kasama ang job at gold) at pet frame
 const PLAYER_X := 104.0  # kaliwa ng pangalan at HP; nasa kaliwa nito ang larawan
 const PLAYER_WIDTH := 240.0
 const PET_WIDTH := 150.0
@@ -18,6 +20,11 @@ var of_pet := false  # true = target ng pet
 var title := Label.new()
 var bar := ProgressBar.new()
 var amount := Label.new()
+var sp_bar := ProgressBar.new()
+var sp_amount := Label.new()
+var skill_row := Control.new()  # skill slot ng kalaban: passive, active, ultimate
+var skills := []  # [[id, info, kulay]]
+var status_row := StatusRow.new()  # buff at debuff ng kalaban
 var style := 0
 var panel: StyleBoxFlat  # kahon sa likod; null kung walang kahon
 var picture := SubViewportContainer.new()
@@ -34,7 +41,7 @@ func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	alignment = ALIGNMENT_CENTER
 	custom_minimum_size.y = PICTURE.y
-	for label in [title, amount]:
+	for label in [title, amount, sp_amount]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.add_theme_constant_override("outline_size", 5)
@@ -54,6 +61,23 @@ func _init() -> void:
 	add_child(bar)
 	bar.add_child(amount)
 	amount.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	sp_bar.show_percentage = false
+	sp_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	sp_bar.custom_minimum_size.y = 14
+	sp_bar.max_value = 100.0
+	for part in [["background", Color(0, 0, 0, 0.5)], ["fill", Color("4f81bd")]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = part[1]
+		box.set_corner_radius_all(7)
+		sp_bar.add_theme_stylebox_override(part[0], box)
+	add_child(sp_bar)
+	sp_amount.add_theme_font_size_override("font_size", 11)
+	sp_bar.add_child(sp_amount)
+	sp_amount.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	skill_row.mouse_filter = MOUSE_FILTER_IGNORE
+	skill_row.draw.connect(_draw_skills)
+	add_child(skill_row)
+	add_child(status_row)
 	_build_picture()
 
 
@@ -84,6 +108,52 @@ func _build_picture() -> void:
 		back.draw_circle(PICTURE / 2, PICTURE.x / 2, Color(1, 1, 1, 0.14))
 		back.draw_arc(PICTURE / 2, PICTURE.x / 2 - 1, 0, TAU, 48, Color("c0504d"), 2, true))
 	picture.add_child(back)
+
+
+func _set_skills(mob: Node) -> void:
+	var own: Dictionary = mob.skills
+	skills = []
+	for id: String in own.get("p", []):
+		skills.append([id, MobSkills.PASSIVES[id], Color("6a4a8a")])
+	for id: String in own.get("a", []):
+		skills.append([id, MobSkills.ACTIVES[id], Color("3f6fb5")])
+	var ult: String = own.get("u", "")
+	if ult:
+		skills.append([ult, MobSkills.ACTIVES[ult], Color("a8473f")])
+	skill_row.visible = not skills.is_empty()
+	skill_row.queue_redraw()
+
+
+# Isang kahon bawat skill; PNG mula sa assets/skills, o ang pangalan habang wala pa.
+func _draw_skills() -> void:
+	var gap := 3.0 if of_pet else 5.0
+	var side := 27.0 if of_pet else 42.0  # kasya ang 5 sa lapad ng frame
+	var wide := skills.size() * (side + gap) - gap
+	var at := Vector2(0.0 if style == 3 else (skill_row.size.x - wide) / 2, 0)
+	var font := HudStyle.theme().default_font
+	for entry: Array in skills:
+		var box := StyleBoxFlat.new()
+		box.bg_color = entry[2]
+		box.border_color = entry[2].lightened(0.35)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(7)
+		var area := Rect2(at, Vector2(side, side))
+		skill_row.draw_style_box(box, area)
+		var path := "res://assets/skills/%s.png" % entry[0]
+		if ResourceLoader.exists(path):
+			skill_row.draw_texture_rect(load(path), area.grow(-2), false)
+		else:
+			var words: PackedStringArray = entry[1].name.split(" ")
+			if of_pet:  # maliit ang kahon: unang titik lang
+				var letters := ""
+				for word in words:
+					letters += word.left(1)
+				skill_row.draw_string(font, at + Vector2(0, side / 2 + 5), letters, HORIZONTAL_ALIGNMENT_CENTER, side, 12, Color.WHITE)
+			else:
+				var top := side / 2 + 4 - (words.size() - 1) * 5.0
+				for n in words.size():
+					skill_row.draw_string(font, at + Vector2(1, top + n * 10), words[n], HORIZONTAL_ALIGNMENT_CENTER, side - 2, 9, Color.WHITE)
+		at.x += side + gap
 
 
 # Kasya ang buong mob kahit maliit (slime) o malaki (mini boss).
@@ -124,6 +194,8 @@ func apply(to: int) -> void:
 	if side:
 		panel.border_width_left = 6
 	panel.set_corner_radius_all(14)
+	skill_row.custom_minimum_size.y = 27.0 if of_pet else 42.0
+	skill_row.queue_redraw()
 	queue_redraw()
 
 
@@ -150,11 +222,21 @@ func _process(_delta: float) -> void:
 	if mob.get_instance_id() != shown:
 		shown = mob.get_instance_id()
 		_show_mob(mob)
+		_set_skills(mob)
+	status_row.side = 22.0 if of_pet else 28.0
+	status_row.width = PET_WIDTH if of_pet else PLAYER_WIDTH
+	var states: Dictionary = mob.fx
+	status_row.source = func(): return StatusRow.from_fx(states)
+	size.y = 0.0  # lumiliit ulit kapag mas kaunti ang skill ng bagong target
+	# Bumababa kapag may status icons sa ilalim ng character frame.
+	position.y = TOP + (34.0 if not of_pet and battle.hero_status.visible else 0.0)
 	_place_picture()
 	title.text = mob.get_meta("title")
 	title.clip_text = true
 	bar.max_value = mob.max_hp
 	bar.value = mob.hp
 	amount.text = "%d / %d" % [ceili(mob.hp), ceili(mob.max_hp)]
+	sp_bar.value = mob.sp
+	sp_amount.text = "SP %d / 100" % int(mob.sp)
 	if style == 2 and not of_pet:  # Boss: may porsiyento
 		amount.text += "  (%d%%)" % ceili(mob.hp * 100.0 / mob.max_hp)

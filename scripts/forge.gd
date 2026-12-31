@@ -8,8 +8,12 @@ const MineData := preload("res://scripts/mine_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Gear := preload("res://scripts/gear.gd")
 const ItemData := preload("res://scripts/item_data.gd")
+const FishData := preload("res://scripts/fish_data.gd")
+const HerbData := preload("res://scripts/herb_data.gd")
+const Loot := preload("res://scripts/loot.gd")
 const TABS := ["Ingot", "Prism", "Cut Gem", "Cores", "Refine", "Upgrade", "Set"]
 const GearSets := preload("res://scripts/gear_sets.gd")
+const CharmData := preload("res://scripts/charm_data.gd")
 
 var battle: Node
 var tab := 0
@@ -81,6 +85,43 @@ func _fill() -> void:
 				_row(list, MineData.core(tier, side), parts, MineData.CORE_FEE * (tier + 1), "Weapon" if side == 0 else "Armor")
 
 
+# Level ng suot na Tattoo at Elemental (gamit ng Tattoo Artist). May bayad na gold kahit Miner.
+func _charm_rows(list: Control, slots: Array, empty: String) -> void:
+	var shown := 0
+	for slot: String in slots:
+		if not battle.equip.has(slot):
+			continue
+		shown += 1
+		var level: int = battle.worn.get(slot, {}).get("lv", 1)
+		var row := _box(list)
+		_label(row, "%s  Lv %d   (%s)" % [battle.equip[slot], level, CharmData.text(slot, level)], Vector2(14, 8), 20, Color.WHITE)
+		if level >= CharmData.MAX_LEVEL:
+			_label(row, "Max level", Vector2(14, 42), 15, Color("9fb0c8"))
+			continue
+		var parts := CharmData.parts(level)
+		var price := CharmData.price(level)
+		var can: bool = not _missing(parts) and battle.gold >= price
+		_label(row, "Next: %s   -   %s" % [CharmData.text(slot, level + 1), _needs(parts)], Vector2(14, 42), 15, Color("7dff8a") if can else Color("8a8f9c"))
+		_action(row, "Level Up  %dg" % price, can, _level_charm.bind(slot))
+	if shown == 0:
+		_label(_box(list), empty, Vector2(14, 24), 20, Color("9fb0c8"))
+
+
+func _level_charm(slot: String) -> void:
+	var info: Dictionary = battle.worn.get(slot, {}).duplicate(true)
+	var level: int = info.get("lv", 1)
+	var parts := CharmData.parts(level)
+	var price := CharmData.price(level)
+	if not battle.equip.has(slot) or level >= CharmData.MAX_LEVEL or _missing(parts) or battle.gold < price:
+		return
+	_take(parts)
+	battle.gold -= price
+	info["lv"] = level + 1
+	battle.worn[slot] = info
+	message = "%s is now Lv %d" % [battle.equip[slot], level + 1]
+	_done()
+
+
 # Set tab: pumili ng suot na gear, tapos ng bagong set.
 func _set_rows(list: Control) -> void:
 	if set_slot == "":
@@ -110,17 +151,27 @@ func _set_rows(list: Control) -> void:
 		var set_name: String = GearSets.NAMES[battle.id][n]
 		var row := _box(list)
 		_label(row, "%s Set" % set_name, Vector2(14, 8), 20, Color.WHITE)
-		_label(row, GearSets.FOCUS[n], Vector2(14, 42), 15, Color("9fb0c8"))
+		var parts := set_parts(n, Gear.tier(current.get("lv", 1)))
+		_label(row, "%s   -   %s" % [GearSets.FOCUS[n], _needs(parts)], Vector2(14, 42), 15, Color("9fb0c8"))
 		var mine: bool = current.get("set", "") == set_name
 		var label := "Current" if mine else ("Choose" if price == 0 else "Choose  %dg" % price)
-		_action(row, label, not mine and battle.gold >= price, _set_to.bind(set_name, price))
+		_action(row, label, not mine and battle.gold >= price and not _missing(parts), _set_to.bind(set_name, price))
+
+
+# Herb ng focus ng set (30 herbs bawat tier = 30 focus) at 1 Ingot ng tier ng gear.
+func set_parts(n: int, tier: int) -> Dictionary:
+	return {HerbData.HERBS[tier][n]: 2, MineData.refined(tier, MineData.ORE): 1}
 
 
 func _set_to(set_name: String, price: int) -> void:
 	if battle.gold < price or not battle.equip.has(set_slot):
 		return
-	battle.gold -= price
 	var info: Dictionary = battle.worn.get(set_slot, {}).duplicate(true)
+	var parts := set_parts(GearSets.NAMES[battle.id].find(set_name), Gear.tier(info.get("lv", 1)))
+	if _missing(parts):
+		return
+	_take(parts)
+	battle.gold -= price
 	info["set"] = set_name
 	battle.worn[set_slot] = info
 	message = "Now wearing %s" % Gear.full_name(battle.equip[set_slot], info)
@@ -166,7 +217,7 @@ func _action(row: Control, text: String, can: bool, action: Callable) -> void:
 
 func _missing(parts: Dictionary) -> bool:
 	for part: String in parts:
-		if battle.loot.get(part, 0) < parts[part]:
+		if _have(part) < parts[part]:
 			return true
 	return false
 
@@ -174,15 +225,49 @@ func _missing(parts: Dictionary) -> bool:
 func _needs(parts: Dictionary) -> String:
 	var needs := PackedStringArray()
 	for part: String in parts:
-		needs.append("%s %d/%d" % [part, battle.loot.get(part, 0), parts[part]])
+		needs.append("%s %d/%d" % [part, _have(part), parts[part]])
 	return ",  ".join(needs)
 
 
 func _take(parts: Dictionary) -> void:
 	for part: String in parts:
-		battle.loot[part] -= parts[part]
-		if battle.loot[part] <= 0:
-			battle.loot.erase(part)
+		var left: int = parts[part]
+		for item: String in _group(part):
+			var used := mini(left, battle.loot.get(item, 0))
+			if used <= 0:
+				continue
+			left -= used
+			battle.loot[item] -= used
+			if battle.loot[item] <= 0:
+				battle.loot.erase(item)
+
+
+# Mga item na tinatanggap ng isang bahagi ng recipe.
+func _group(part: String) -> Array:
+	if not part.begins_with("Any "):
+		return [part]
+	if part == CharmData.TROPHY:  # hindi kasama ang Essence, Soul Crystal, at Sigil
+		var found := []
+		for ending in ["Core", "Heart", "Grand Fang", "Grand Hide"]:
+			found.append_array(_group("Any Boss " + ending))
+		return found
+	var words := part.split(" ")  # "Any <rarity> Fish/Herb", o drop ng boss ("Any Boss Soul Crystal", "Any Elemental Sigil")
+	if words[1] in ["Boss", "Elemental"]:
+		var ending := " Elemental Sigil" if words[1] == "Elemental" else " " + part.trim_prefix("Any Boss ")
+		var names := Loot.ITEMS.map(func(item): return item[0])
+		# boss lang ang may "<pangalan> Sigil", kaya hindi nasasama ang drop ng karaniwang mob
+		return names.filter(func(item): return item.ends_with(ending) and names.has(item.trim_suffix(ending) + " Sigil"))
+	for tier in MineData.TIERS.size():
+		if MineData.TIERS[tier][0] == words[1]:
+			return HerbData.HERBS[tier] if words[2] == "Herb" else [MineData.TIERS[tier][MineData.FISH + 1][0]] + FishData.FISH[tier]
+	return []
+
+
+func _have(part: String) -> int:
+	var total := 0
+	for item: String in _group(part):
+		total += battle.loot.get(item, 0)
+	return total
 
 
 # Extra gear na kapareho ng slot: ang pinakamababa ang gagamitin; {} kung wala.

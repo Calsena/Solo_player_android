@@ -40,13 +40,23 @@ func _fill() -> void:
 		var have: int = battle.bag.filter(func(entry): return entry.slot == slot).size()
 		var shown := Gear.full_name(item, {"set": set_name} if slot in GearSets.PIECES else {})
 		_label(row, "%s   (in bag: %d)" % [shown, have], Vector2(14, 8), 20, Color.WHITE)
-		_label(row, "Common Lv1  -  %s" % Gear.bonus_text(slot, item), Vector2(14, 42), 15, Color("9fb0c8"))
-		_action(row, "Buy  %dg" % Gear.SHOP_PRICE, room > 0 and battle.gold >= Gear.SHOP_PRICE, _buy.bind(slot, item))
+		var parts := _cost(slot)
+		_label(row, "Common Lv1  -  %s  -  %s" % [Gear.bonus_text(slot, item), _needs(parts)], Vector2(14, 42), 15, Color("9fb0c8"))
+		_action(row, "Buy  %dg" % Gear.SHOP_PRICE, room > 0 and battle.gold >= Gear.SHOP_PRICE and not _missing(parts), _buy.bind(slot, item))
+
+
+# Materials ng isang Common gear; may herb ng focus kung bahagi ng set.
+func _cost(slot: String) -> Dictionary:
+	var parts := {MineData.TIERS[0][MineData.ORE + 1][0]: 3}
+	if slot in GearSets.PIECES:
+		parts[HerbData.HERBS[0][set_at]] = 1
+	return parts
 
 
 func _buy(slot: String, item: String) -> void:
-	if battle.gold < Gear.SHOP_PRICE or battle.bag_used("gear") >= battle.bag_capacity("gear"):
+	if battle.gold < Gear.SHOP_PRICE or battle.bag_used("gear") >= battle.bag_capacity("gear") or _missing(_cost(slot)):
 		return
+	_take(_cost(slot))
 	battle.gold -= Gear.SHOP_PRICE
 	var entry := {"slot": slot, "name": item}
 	if slot in GearSets.PIECES:

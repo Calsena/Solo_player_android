@@ -55,7 +55,12 @@ func _fill_scrolls(list: Control) -> void:
 		var row := _box(list)
 		var can: bool = not _missing(parts) and battle.gold >= price
 		_label(row, "%s   (x%d owned)" % [item, battle.loot.get(item, 0)], Vector2(14, 8), 20, Color.WHITE)
-		_label(row, _needs(parts), Vector2(14, 42), 15, Color("7dff8a") if can else Color("8a8f9c"))
+		var needs := _needs(parts).split(",  ")
+		var shown := ",  ".join(needs.slice(0, 3))
+		if needs.size() > 3:  # dalawang linya para hindi matakpan ang button
+			shown += "\n" + ",  ".join(needs.slice(3))
+			row.custom_minimum_size.y = 100
+		_label(row, shown, Vector2(14, 42), 15, Color("7dff8a") if can else Color("8a8f9c"))
 		_action(row, "Craft" if price == 0 else "Craft  %dg" % price, can, _craft.bind(i))
 
 
@@ -161,10 +166,11 @@ func _fill_enchants(list: Control) -> void:
 
 
 func _parts(id: String) -> Dictionary:
-	var data: Dictionary = Enchant.LIST[id]
-	var parts := {Enchant.SCROLLS[level - 1]: 1, data.gem: level, data.crystal: level}
-	if star:
-		parts[Enchant.STAR] = 1
+	var mats := Enchant.materials(id, level)
+	var count: int = Enchant.MATERIAL_COUNT[level - 1]
+	var parts := {Enchant.SCROLLS[level - 1]: 1, mats[0]: count, mats[1]: count}
+	if star:  # puwedeng Star Gem din ang gem ng Enchant III, kaya idinadagdag
+		parts[Enchant.STAR] = parts.get(Enchant.STAR, 0) + 1
 	return parts
 
 

@@ -1,8 +1,8 @@
-# 41 slot ng gamit. Weapon lang ang suot sa panimula.
+# 38 slot ng gamit. Weapon lang ang suot sa panimula.
 const SLOTS := [
 	["weapon_r", "Weapon R"], ["weapon_l", "Weapon L"], ["helmet", "Helmet"], ["facemask", "Facemask"], ["crown", "Crown"], ["cape", "Cape"],
 	["breastplate", "Breastplate"], ["gloves", "Gloves"], ["belt", "Belt"], ["shorts", "Shorts"], ["leggings", "Leggings"], ["shoes", "Shoes"],
-	["guardian", "Guardian"], ["elemental_1", "Elemental 1"], ["elemental_2", "Elemental 2"], ["elemental_3", "Elemental 3"], ["elemental_4", "Elemental 4"], ["tattoo_head", "Tattoo Head"],
+	["guardian", "Guardian"], ["elemental", "Elemental"], ["tattoo_head", "Tattoo Head"],
 	["ring_r1", "Ring R1"], ["ring_r2", "Ring R2"], ["ring_r3", "Ring R3"], ["ring_r4", "Ring R4"], ["ring_r5", "Ring R5"], ["tattoo_r", "Tattoo R"],
 	["ring_l1", "Ring L1"], ["ring_l2", "Ring L2"], ["ring_l3", "Ring L3"], ["ring_l4", "Ring L4"], ["ring_l5", "Ring L5"], ["tattoo_l", "Tattoo L"],
 	["earring_r1", "Earring R1"], ["earring_r2", "Earring R2"], ["earring_r3", "Earring R3"], ["earring_l1", "Earring L1"], ["earring_l2", "Earring L2"], ["earring_l3", "Earring L3"],
@@ -26,8 +26,17 @@ const BAG_TYPES := {
 }
 # Saang bag napupunta ang bawat item; ang wala rito ay sa "other".
 const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "Mithril Ore": "gem", "Adamantite Ore": "gem",
-	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Teleport Scroll": "potion"}
+	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Yellow HP Potion": "potion", "Yellow SP Potion": "potion", "Blue HP Potion": "potion", "Blue SP Potion": "potion", "Teleport Scroll": "potion", "Antidote": "potion", "Burn Salve": "potion", "Clarity Tonic": "potion", "Iron Will Draught": "potion", "Purify Elixir": "potion", "Battle Tonic": "potion", "Stone Tonic": "potion", "Regen Potion": "potion", "Shield Potion": "potion", "Focus Tonic": "potion",
+	"Copper Ore": "gem", "Quartz": "gem", "Earth Crystal": "gem", "Amethyst": "gem", "Silver Ore": "gem", "Water Crystal": "gem",
+	"Topaz": "gem", "Gold Ore": "gem", "Fire Crystal": "gem", "Garnet": "gem", "Wind Crystal": "gem", "Ice Crystal": "gem",
+	"Titanium Ore": "gem", "Thunder Crystal": "gem", "Orichalcum Ore": "gem", "Light Crystal": "gem", "Opal": "gem", "Meteorite": "gem",
+	"Dark Crystal": "gem", "Diamond": "gem", "Celestial Stone": "gem", "Void Crystal": "gem", "Star Gem": "gem",
+	"Sardine": "potion", "Tilapia": "potion", "Bangus": "potion", "Catfish": "potion", "Salmon": "potion",
+	"Tuna": "potion", "Swordfish": "potion", "Golden Koi": "potion", "Moonfish": "potion", "Leviathan Fin": "potion",
+	"Rice": "potion", "Corn": "potion", "Tomato": "potion", "Carrot": "potion", "Cabbage": "potion",
+	"Pumpkin": "potion", "Strawberry": "potion", "Golden Apple": "potion", "Moon Herb": "potion", "World Tree Fruit": "potion"}
 const DEFAULT_BAG := 99  # capacity ng panimulang bag
+const OTHER_BAG := 3000  # Raw Material: maraming klase ng drop, herbs, at isda
 const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hindi nagpapatong
 
 
@@ -35,7 +44,7 @@ const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hin
 static func starting_bags() -> Dictionary:
 	var bags := {}
 	for type in BAG_TYPES:
-		var slots: Array = [DEFAULT_BAG]
+		var slots: Array = [OTHER_BAG if type == "other" else DEFAULT_BAG]
 		for i in range(1, BAG_TYPES[type].slots):
 			slots.append(0)
 		bags[type] = slots
@@ -48,6 +57,9 @@ static func card_name(type: String) -> String:
 
 
 static func bag_of(item: String) -> String:
+	# Galing sa Forge: Ingot, Prism, Cut Gem, at Core.
+	if item.begins_with("Cut ") or item.ends_with(" Ingot") or item.ends_with(" Prism") or item.ends_with(" Core"):
+		return "gem"
 	return BAG_OF.get(item, "other")
 
 

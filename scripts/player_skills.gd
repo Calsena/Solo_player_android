@@ -11,7 +11,7 @@ const BOOK := Vector2(120, 34)  # button ng Skill Book sa tabi ng pamagat
 const CELL := 76.0
 const GAP := 8.0
 const SCALE := 0.9  # medyo mas malaki kaysa pet skills
-const TOP := 320.0  # ilalim ng View List at ng pamagat
+const TOP := 332.0  # ilalim ng View List at ng pamagat
 const COLUMNS := 5
 const SLOTS := 10  # bawat tab
 const TABS := 3
@@ -21,6 +21,7 @@ const ON := Color("2f8a4a")
 var battle: Node
 var tab := 0
 var passive := -1  # piniling PASS.SKILL tab; -1 = active skill ang nakikita
+var info: PanelContainer  # window ng napindot na passive; null kung sarado
 
 
 func _ready() -> void:
@@ -78,8 +79,11 @@ func _gui_input(event: InputEvent) -> void:
 			passive = i
 			return
 	for i in SLOTS:
-		if passive >= 0 or not _cell(i).has_point(event.position):
+		if not _cell(i).has_point(event.position):
 			continue
+		if passive >= 0:
+			_show_info(battle.skills.slots.passive[passive * SLOTS + i])
+			return
 		if event.position.y - _cell(i).position.y > CELL - 30:  # ibabang bahagi = AUTO
 			var n := tab * SLOTS + i
 			battle.player_skill_auto[n] = not battle.player_skill_auto[n]
@@ -90,6 +94,49 @@ func _gui_input(event: InputEvent) -> void:
 				battle.controls.skill_pressed = true
 			elif id != "":
 				battle.controls.cast = id
+
+
+# Window na may impormasyon ng passive skill.
+func _show_info(id: String) -> void:
+	if is_instance_valid(info):
+		info.queue_free()
+	info = PanelContainer.new()
+	info.theme = HudStyle.theme()
+	var card := StyleBoxFlat.new()
+	card.bg_color = Color(0.06, 0.08, 0.13, 0.97)
+	card.border_color = Color("d9c08a")
+	card.set_border_width_all(2)
+	card.set_corner_radius_all(16)
+	card.set_content_margin_all(18)
+	info.add_theme_stylebox_override("panel", card)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 360
+	column.add_theme_constant_override("separation", 10)
+	info.add_child(column)
+	var lines := [["EMPTY SLOT", 24, "d9c08a"], ["Equip a passive skill from the Skill Book.", 17, "ffffff"]]
+	if id != "":
+		var data: Dictionary = SkillData.SKILLS[id]
+		lines = [[SkillData.title(id, battle.id), 24, "d9c08a"], [data.desc, 18, "ffffff"],
+			["Passive: always active while equipped. No SP cost.", 15, "9fb0c8"], ["Learned at Lv %d" % data.level, 15, "9fb0c8"]]
+	for line in lines:
+		var label := Label.new()
+		label.text = line[0]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_font_size_override("font_size", line[1])
+		label.add_theme_color_override("font_color", Color(line[2]))
+		column.add_child(label)
+	var close := Button.new()
+	close.text = "Close"
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size.y = 48
+	HudStyle.paint(close, Color("5a6072"))
+	close.pressed.connect(info.queue_free)
+	column.add_child(close)
+	battle.ui.add_child(info)
+	info.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	info.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	info.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 
 func _draw() -> void:
@@ -121,7 +168,7 @@ func _draw() -> void:
 		var cost: int = SkillData.SKILLS[id].get("sp", 0) if id != "" else 0
 		var tint := Color(0, 0, 0, 0.35)
 		if id != "":
-			tint = Color("7a5a9a") if passive >= 0 else Color("3f6fb5") if _wait(id) <= 0 and battle.sp >= cost else Color("5a6072")
+			tint = Color("7a5a9a") if passive >= 0 else Color("3f6fb5") if _wait(id) <= 0 and battle.sp >= cost * (1.0 - battle.bonus("thrift")) else Color("5a6072")
 		_box(_cell(i), tint, 14)
 		var icon_at := at + Vector2(24, 12 if passive >= 0 else 3)
 		draw_texture_rect(HudStyle.icon("skill" if id != "" else "lock"), Rect2(icon_at, Vector2(28, 28)), false, Color(1, 1, 1, 1.0 if id != "" else 0.3))

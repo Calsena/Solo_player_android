@@ -5,6 +5,7 @@
 extends "res://scripts/forge.gd"
 
 const MobDrops := preload("res://scripts/mob_drops.gd")
+const BossDrops := preload("res://scripts/boss_drops.gd")
 const JUNK_PRICE := 10  # gold bawat junk
 
 const TABS_HERE := ["Player Market", "Sell Junk"]
@@ -41,6 +42,9 @@ func _owned_junk() -> Array:
 		for item: String in MobDrops.JUNK[mob]:
 			if battle.loot.get(item, 0) > 0:
 				found.append(item)
+	for item: String in battle.loot:  # junk ng boss
+		if battle.loot[item] > 0 and BossDrops.JUNK.any(func(end): return item.ends_with(" " + end)):
+			found.append(item)
 	return found
 
 

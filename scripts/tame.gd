@@ -57,6 +57,12 @@ func _place(node: Control, width: float, up: float, height: float) -> void:
 	node.offset_bottom = -up + height
 
 
+# Mas maraming skill, mas mahirap i-tame.
+func chance() -> float:
+	var count := Mob.MobSkills.count(found.get("skills", {}))
+	return (CHANCE + battle.bonus("tamer")) * (1.0 - Mob.MobSkills.TAME_PENALTY * count)
+
+
 # Tinatawag ng battle pagkamatay ng mob.
 func offer(mob: Node) -> void:
 	if busy or battle.hero.position.distance_to(mob.position) > REACH:  # pinatay ng pet sa malayo
@@ -64,7 +70,8 @@ func offer(mob: Node) -> void:
 	# Buong kopya ng napatay: stats at level.
 	var strength: float = mob.data.mult * WorldData.place(battle.world, battle.continent).power
 	found = mob.data.duplicate()
-	found.merge({"level": mob.get_meta("level"), "hp": mob.max_hp, "atk": mob.atk, "pdef": mob.pdef, "mdef": mob.mdef, "magic": Mob.is_magic(mob.data), "guard": 0.0 if mob.data.has("pdef") else 0.8 * strength}, true)
+	found.merge(mob.get_meta("base"), true)
+	found.merge({"level": mob.get_meta("level"), "magic": Mob.is_magic(mob.data), "guard": 0.0 if mob.data.has("pdef") else 0.8 * strength, "skills": mob.skills.duplicate(true)}, true)
 	spot = Vector3(mob.position.x, 0, mob.position.z)
 	left = OFFER_TIME
 	offered = true
@@ -165,7 +172,7 @@ func _ritual() -> void:
 		rise.tween_property(ghost, "position:y", ghost.position.y + 0.25, 1.4)
 		await _wait(1.6)
 
-	if randf() < CHANCE:
+	if randf() < chance():
 		subtitle.text = "You tamed %s!" % found.name
 		_glow(stone, GLOW_OK, false)
 		await _transform(ghost)

@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 		if gap > battle.view_radius:
 			continue
 		_add(found, mob.get_meta("title"), mob.get_meta("sprite"), mob.get_meta("tint"), gap, "MOBS")
-	for boss in battle.bosses.list:  # kasama ang boss na hindi pa lumalabas ang katawan
+	for boss in [] if battle.indoors else battle.bosses.list:  # kasama ang boss na hindi pa lumalabas ang katawan
 		var gap: float = boss.pos.distance_to(battle.hero.position)
 		if gap <= battle.view_radius and battle.bosses.alive(boss):
 			_add(found, battle.bosses.title_of(boss.tier), null, battle.bosses.TIERS[boss.tier].color, gap, "BOSSES")
@@ -98,9 +98,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-# Kastilyo, graveyard, at mga loot na nakahulog. Wala pang NPC sa laro.
+# Vendor sa loob ng castle, kastilyo, graveyard, at mga loot na nakahulog.
 func _add_places(found: Dictionary) -> void:
 	var here := Vector2(battle.hero.position.x, battle.hero.position.z)
+	if battle.indoors:
+		for vendor: Dictionary in battle.hall.VENDORS:
+			_add(found, vendor.name, null, Color(vendor.color), battle.hero.position.distance_to(vendor.at), "NPC")
 	if battle.castle.has_area():
 		var gap := here.distance_to(here.clamp(battle.castle.position, battle.castle.end))
 		if gap <= battle.view_radius:

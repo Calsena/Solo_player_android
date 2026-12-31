@@ -29,28 +29,31 @@ const TIERS := [
 	# "rares" = sariling tsansa bawat uri. Itsura at pangalan ayon sa ELEMENTS.
 	{"title": "Elemental Boss", "prefix": "", "haste": 1.05, "source": 8, "level": 65, "hp": 150.0, "atk": 3.5, "exp": 80.0, "gold": 200.0,
 		"size": 4.5, "aggro": 30.0, "deaggro": 30.0, "speed": 3.2, "materials": 10, "color": Color("c58bff"),
-		"rares": {"Elemental": 0.002, "Title": 0.005, "Aura": 0.005, "Gear": 0.02}},
-	# "tame" = tsansang mapaamo ang boss mismo bilang pet. Gear: siguradong drop.
+		"rares": {"Elemental": 0.0001, "Title": 0.005, "Music": 0.002, "Aura": 0.005, "Gear": 0.02}},
+	# Boss pet: lahat ng boss, tingnan ang boss_drops.gd. Gear: siguradong drop.
 	{"title": "Pet Boss", "prefix": "Alpha", "haste": 0.8, "source": 5, "level": 65, "hp": 60.0, "atk": 2.5, "exp": 30.0, "gold": 80.0,
 		"size": 2.8, "aggro": 25.0, "deaggro": 25.0, "speed": 3.0, "materials": 6, "color": Color("ff7ae0"),
-		"rares": {"Gear": 1.0, "Tattoo": 0.002, "Title": 0.002}, "tame": 0.001},
+		"rares": {"Gear": 1.0, "Tattoo": 0.0001, "Title": 0.002, "Music": 0.002}},
 ]
 const ELEMENTAL := 3  # index sa TIERS
 # Kanya-kanyang rehiyon ang 5 boss (bahagi ng kalahati ng mapa), umiikot bawat kontinente.
 const HOMES := [Vector2(-0.65, -0.62), Vector2(0.65, -0.62), Vector2(-0.65, 0.62), Vector2(0.65, 0.62), Vector2(0.0, 0.7)]
 const SPREAD := 0.22  # layo ng gala mula sa gitna ng rehiyon
-# Salit-salit bawat kontinente: [pangalan, kulay, slot ng napaamong elemental]
+# Salit-salit bawat kontinente: [pangalan, kulay]
 const ELEMENTS := [
-	["Earth", Color("a0783c"), "elemental_1"], ["Water", Color("3f8fe0"), "elemental_2"],
-	["Fire", Color("f2552a"), "elemental_3"], ["Wind", Color("a8f0d0"), "elemental_4"],
+	["Earth", Color("a0783c")], ["Water", Color("3f8fe0")],
+	["Fire", Color("f2552a")], ["Wind", Color("a8f0d0")],
 ]
 # Rare na gamit: uri -> mga slot na puwedeng lumabas.
+const Gear := preload("res://scripts/gear.gd")
+const BossDrops := preload("res://scripts/boss_drops.gd")
+const RareData := preload("res://scripts/rare_data.gd")
 const RARES := {
 	"Earring": ["earring_r1", "earring_r2", "earring_r3", "earring_l1", "earring_l2", "earring_l3"],
 	"Ring": ["ring_r1", "ring_r2", "ring_r3", "ring_r4", "ring_r5", "ring_l1", "ring_l2", "ring_l3", "ring_l4", "ring_l5"],
 	"Gear": ["crown", "helmet", "facemask", "cape", "breastplate", "gloves", "belt", "shorts", "leggings", "shoes"],
 	"Tattoo": ["tattoo_head", "tattoo_r", "tattoo_l"],
-	"Pet": ["pet"], "Aura": ["aura"], "Title": ["title"],
+	"Guardian": ["guardian"], "Aura": ["aura"], "Title": ["title"], "Music": ["music"],
 }
 
 var battle: Node
@@ -214,6 +217,7 @@ func _show(boss: Dictionary) -> void:
 	var unit := Boss.new()
 	unit.data = info
 	unit.goal = boss.goal
+	unit.skills = unit.MobSkills.boss(boss.tier, element()[0])
 	unit.spawn(battle, boss.pos, level, 1.0)
 	unit.set_meta("tier", boss.tier)
 	# Sa loob na node ang laki para hindi mabura ng flinch.
@@ -237,6 +241,7 @@ func defeated(unit: Node) -> void:
 func fill_drop(drop: Node, unit: Node) -> void:
 	var tier: Dictionary = TIERS[unit.get_meta("tier")]
 	drop.items = Loot.roll_materials(tier.materials)
+	BossDrops.add(drop, unit.data.name)
 	var rares := []
 	var place := WorldData.continent_name(battle.continent)
 	var chances: Dictionary = tier.get("rares", {})
@@ -244,16 +249,22 @@ func fill_drop(drop: Node, unit: Node) -> void:
 		if randf() >= chances.get(kind, tier.get("rare", 0.0)):
 			continue
 		if kind == "Elemental":
-			rares.append({"slot": element()[2], "name": "Tamed %s Elemental" % element()[0]})
+			rares.append({"slot": "elemental", "name": "%s Elemental" % element()[0]})
+		elif kind == "Title":
+			rares.append({"slot": "title", "name": RareData.random_title()})
 		else:
 			rares.append({"slot": RARES[kind].pick_random(), "name": "%s %s" % [place, kind]})
 	drop.set_meta("rares", rares)
-	if randf() < tier.get("tame", 0.0):
-		drop.set_meta("tame", tamed_form(unit))
+	if randf() < Gear.DROP_CHANCE[unit.get_meta("tier")]:
+		drop.set_meta("gear", Gear.random_drop(battle.id))
+	var beast := BossDrops.pet_roll(tamed_form(unit))
+	if not beast.is_empty():
+		drop.set_meta("tame", beast)
 
 
 # Kopya ng stats ng boss, gaya ng ginagawa ng tame.gd.
 func tamed_form(unit: Node) -> Dictionary:
 	var form: Dictionary = unit.data.duplicate()
-	form.merge({"level": unit.get_meta("level"), "hp": unit.max_hp, "atk": unit.atk, "pdef": unit.pdef, "mdef": unit.mdef, "guard": 0.0}, true)
+	form.merge(unit.get_meta("base"), true)
+	form.merge({"level": unit.get_meta("level"), "guard": 0.0, "skills": unit.skills.duplicate(true)}, true)
 	return form

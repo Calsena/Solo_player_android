@@ -94,6 +94,11 @@ static func sites(half: Vector2, castle: Rect2, grave: Vector3, continent: int, 
 	return found
 
 
+# Tier na karaniwan sa kontinente: kapareho ng tier ng gear na kaya ng level doon (50 level bawat tier).
+static func continent_tier(continent: int) -> int:
+	return clampi((continent * 500 / 33 + 1) / 50, 0, TIERS.size() - 1)
+
+
 # Mining Level na kailangan: tier 1 = Lv 1, tier 2 = Lv 10, ... tier 10 = Lv 90.
 static func need_level(tier: int) -> int:
 	return maxi(tier * 10, 1)

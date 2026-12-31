@@ -11,6 +11,8 @@ const ItemData := preload("res://scripts/item_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Stamina := preload("res://scripts/stamina.gd")
 const FishData := preload("res://scripts/fish_data.gd")
+const HerbData := preload("res://scripts/herb_data.gd")
+const CropData := preload("res://scripts/crop_data.gd")
 
 const SHOW := 32.0  # metro: hanggang dito lang ginagawa ang mga node
 const BUILD_STEP := 8  # node na ginagawa bawat refresh (iwas hitch)
@@ -21,6 +23,7 @@ var stamina := Stamina.new()
 var levels := {}  # job -> level
 var xps := {}  # job -> xp
 var used := {}  # key ng node -> oras (unix) kung kailan babalik
+var grown := {}  # key ng taniman -> ilang beses nang naani (para mag-iba ang tubo)
 var nodes := {}  # key -> {"node", "tier", "kind", "stand"}
 var npcs := {}  # job -> {"node", "at"}
 var goal := ""  # key ng node na pupuntahan o ginagawa; "" = wala
@@ -46,6 +49,7 @@ func load_state() -> void:
 		levels[key] = battle.save.get_value(battle.id, prefix + "_level", 1)
 		xps[key] = battle.save.get_value(battle.id, prefix + "_xp", 0)
 	used = battle.save.get_value("mine", "used", {}).duplicate()
+	grown = battle.save.get_value("mine", "grown", {}).duplicate()
 	var now := _now()
 	for key in used.keys():
 		if used[key] <= now:
@@ -59,6 +63,7 @@ func store(save: ConfigFile) -> void:
 		save.set_value(battle.id, prefix + "_level", levels[key])
 		save.set_value(battle.id, prefix + "_xp", xps[key])
 	save.set_value("mine", "used", used)
+	save.set_value("mine", "grown", grown)
 
 
 # Iisang Stamina para sa 3 job; ang pinakamataas na job level ang batayan.
@@ -235,6 +240,10 @@ func _finish(spot: Dictionary) -> void:
 	var item: String = MineData.TIERS[tier][kind + 1][0]
 	if kind == MineData.FISH and randf() >= FishData.MAIN_CHANCE:
 		item = FishData.FISH[tier].pick_random()
+	elif goal.contains("_Herb Garden_"):
+		item = HerbData.HERBS[tier].pick_random()
+	elif kind == MineData.CROP:
+		item = spot.crop
 	var at: Vector3 = battle.hero.position
 	var count := randi_range(MineData.COUNT[kind][0], MineData.COUNT[kind][1])
 	if kind == MineData.CROP:
@@ -266,6 +275,10 @@ func _finish(spot: Dictionary) -> void:
 		if kind == MineData.CROP and has_skill(job, 0):  # Green Thumb
 			regrow /= 2
 		used[goal] = _now() + regrow
+		if spot.get("crop", "") != "":  # iba na ang susunod na tutubo
+			grown[goal] = grown.get(goal, 0) + 1
+			while _crop(goal, spot.tier) == spot.crop:
+				grown[goal] += 1
 		spot.node.queue_free()
 		nodes.erase(goal)
 		cancel()
@@ -300,7 +313,8 @@ func has_skill(job: String, n: int) -> bool:
 
 func _catch_tier() -> int:
 	var open := 1
-	while open < MineData.TIERS.size() and MineData.need_level(open) <= levels.fisher:
+	var most := mini(MineData.continent_tier(battle.continent) + 2, MineData.TIERS.size())
+	while open < most and MineData.need_level(open) <= levels.fisher:
 		open += 1
 	var total := 0
 	for i in open:
@@ -412,14 +426,15 @@ func _refresh_nodes() -> void:
 			var way := Vector3(cos(turn), 0, sin(turn))
 			var at: Vector3 = site.at + way * spread
 			var stand: Vector3 = site.at + way * (MineData.POND + 1.0) if pond else at
-			# ang unang mga node ay laging mababang tier, para may magawa ang baguhan
-			var tier := 0 if n < 3 else 1 if n < 5 else _tier(rng)
+			var tier := _tier(rng, n)
 			if center.distance_to(at) > SHOW or not _free_ground(at):
 				continue
 			keep[key] = true
 			if not nodes.has(key) and built < BUILD_STEP:
 				built += 1
-				nodes[key] = _build(at, tier, site.kind)
+				var herbs: bool = site.name == "Herb Garden"
+				var crop := _crop(key, tier) if site.kind == MineData.CROP and not herbs else ""
+				nodes[key] = _build(at, tier, site.kind, herbs, crop)
 				nodes[key].stand = stand
 	for key in nodes.keys():
 		if not keep.has(key) and key != goal:
@@ -465,16 +480,30 @@ func _sign(site: Dictionary, shown: bool) -> void:
 		npcs[site.job] = {"node": npc, "at": site.npc}
 
 
-func _tier(rng: RandomNumberGenerator) -> int:
-	var total := 0
-	for weight in MineData.WEIGHTS:
-		total += weight
-	var pick := rng.randi_range(1, total)
-	for tier in MineData.WEIGHTS.size():
-		pick -= MineData.WEIGHTS[tier]
-		if pick <= 0:
-			return tier
-	return 0
+# Ang tumutubo sa taniman: nakadepende sa puwesto at sa bilang ng naani na. Hati-hati ang
+# 49 na pananim ng tier sa mga kontinenteng may ganoong tier.
+func _crop(key: String, tier: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s_%d" % [key, grown.get(key, 0)])
+	if rng.randf() < CropData.MAIN_CHANCE:
+		return MineData.TIERS[tier][MineData.CROP + 1][0]
+	var homes := range(33).filter(func(c): return MineData.continent_tier(c) == tier)
+	var part: int = homes.find(battle.continent)
+	if part < 0:
+		part = int(battle.continent) % homes.size()
+	var pool: Array = CropData.CROPS[tier]
+	var mine := range(part, pool.size(), homes.size())
+	return pool[mine[rng.randi_range(0, mine.size() - 1)]]
+
+
+# Unang 3 node: isang tier pababa (para sa baguhan); sunod na 2: tier ng kontinente; ang iba ay 25% mas mababa, 15% mas mataas.
+func _tier(rng: RandomNumberGenerator, n: int) -> int:
+	var base := MineData.continent_tier(battle.continent)
+	var step := -1 if n < 3 else 0
+	if n >= 5:
+		var roll := rng.randf()
+		step = -1 if roll < 0.25 else (1 if roll > 0.85 else 0)
+	return clampi(base + step, 0, MineData.TIERS.size() - 1)
 
 
 # Hindi sa labas ng mapa, daan, kastilyo, o graveyard.
@@ -488,7 +517,7 @@ func _free_ground(at: Vector3) -> bool:
 
 
 # Basic shapes muna: bato na may tipak ng ore, kumpol ng kristal, o ugat ng gem.
-func _build(at: Vector3, tier: int, kind: int) -> Dictionary:
+func _build(at: Vector3, tier: int, kind: int, herbs := false, crop := "") -> Dictionary:
 	if kind == MineData.FISH:
 		tier = 0
 	var key := "%d_%d" % [kind, tier]
@@ -503,10 +532,10 @@ func _build(at: Vector3, tier: int, kind: int) -> Dictionary:
 		var need := MineData.need_level(tier)
 		var owner_job: String = MineData.JOB_OF[kind]
 		var open: bool = levels[owner_job] >= need
-		var text := "%s%s" % [info[0], "" if open else "\n%s Lv %d" % [MineData.JOBS[owner_job].verb, need]]
+		var text := "%s%s" % ["Herbs (%s)" % MineData.TIERS[tier][0] if herbs else (crop if crop else info[0]), "" if open else "\n%s Lv %d" % [MineData.JOBS[owner_job].verb, need]]
 		var label := _text(root, text, 40, color if open else Color("8a8f9c"))
 		label.position = Vector3(0, 1.45, 0)
-	return {"node": root, "tier": tier, "kind": kind, "stand": at}
+	return {"node": root, "tier": tier, "kind": kind, "stand": at, "crop": crop}
 
 
 func _shape(tier: int, kind: int) -> Node3D:

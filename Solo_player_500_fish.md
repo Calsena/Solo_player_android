@@ -1,533 +1,533 @@
-# Solo Player: 500 fish
+# Solo Player: 500 isda at PNG prompts
 
-Mas bihira ang mas mataas na tier. Ang unang isda ng bawat tier ang pinakamadalas mahuli.
+I-generate sa Gemini at i-save sa `assets/items/` gamit ang filename sa unahan.
 
 ## Common
 
-1. Sardine
-2. Anchovy
-3. Herring
-4. Mackerel
-5. Smelt
-6. Sprat
-7. Capelin
-8. Minnow
-9. Dace
-10. Chub
-11. Roach
-12. Rudd
-13. Bream
-14. Carp
-15. Crucian Carp
-16. Goby
-17. Gudgeon
-18. Bitterling
-19. Loach
-20. Stickleback
-21. Shiner
-22. Fathead Minnow
-23. Creek Chub
-24. Bluegill
-25. Pumpkinseed
-26. Sunfish
-27. Rock Bass
-28. Yellow Perch
-29. White Perch
-30. Ruffe
-31. Bleak
-32. Ide
-33. Tench
-34. Barb
-35. Danio
-36. Guppy
-37. Molly
-38. Platy
-39. Swordtail
-40. Killifish
-41. Mosquitofish
-42. Pupfish
-43. Silverside
-44. Sand Smelt
-45. Mullet
-46. Ponyfish
-47. Silver Biddy
-48. Gizzard Shad
-49. Alewife
-50. Menhaden
+- **sardine.png**: Game inventory icon of "Sardine", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **anchovy.png**: Game inventory icon of "Anchovy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **herring.png**: Game inventory icon of "Herring", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **mackerel.png**: Game inventory icon of "Mackerel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **smelt.png**: Game inventory icon of "Smelt", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **sprat.png**: Game inventory icon of "Sprat", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **capelin.png**: Game inventory icon of "Capelin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **minnow.png**: Game inventory icon of "Minnow", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **dace.png**: Game inventory icon of "Dace", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **chub.png**: Game inventory icon of "Chub", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **roach.png**: Game inventory icon of "Roach", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **rudd.png**: Game inventory icon of "Rudd", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **bream.png**: Game inventory icon of "Bream", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **carp.png**: Game inventory icon of "Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **crucian_carp.png**: Game inventory icon of "Crucian Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **goby.png**: Game inventory icon of "Goby", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **gudgeon.png**: Game inventory icon of "Gudgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **bitterling.png**: Game inventory icon of "Bitterling", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **loach.png**: Game inventory icon of "Loach", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **stickleback.png**: Game inventory icon of "Stickleback", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **shiner.png**: Game inventory icon of "Shiner", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **fathead_minnow.png**: Game inventory icon of "Fathead Minnow", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **creek_chub.png**: Game inventory icon of "Creek Chub", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **bluegill.png**: Game inventory icon of "Bluegill", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **pumpkinseed.png**: Game inventory icon of "Pumpkinseed", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **sunfish.png**: Game inventory icon of "Sunfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **rock_bass.png**: Game inventory icon of "Rock Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **yellow_perch.png**: Game inventory icon of "Yellow Perch", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **white_perch.png**: Game inventory icon of "White Perch", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **ruffe.png**: Game inventory icon of "Ruffe", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **bleak.png**: Game inventory icon of "Bleak", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **ide.png**: Game inventory icon of "Ide", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **tench.png**: Game inventory icon of "Tench", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **barb.png**: Game inventory icon of "Barb", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **danio.png**: Game inventory icon of "Danio", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **guppy.png**: Game inventory icon of "Guppy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **molly.png**: Game inventory icon of "Molly", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **platy.png**: Game inventory icon of "Platy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **swordtail.png**: Game inventory icon of "Swordtail", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **killifish.png**: Game inventory icon of "Killifish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **mosquitofish.png**: Game inventory icon of "Mosquitofish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **pupfish.png**: Game inventory icon of "Pupfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **silverside.png**: Game inventory icon of "Silverside", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **sand_smelt.png**: Game inventory icon of "Sand Smelt", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **mullet.png**: Game inventory icon of "Mullet", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **ponyfish.png**: Game inventory icon of "Ponyfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **silver_biddy.png**: Game inventory icon of "Silver Biddy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **gizzard_shad.png**: Game inventory icon of "Gizzard Shad", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **alewife.png**: Game inventory icon of "Alewife", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
+- **menhaden.png**: Game inventory icon of "Menhaden", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #b8c8d8.
 
 ## Uncommon
 
-51. Tilapia
-52. Pilchard
-53. Shad
-54. Whiting
-55. Haddock
-56. Pollock
-57. Cod
-58. Hake
-59. Ling
-60. Flounder
-61. Sole
-62. Plaice
-63. Dab
-64. Sculpin
-65. Blenny
-66. Gurnard
-67. Scad
-68. Jack Mackerel
-69. Horse Mackerel
-70. Round Scad
-71. Yellowtail Scad
-72. Threadfin Bream
-73. Whiptail
-74. Lizardfish
-75. Goatfish
-76. Red Mullet
-77. Croaker
-78. Drum
-79. Weakfish
-80. Spot
-81. Pinfish
-82. Porgy
-83. Scup
-84. Grunt
-85. Sweetlips
-86. Rabbitfish
-87. Surgeonfish
-88. Parrotfish
-89. Wrasse
-90. Damselfish
-91. Cardinalfish
-92. Squirrelfish
-93. Soldierfish
-94. Sillago
-95. Flathead
-96. Gourami
-97. Snakehead
-98. Climbing Perch
-99. Bullhead
-100. Sucker
+- **tilapia.png**: Game inventory icon of "Tilapia", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **pilchard.png**: Game inventory icon of "Pilchard", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **shad.png**: Game inventory icon of "Shad", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **whiting.png**: Game inventory icon of "Whiting", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **haddock.png**: Game inventory icon of "Haddock", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **pollock.png**: Game inventory icon of "Pollock", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **cod.png**: Game inventory icon of "Cod", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **hake.png**: Game inventory icon of "Hake", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **ling.png**: Game inventory icon of "Ling", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **flounder.png**: Game inventory icon of "Flounder", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **sole.png**: Game inventory icon of "Sole", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **plaice.png**: Game inventory icon of "Plaice", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **dab.png**: Game inventory icon of "Dab", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **sculpin.png**: Game inventory icon of "Sculpin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **blenny.png**: Game inventory icon of "Blenny", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **gurnard.png**: Game inventory icon of "Gurnard", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **scad.png**: Game inventory icon of "Scad", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **jack_mackerel.png**: Game inventory icon of "Jack Mackerel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **horse_mackerel.png**: Game inventory icon of "Horse Mackerel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **round_scad.png**: Game inventory icon of "Round Scad", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **yellowtail_scad.png**: Game inventory icon of "Yellowtail Scad", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **threadfin_bream.png**: Game inventory icon of "Threadfin Bream", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **whiptail.png**: Game inventory icon of "Whiptail", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **lizardfish.png**: Game inventory icon of "Lizardfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **goatfish.png**: Game inventory icon of "Goatfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **red_mullet.png**: Game inventory icon of "Red Mullet", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **croaker.png**: Game inventory icon of "Croaker", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **drum.png**: Game inventory icon of "Drum", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **weakfish.png**: Game inventory icon of "Weakfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **spot.png**: Game inventory icon of "Spot", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **pinfish.png**: Game inventory icon of "Pinfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **porgy.png**: Game inventory icon of "Porgy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **scup.png**: Game inventory icon of "Scup", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **grunt.png**: Game inventory icon of "Grunt", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **sweetlips.png**: Game inventory icon of "Sweetlips", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **rabbitfish.png**: Game inventory icon of "Rabbitfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **surgeonfish.png**: Game inventory icon of "Surgeonfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **parrotfish.png**: Game inventory icon of "Parrotfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **wrasse.png**: Game inventory icon of "Wrasse", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **damselfish.png**: Game inventory icon of "Damselfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **cardinalfish.png**: Game inventory icon of "Cardinalfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **squirrelfish.png**: Game inventory icon of "Squirrelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **soldierfish.png**: Game inventory icon of "Soldierfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **sillago.png**: Game inventory icon of "Sillago", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **flathead.png**: Game inventory icon of "Flathead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **gourami.png**: Game inventory icon of "Gourami", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **snakehead.png**: Game inventory icon of "Snakehead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **climbing_perch.png**: Game inventory icon of "Climbing Perch", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **bullhead.png**: Game inventory icon of "Bullhead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
+- **sucker.png**: Game inventory icon of "Sucker", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: natural true-to-life colors and simple shape, accent color #8fa8a0.
 
 ## Rare
 
-101. Bangus
-102. Trout
-103. Brown Trout
-104. Rainbow Trout
-105. Brook Trout
-106. Grayling
-107. Whitefish
-108. Cisco
-109. Char
-110. Largemouth Bass
-111. Smallmouth Bass
-112. Spotted Bass
-113. White Bass
-114. Striped Bass
-115. Crappie
-116. Walleye
-117. Sauger
-118. Zander
-119. European Perch
-120. Northern Pike
-121. Pickerel
-122. Burbot
-123. Freshwater Drum
-124. Buffalo Fish
-125. Redhorse
-126. Grass Carp
-127. Silver Carp
-128. Bighead Carp
-129. Mud Carp
-130. Rohu
-131. Catla
-132. Mrigal
-133. Pacu
-134. Silver Dollar
-135. Oscar
-136. Peacock Cichlid
-137. Jaguar Cichlid
-138. Flowerhorn
-139. Jewel Cichlid
-140. Angelfish
-141. Discus
-142. Betta
-143. Neon Tetra
-144. Cardinal Tetra
-145. Hatchetfish
-146. Pencilfish
-147. Rasbora
-148. Corydoras
-149. Plecostomus
-150. Goldfish
+- **bangus.png**: Game inventory icon of "Bangus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **trout.png**: Game inventory icon of "Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **brown_trout.png**: Game inventory icon of "Brown Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **rainbow_trout.png**: Game inventory icon of "Rainbow Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **brook_trout.png**: Game inventory icon of "Brook Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **grayling.png**: Game inventory icon of "Grayling", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **whitefish.png**: Game inventory icon of "Whitefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **cisco.png**: Game inventory icon of "Cisco", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **char.png**: Game inventory icon of "Char", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **largemouth_bass.png**: Game inventory icon of "Largemouth Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **smallmouth_bass.png**: Game inventory icon of "Smallmouth Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **spotted_bass.png**: Game inventory icon of "Spotted Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **white_bass.png**: Game inventory icon of "White Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **striped_bass.png**: Game inventory icon of "Striped Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **crappie.png**: Game inventory icon of "Crappie", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **walleye.png**: Game inventory icon of "Walleye", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **sauger.png**: Game inventory icon of "Sauger", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **zander.png**: Game inventory icon of "Zander", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **european_perch.png**: Game inventory icon of "European Perch", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **northern_pike.png**: Game inventory icon of "Northern Pike", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **pickerel.png**: Game inventory icon of "Pickerel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **burbot.png**: Game inventory icon of "Burbot", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **freshwater_drum.png**: Game inventory icon of "Freshwater Drum", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **buffalo_fish.png**: Game inventory icon of "Buffalo Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **redhorse.png**: Game inventory icon of "Redhorse", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **grass_carp.png**: Game inventory icon of "Grass Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **silver_carp.png**: Game inventory icon of "Silver Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **bighead_carp.png**: Game inventory icon of "Bighead Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **mud_carp.png**: Game inventory icon of "Mud Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **rohu.png**: Game inventory icon of "Rohu", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **catla.png**: Game inventory icon of "Catla", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **mrigal.png**: Game inventory icon of "Mrigal", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **pacu.png**: Game inventory icon of "Pacu", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **silver_dollar.png**: Game inventory icon of "Silver Dollar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **oscar.png**: Game inventory icon of "Oscar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **peacock_cichlid.png**: Game inventory icon of "Peacock Cichlid", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **jaguar_cichlid.png**: Game inventory icon of "Jaguar Cichlid", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **flowerhorn.png**: Game inventory icon of "Flowerhorn", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **jewel_cichlid.png**: Game inventory icon of "Jewel Cichlid", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **angelfish.png**: Game inventory icon of "Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **discus.png**: Game inventory icon of "Discus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **betta.png**: Game inventory icon of "Betta", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **neon_tetra.png**: Game inventory icon of "Neon Tetra", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **cardinal_tetra.png**: Game inventory icon of "Cardinal Tetra", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **hatchetfish.png**: Game inventory icon of "Hatchetfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **pencilfish.png**: Game inventory icon of "Pencilfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **rasbora.png**: Game inventory icon of "Rasbora", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **corydoras.png**: Game inventory icon of "Corydoras", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **plecostomus.png**: Game inventory icon of "Plecostomus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
+- **goldfish.png**: Game inventory icon of "Goldfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: rich true-to-life colors with a slight shine, accent color #d0e0f0.
 
 ## Epic
 
-151. Catfish
-152. Channel Catfish
-153. Blue Catfish
-154. Flathead Catfish
-155. Walking Catfish
-156. Glass Catfish
-157. Electric Catfish
-158. Basa
-159. Pangasius
-160. Eel
-161. Conger Eel
-162. Moray Eel
-163. Swamp Eel
-164. Spiny Eel
-165. Garfish
-166. Needlefish
-167. Halfbeak
-168. Flying Fish
-169. Barracuda
-170. Threadfin
-171. Snook
-172. Barramundi
-173. Grouper
-174. Coral Trout
-175. Red Snapper
-176. Mangrove Snapper
-177. Yellowtail Snapper
-178. Emperor Fish
-179. Fusilier
-180. Trevally
-181. Giant Trevally
-182. Pompano
-183. Permit
-184. Amberjack
-185. Yellowtail
-186. Rainbow Runner
-187. Queenfish
-188. Leatherjacket
-189. Triggerfish
-190. Filefish
-191. Boxfish
-192. Cowfish
-193. Pufferfish
-194. Porcupinefish
-195. Lionfish
-196. Scorpionfish
-197. Stonefish
-198. Frogfish
-199. Batfish
-200. Spadefish
+- **catfish.png**: Game inventory icon of "Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **channel_catfish.png**: Game inventory icon of "Channel Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **blue_catfish.png**: Game inventory icon of "Blue Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **flathead_catfish.png**: Game inventory icon of "Flathead Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **walking_catfish.png**: Game inventory icon of "Walking Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **glass_catfish.png**: Game inventory icon of "Glass Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **electric_catfish.png**: Game inventory icon of "Electric Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **basa.png**: Game inventory icon of "Basa", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **pangasius.png**: Game inventory icon of "Pangasius", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **eel.png**: Game inventory icon of "Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **conger_eel.png**: Game inventory icon of "Conger Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **moray_eel.png**: Game inventory icon of "Moray Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **swamp_eel.png**: Game inventory icon of "Swamp Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **spiny_eel.png**: Game inventory icon of "Spiny Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **garfish.png**: Game inventory icon of "Garfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **needlefish.png**: Game inventory icon of "Needlefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **halfbeak.png**: Game inventory icon of "Halfbeak", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **flying_fish.png**: Game inventory icon of "Flying Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **barracuda.png**: Game inventory icon of "Barracuda", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **threadfin.png**: Game inventory icon of "Threadfin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **snook.png**: Game inventory icon of "Snook", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **barramundi.png**: Game inventory icon of "Barramundi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **grouper.png**: Game inventory icon of "Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **coral_trout.png**: Game inventory icon of "Coral Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **red_snapper.png**: Game inventory icon of "Red Snapper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **mangrove_snapper.png**: Game inventory icon of "Mangrove Snapper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **yellowtail_snapper.png**: Game inventory icon of "Yellowtail Snapper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **emperor_fish.png**: Game inventory icon of "Emperor Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **fusilier.png**: Game inventory icon of "Fusilier", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **trevally.png**: Game inventory icon of "Trevally", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **giant_trevally.png**: Game inventory icon of "Giant Trevally", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **pompano.png**: Game inventory icon of "Pompano", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **permit.png**: Game inventory icon of "Permit", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **amberjack.png**: Game inventory icon of "Amberjack", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **yellowtail.png**: Game inventory icon of "Yellowtail", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **rainbow_runner.png**: Game inventory icon of "Rainbow Runner", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **queenfish.png**: Game inventory icon of "Queenfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **leatherjacket.png**: Game inventory icon of "Leatherjacket", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **triggerfish.png**: Game inventory icon of "Triggerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **filefish.png**: Game inventory icon of "Filefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **boxfish.png**: Game inventory icon of "Boxfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **cowfish.png**: Game inventory icon of "Cowfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **pufferfish.png**: Game inventory icon of "Pufferfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **porcupinefish.png**: Game inventory icon of "Porcupinefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **lionfish.png**: Game inventory icon of "Lionfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **scorpionfish.png**: Game inventory icon of "Scorpionfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **stonefish.png**: Game inventory icon of "Stonefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **frogfish.png**: Game inventory icon of "Frogfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **batfish.png**: Game inventory icon of "Batfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
+- **spadefish.png**: Game inventory icon of "Spadefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: vivid colors with a glossy sheen, accent color #8a7a6a.
 
 ## Legendary
 
-201. Salmon
-202. Coho Salmon
-203. Chinook Salmon
-204. Sockeye Salmon
-205. Pink Salmon
-206. Chum Salmon
-207. Atlantic Salmon
-208. Masu Salmon
-209. Steelhead
-210. Sea Trout
-211. Arctic Char
-212. Lake Trout
-213. Golden Trout
-214. Taimen
-215. Huchen
-216. Lenok
-217. Muskellunge
-218. Tiger Muskie
-219. Alligator Gar
-220. Longnose Gar
-221. Spotted Gar
-222. Bowfin
-223. Paddlefish
-224. Sturgeon
-225. Lake Sturgeon
-226. Sterlet
-227. Lamprey
-228. Tarpon
-229. Bonefish
-230. Ladyfish
-231. Milkfish Queen
-232. Cobia
-233. Wahoo
-234. Mahi Mahi
-235. Kingfish
-236. Spanish Mackerel
-237. Cero
-238. Bonito
-239. Little Tunny
-240. Skipjack
-241. Sea Bass
-242. Black Sea Bass
-243. Lingcod
-244. Cabezon
-245. Rockfish
-246. Ocean Perch
-247. Monkfish
-248. Turbot
-249. Halibut
-250. John Dory
+- **salmon.png**: Game inventory icon of "Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **coho_salmon.png**: Game inventory icon of "Coho Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **chinook_salmon.png**: Game inventory icon of "Chinook Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **sockeye_salmon.png**: Game inventory icon of "Sockeye Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **pink_salmon.png**: Game inventory icon of "Pink Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **chum_salmon.png**: Game inventory icon of "Chum Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **atlantic_salmon.png**: Game inventory icon of "Atlantic Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **masu_salmon.png**: Game inventory icon of "Masu Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **steelhead.png**: Game inventory icon of "Steelhead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **sea_trout.png**: Game inventory icon of "Sea Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **arctic_char.png**: Game inventory icon of "Arctic Char", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **lake_trout.png**: Game inventory icon of "Lake Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **golden_trout.png**: Game inventory icon of "Golden Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **taimen.png**: Game inventory icon of "Taimen", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **huchen.png**: Game inventory icon of "Huchen", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **lenok.png**: Game inventory icon of "Lenok", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **muskellunge.png**: Game inventory icon of "Muskellunge", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **tiger_muskie.png**: Game inventory icon of "Tiger Muskie", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **alligator_gar.png**: Game inventory icon of "Alligator Gar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **longnose_gar.png**: Game inventory icon of "Longnose Gar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **spotted_gar.png**: Game inventory icon of "Spotted Gar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **bowfin.png**: Game inventory icon of "Bowfin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **paddlefish.png**: Game inventory icon of "Paddlefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **sturgeon.png**: Game inventory icon of "Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **lake_sturgeon.png**: Game inventory icon of "Lake Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **sterlet.png**: Game inventory icon of "Sterlet", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **lamprey.png**: Game inventory icon of "Lamprey", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **tarpon.png**: Game inventory icon of "Tarpon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **bonefish.png**: Game inventory icon of "Bonefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **ladyfish.png**: Game inventory icon of "Ladyfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **milkfish_queen.png**: Game inventory icon of "Milkfish Queen", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **cobia.png**: Game inventory icon of "Cobia", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **wahoo.png**: Game inventory icon of "Wahoo", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **mahi_mahi.png**: Game inventory icon of "Mahi Mahi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **kingfish.png**: Game inventory icon of "Kingfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **spanish_mackerel.png**: Game inventory icon of "Spanish Mackerel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **cero.png**: Game inventory icon of "Cero", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **bonito.png**: Game inventory icon of "Bonito", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **little_tunny.png**: Game inventory icon of "Little Tunny", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **skipjack.png**: Game inventory icon of "Skipjack", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **sea_bass.png**: Game inventory icon of "Sea Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **black_sea_bass.png**: Game inventory icon of "Black Sea Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **lingcod.png**: Game inventory icon of "Lingcod", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **cabezon.png**: Game inventory icon of "Cabezon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **rockfish.png**: Game inventory icon of "Rockfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **ocean_perch.png**: Game inventory icon of "Ocean Perch", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **monkfish.png**: Game inventory icon of "Monkfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **turbot.png**: Game inventory icon of "Turbot", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **halibut.png**: Game inventory icon of "Halibut", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
+- **john_dory.png**: Game inventory icon of "John Dory", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: impressive size and fins with a soft orange glow, accent color #ff8a6a.
 
 ## Mythic
 
-251. Tuna
-252. Yellowfin Tuna
-253. Bigeye Tuna
-254. Albacore
-255. Blackfin Tuna
-256. Longtail Tuna
-257. Bluefin Tuna
-258. Opah
-259. Escolar
-260. Oilfish
-261. Pomfret
-262. Black Cod
-263. Sablefish
-264. Orange Roughy
-265. Alfonsino
-266. Tilefish
-267. Golden Tilefish
-268. Napoleon Wrasse
-269. Bumphead Parrotfish
-270. Giant Grouper
-271. Goliath Grouper
-272. Red Drum
-273. Black Drum
-274. Cubera Snapper
-275. Dogtooth Tuna
-276. Roosterfish
-277. African Pompano
-278. Peacock Bass
-279. Payara
-280. Golden Dorado
-281. Tigerfish
-282. Goliath Tigerfish
-283. Arapaima
-284. Arowana
-285. Silver Arowana
-286. Wels Catfish
-287. Redtail Catfish
-288. Piraiba
-289. Mekong Catfish
-290. Giant Snakehead
-291. Nile Perch
-292. Electric Eel
-293. Knifefish
-294. Elephantnose Fish
-295. Lungfish
-296. Bichir
-297. Archerfish
-298. Mudskipper
-299. Anglerfish
-300. Lanternfish
+- **tuna.png**: Game inventory icon of "Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **yellowfin_tuna.png**: Game inventory icon of "Yellowfin Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **bigeye_tuna.png**: Game inventory icon of "Bigeye Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **albacore.png**: Game inventory icon of "Albacore", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **blackfin_tuna.png**: Game inventory icon of "Blackfin Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **longtail_tuna.png**: Game inventory icon of "Longtail Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **bluefin_tuna.png**: Game inventory icon of "Bluefin Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **opah.png**: Game inventory icon of "Opah", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **escolar.png**: Game inventory icon of "Escolar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **oilfish.png**: Game inventory icon of "Oilfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **pomfret.png**: Game inventory icon of "Pomfret", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **black_cod.png**: Game inventory icon of "Black Cod", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **sablefish.png**: Game inventory icon of "Sablefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **orange_roughy.png**: Game inventory icon of "Orange Roughy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **alfonsino.png**: Game inventory icon of "Alfonsino", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **tilefish.png**: Game inventory icon of "Tilefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **golden_tilefish.png**: Game inventory icon of "Golden Tilefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **napoleon_wrasse.png**: Game inventory icon of "Napoleon Wrasse", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **bumphead_parrotfish.png**: Game inventory icon of "Bumphead Parrotfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **giant_grouper.png**: Game inventory icon of "Giant Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **goliath_grouper.png**: Game inventory icon of "Goliath Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **red_drum.png**: Game inventory icon of "Red Drum", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **black_drum.png**: Game inventory icon of "Black Drum", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **cubera_snapper.png**: Game inventory icon of "Cubera Snapper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **dogtooth_tuna.png**: Game inventory icon of "Dogtooth Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **roosterfish.png**: Game inventory icon of "Roosterfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **african_pompano.png**: Game inventory icon of "African Pompano", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **peacock_bass.png**: Game inventory icon of "Peacock Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **payara.png**: Game inventory icon of "Payara", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **golden_dorado.png**: Game inventory icon of "Golden Dorado", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **tigerfish.png**: Game inventory icon of "Tigerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **goliath_tigerfish.png**: Game inventory icon of "Goliath Tigerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **arapaima.png**: Game inventory icon of "Arapaima", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **arowana.png**: Game inventory icon of "Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **silver_arowana.png**: Game inventory icon of "Silver Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **wels_catfish.png**: Game inventory icon of "Wels Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **redtail_catfish.png**: Game inventory icon of "Redtail Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **piraiba.png**: Game inventory icon of "Piraiba", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **mekong_catfish.png**: Game inventory icon of "Mekong Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **giant_snakehead.png**: Game inventory icon of "Giant Snakehead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **nile_perch.png**: Game inventory icon of "Nile Perch", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **electric_eel.png**: Game inventory icon of "Electric Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **knifefish.png**: Game inventory icon of "Knifefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **elephantnose_fish.png**: Game inventory icon of "Elephantnose Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **lungfish.png**: Game inventory icon of "Lungfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **bichir.png**: Game inventory icon of "Bichir", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **archerfish.png**: Game inventory icon of "Archerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **mudskipper.png**: Game inventory icon of "Mudskipper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **anglerfish.png**: Game inventory icon of "Anglerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
+- **lanternfish.png**: Game inventory icon of "Lanternfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: fierce fantasy details with a red aura, accent color #4a6a9a.
 
 ## Ancient
 
-301. Swordfish
-302. Sailfish
-303. White Marlin
-304. Striped Marlin
-305. Blue Marlin
-306. Black Marlin
-307. Spearfish
-308. Mako Shark
-309. Blue Shark
-310. Thresher Shark
-311. Hammerhead
-312. Tiger Shark
-313. Bull Shark
-314. Lemon Shark
-315. Blacktip Shark
-316. Reef Shark
-317. Nurse Shark
-318. Leopard Shark
-319. Zebra Shark
-320. Wobbegong
-321. Dogfish
-322. Sawfish
-323. Guitarfish
-324. Stingray
-325. Eagle Ray
-326. Manta Ray
-327. Electric Ray
-328. Skate
-329. Chimaera
-330. Ribbonfish
-331. Oarfish
-332. Viperfish
-333. Dragonfish
-334. Fangtooth
-335. Gulper Eel
-336. Hagfish
-337. Blobfish
-338. Barreleye
-339. Tripod Fish
-340. Snailfish
-341. Cusk Eel
-342. Grenadier
-343. Lancetfish
-344. Snake Mackerel
-345. Louvar
-346. Sunrise Grouper
-347. Clownfish
-348. Mandarinfish
-349. Moorish Idol
-350. Seahorse
+- **swordfish.png**: Game inventory icon of "Swordfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **sailfish.png**: Game inventory icon of "Sailfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **white_marlin.png**: Game inventory icon of "White Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **striped_marlin.png**: Game inventory icon of "Striped Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **blue_marlin.png**: Game inventory icon of "Blue Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **black_marlin.png**: Game inventory icon of "Black Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **spearfish.png**: Game inventory icon of "Spearfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **mako_shark.png**: Game inventory icon of "Mako Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **blue_shark.png**: Game inventory icon of "Blue Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **thresher_shark.png**: Game inventory icon of "Thresher Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **hammerhead.png**: Game inventory icon of "Hammerhead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **tiger_shark.png**: Game inventory icon of "Tiger Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **bull_shark.png**: Game inventory icon of "Bull Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **lemon_shark.png**: Game inventory icon of "Lemon Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **blacktip_shark.png**: Game inventory icon of "Blacktip Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **reef_shark.png**: Game inventory icon of "Reef Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **nurse_shark.png**: Game inventory icon of "Nurse Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **leopard_shark.png**: Game inventory icon of "Leopard Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **zebra_shark.png**: Game inventory icon of "Zebra Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **wobbegong.png**: Game inventory icon of "Wobbegong", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **dogfish.png**: Game inventory icon of "Dogfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **sawfish.png**: Game inventory icon of "Sawfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **guitarfish.png**: Game inventory icon of "Guitarfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **stingray.png**: Game inventory icon of "Stingray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **eagle_ray.png**: Game inventory icon of "Eagle Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **manta_ray.png**: Game inventory icon of "Manta Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **electric_ray.png**: Game inventory icon of "Electric Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **skate.png**: Game inventory icon of "Skate", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **chimaera.png**: Game inventory icon of "Chimaera", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **ribbonfish.png**: Game inventory icon of "Ribbonfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **oarfish.png**: Game inventory icon of "Oarfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **viperfish.png**: Game inventory icon of "Viperfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **dragonfish.png**: Game inventory icon of "Dragonfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **fangtooth.png**: Game inventory icon of "Fangtooth", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **gulper_eel.png**: Game inventory icon of "Gulper Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **hagfish.png**: Game inventory icon of "Hagfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **blobfish.png**: Game inventory icon of "Blobfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **barreleye.png**: Game inventory icon of "Barreleye", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **tripod_fish.png**: Game inventory icon of "Tripod Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **snailfish.png**: Game inventory icon of "Snailfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **cusk_eel.png**: Game inventory icon of "Cusk Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **grenadier.png**: Game inventory icon of "Grenadier", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **lancetfish.png**: Game inventory icon of "Lancetfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **snake_mackerel.png**: Game inventory icon of "Snake Mackerel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **louvar.png**: Game inventory icon of "Louvar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **sunrise_grouper.png**: Game inventory icon of "Sunrise Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **clownfish.png**: Game inventory icon of "Clownfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **mandarinfish.png**: Game inventory icon of "Mandarinfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **moorish_idol.png**: Game inventory icon of "Moorish Idol", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
+- **seahorse.png**: Game inventory icon of "Seahorse", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: ancient armored scales in weathered bronze, accent color #6a9ad0.
 
 ## Divine
 
-351. Golden Koi
-352. Golden Arowana
-353. Platinum Arowana
-354. Red Arowana
-355. Golden Mahseer
-356. Silver Mahseer
-357. Emperor Angelfish
-358. Queen Angelfish
-359. Clown Triggerfish
-360. Leafy Seadragon
-361. Weedy Seadragon
-362. Ghost Pipefish
-363. Peppermint Angelfish
-364. Masked Angelfish
-365. Golden Basslet
-366. Purple Tang
-367. Great White Shark
-368. Whale Shark
-369. Basking Shark
-370. Megamouth Shark
-371. Goblin Shark
-372. Frilled Shark
-373. Greenland Shark
-374. Coelacanth
-375. Beluga Sturgeon
-376. Kaluga
-377. Giant Freshwater Stingray
-378. Ocean Sunfish
-379. Giant Oarfish
-380. Golden Sturgeon
-381. Albino Catfish
-382. Crystal Koi
-383. Jade Carp
-384. Ruby Snapper
-385. Sapphire Tang
-386. Emerald Pike
-387. Amber Trout
-388. Pearl Eel
-389. Opal Guppy
-390. Coral Dragonet
-391. Ivory Sturgeon
-392. Scarlet Arowana
-393. Azure Marlin
-394. Onyx Barracuda
-395. Silver Kingfish
-396. Copper Sailfish
-397. Ghost Koi
-398. Rainbow Koi
-399. Butterfly Koi
-400. Dragon Koi
+- **golden_koi.png**: Game inventory icon of "Golden Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **golden_arowana.png**: Game inventory icon of "Golden Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **platinum_arowana.png**: Game inventory icon of "Platinum Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **red_arowana.png**: Game inventory icon of "Red Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **golden_mahseer.png**: Game inventory icon of "Golden Mahseer", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **silver_mahseer.png**: Game inventory icon of "Silver Mahseer", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **emperor_angelfish.png**: Game inventory icon of "Emperor Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **queen_angelfish.png**: Game inventory icon of "Queen Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **clown_triggerfish.png**: Game inventory icon of "Clown Triggerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **leafy_seadragon.png**: Game inventory icon of "Leafy Seadragon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **weedy_seadragon.png**: Game inventory icon of "Weedy Seadragon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **ghost_pipefish.png**: Game inventory icon of "Ghost Pipefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **peppermint_angelfish.png**: Game inventory icon of "Peppermint Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **masked_angelfish.png**: Game inventory icon of "Masked Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **golden_basslet.png**: Game inventory icon of "Golden Basslet", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **purple_tang.png**: Game inventory icon of "Purple Tang", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **great_white_shark.png**: Game inventory icon of "Great White Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **whale_shark.png**: Game inventory icon of "Whale Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **basking_shark.png**: Game inventory icon of "Basking Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **megamouth_shark.png**: Game inventory icon of "Megamouth Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **goblin_shark.png**: Game inventory icon of "Goblin Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **frilled_shark.png**: Game inventory icon of "Frilled Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **greenland_shark.png**: Game inventory icon of "Greenland Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **coelacanth.png**: Game inventory icon of "Coelacanth", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **beluga_sturgeon.png**: Game inventory icon of "Beluga Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **kaluga.png**: Game inventory icon of "Kaluga", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **giant_freshwater_stingray.png**: Game inventory icon of "Giant Freshwater Stingray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **ocean_sunfish.png**: Game inventory icon of "Ocean Sunfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **giant_oarfish.png**: Game inventory icon of "Giant Oarfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **golden_sturgeon.png**: Game inventory icon of "Golden Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **albino_catfish.png**: Game inventory icon of "Albino Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **crystal_koi.png**: Game inventory icon of "Crystal Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **jade_carp.png**: Game inventory icon of "Jade Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **ruby_snapper.png**: Game inventory icon of "Ruby Snapper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **sapphire_tang.png**: Game inventory icon of "Sapphire Tang", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **emerald_pike.png**: Game inventory icon of "Emerald Pike", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **amber_trout.png**: Game inventory icon of "Amber Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **pearl_eel.png**: Game inventory icon of "Pearl Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **opal_guppy.png**: Game inventory icon of "Opal Guppy", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **coral_dragonet.png**: Game inventory icon of "Coral Dragonet", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **ivory_sturgeon.png**: Game inventory icon of "Ivory Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **scarlet_arowana.png**: Game inventory icon of "Scarlet Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **azure_marlin.png**: Game inventory icon of "Azure Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **onyx_barracuda.png**: Game inventory icon of "Onyx Barracuda", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **silver_kingfish.png**: Game inventory icon of "Silver Kingfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **copper_sailfish.png**: Game inventory icon of "Copper Sailfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **ghost_koi.png**: Game inventory icon of "Ghost Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **rainbow_koi.png**: Game inventory icon of "Rainbow Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **butterfly_koi.png**: Game inventory icon of "Butterfly Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
+- **dragon_koi.png**: Game inventory icon of "Dragon Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: holy ivory and gold scales with a soft halo, accent color #ffb02a.
 
 ## Celestial
 
-401. Moonfish
-402. Lunar Koi
-403. Starlight Eel
-404. Comet Swordfish
-405. Aurora Salmon
-406. Nebula Ray
-407. Solar Marlin
-408. Eclipse Shark
-409. Meteor Bass
-410. Halo Angelfish
-411. Seraph Betta
-412. Stardust Sardine
-413. Zodiac Carp
-414. Orion Pike
-415. Polaris Cod
-416. Vega Tang
-417. Sirius Barracuda
-418. Nova Puffer
-419. Galaxy Discus
-420. Cosmic Manta
-421. Twilight Lionfish
-422. Dawn Dorado
-423. Dusk Gar
-424. Prism Parrotfish
-425. Crystal Marlin
-426. Radiant Arapaima
-427. Ether Seahorse
-428. Sanctum Sturgeon
-429. Moonlit Trout
-430. Sunfire Snapper
-431. Astral Oarfish
-432. Celestial Carp
-433. Quasar Tuna
-434. Pulsar Eel
-435. Satellite Sunfish
-436. Saturn Ray
-437. Jupiter Grouper
-438. Mars Snakehead
-439. Venus Angelfish
-440. Mercury Needlefish
-441. Neptune Koi
-442. Pluto Anglerfish
-443. Andromeda Shark
-444. Milky Way Whitefish
-445. Supernova Grouper
-446. Horizon Sailfish
-447. Skyfin
-448. Cloud Koi
-449. Stormscale
-450. Thunder Pike
+- **moonfish.png**: Game inventory icon of "Moonfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **lunar_koi.png**: Game inventory icon of "Lunar Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **starlight_eel.png**: Game inventory icon of "Starlight Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **comet_swordfish.png**: Game inventory icon of "Comet Swordfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **aurora_salmon.png**: Game inventory icon of "Aurora Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **nebula_ray.png**: Game inventory icon of "Nebula Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **solar_marlin.png**: Game inventory icon of "Solar Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **eclipse_shark.png**: Game inventory icon of "Eclipse Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **meteor_bass.png**: Game inventory icon of "Meteor Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **halo_angelfish.png**: Game inventory icon of "Halo Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **seraph_betta.png**: Game inventory icon of "Seraph Betta", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **stardust_sardine.png**: Game inventory icon of "Stardust Sardine", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **zodiac_carp.png**: Game inventory icon of "Zodiac Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **orion_pike.png**: Game inventory icon of "Orion Pike", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **polaris_cod.png**: Game inventory icon of "Polaris Cod", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **vega_tang.png**: Game inventory icon of "Vega Tang", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **sirius_barracuda.png**: Game inventory icon of "Sirius Barracuda", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **nova_puffer.png**: Game inventory icon of "Nova Puffer", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **galaxy_discus.png**: Game inventory icon of "Galaxy Discus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **cosmic_manta.png**: Game inventory icon of "Cosmic Manta", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **twilight_lionfish.png**: Game inventory icon of "Twilight Lionfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **dawn_dorado.png**: Game inventory icon of "Dawn Dorado", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **dusk_gar.png**: Game inventory icon of "Dusk Gar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **prism_parrotfish.png**: Game inventory icon of "Prism Parrotfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **crystal_marlin.png**: Game inventory icon of "Crystal Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **radiant_arapaima.png**: Game inventory icon of "Radiant Arapaima", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **ether_seahorse.png**: Game inventory icon of "Ether Seahorse", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **sanctum_sturgeon.png**: Game inventory icon of "Sanctum Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **moonlit_trout.png**: Game inventory icon of "Moonlit Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **sunfire_snapper.png**: Game inventory icon of "Sunfire Snapper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **astral_oarfish.png**: Game inventory icon of "Astral Oarfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **celestial_carp.png**: Game inventory icon of "Celestial Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **quasar_tuna.png**: Game inventory icon of "Quasar Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **pulsar_eel.png**: Game inventory icon of "Pulsar Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **satellite_sunfish.png**: Game inventory icon of "Satellite Sunfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **saturn_ray.png**: Game inventory icon of "Saturn Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **jupiter_grouper.png**: Game inventory icon of "Jupiter Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **mars_snakehead.png**: Game inventory icon of "Mars Snakehead", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **venus_angelfish.png**: Game inventory icon of "Venus Angelfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **mercury_needlefish.png**: Game inventory icon of "Mercury Needlefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **neptune_koi.png**: Game inventory icon of "Neptune Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **pluto_anglerfish.png**: Game inventory icon of "Pluto Anglerfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **andromeda_shark.png**: Game inventory icon of "Andromeda Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **milky_way_whitefish.png**: Game inventory icon of "Milky Way Whitefish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **supernova_grouper.png**: Game inventory icon of "Supernova Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **horizon_sailfish.png**: Game inventory icon of "Horizon Sailfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **skyfin.png**: Game inventory icon of "Skyfin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **cloud_koi.png**: Game inventory icon of "Cloud Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **stormscale.png**: Game inventory icon of "Stormscale", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
+- **thunder_pike.png**: Game inventory icon of "Thunder Pike", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: starry translucent body with a cyan cosmic glow, accent color #e0e8ff.
 
 ## Transcendent
 
-451. Leviathan Fin
-452. Phoenix Fin
-453. Dragon Carp
-454. Kraken Eel
-455. Hydra Catfish
-456. Behemoth Grouper
-457. Titan Sturgeon
-458. Abyss Angler
-459. Void Ray
-460. Chaos Barracuda
-461. Genesis Coelacanth
-462. Eternity Koi
-463. Immortal Arowana
-464. Ambrosia Salmon
-465. Elysium Trout
-466. Valhalla Pike
-467. Olympus Marlin
-468. Eden Discus
-469. Avalon Bass
-470. Nirvana Betta
-471. Samsara Eel
-472. Oracle Fish
-473. Primordial Lungfish
-474. Infinity Tuna
-475. Godfin
-476. Poseidon Shark
-477. Triton Swordfish
-478. Charybdis Moray
-479. Scylla Ray
-480. Jormungandr Eel
-481. Bakunawa Fry
-482. Makara Gar
-483. Qilin Carp
-484. Longwang Koi
-485. Megalodon
-486. Dunkleosteus
-487. Leedsichthys
-488. Xiphactinus
-489. Helicoprion
-490. Ancient One Gar
-491. World Serpent Eel
-492. Atlantis Emperor
-493. Mythril Scale
-494. Orichalcum Puffer
-495. Adamant Sturgeon
-496. Starforged Marlin
-497. Heaven Koi
-498. Abyssal Leviathan
-499. Sea God Carp
-500. Primeval Kraken Fish
+- **leviathan_fin.png**: Game inventory icon of "Leviathan Fin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **phoenix_fin.png**: Game inventory icon of "Phoenix Fin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **dragon_carp.png**: Game inventory icon of "Dragon Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **kraken_eel.png**: Game inventory icon of "Kraken Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **hydra_catfish.png**: Game inventory icon of "Hydra Catfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **behemoth_grouper.png**: Game inventory icon of "Behemoth Grouper", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **titan_sturgeon.png**: Game inventory icon of "Titan Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **abyss_angler.png**: Game inventory icon of "Abyss Angler", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **void_ray.png**: Game inventory icon of "Void Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **chaos_barracuda.png**: Game inventory icon of "Chaos Barracuda", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **genesis_coelacanth.png**: Game inventory icon of "Genesis Coelacanth", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **eternity_koi.png**: Game inventory icon of "Eternity Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **immortal_arowana.png**: Game inventory icon of "Immortal Arowana", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **ambrosia_salmon.png**: Game inventory icon of "Ambrosia Salmon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **elysium_trout.png**: Game inventory icon of "Elysium Trout", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **valhalla_pike.png**: Game inventory icon of "Valhalla Pike", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **olympus_marlin.png**: Game inventory icon of "Olympus Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **eden_discus.png**: Game inventory icon of "Eden Discus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **avalon_bass.png**: Game inventory icon of "Avalon Bass", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **nirvana_betta.png**: Game inventory icon of "Nirvana Betta", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **samsara_eel.png**: Game inventory icon of "Samsara Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **oracle_fish.png**: Game inventory icon of "Oracle Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **primordial_lungfish.png**: Game inventory icon of "Primordial Lungfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **infinity_tuna.png**: Game inventory icon of "Infinity Tuna", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **godfin.png**: Game inventory icon of "Godfin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **poseidon_shark.png**: Game inventory icon of "Poseidon Shark", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **triton_swordfish.png**: Game inventory icon of "Triton Swordfish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **charybdis_moray.png**: Game inventory icon of "Charybdis Moray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **scylla_ray.png**: Game inventory icon of "Scylla Ray", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **jormungandr_eel.png**: Game inventory icon of "Jormungandr Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **bakunawa_fry.png**: Game inventory icon of "Bakunawa Fry", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **makara_gar.png**: Game inventory icon of "Makara Gar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **qilin_carp.png**: Game inventory icon of "Qilin Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **longwang_koi.png**: Game inventory icon of "Longwang Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **megalodon.png**: Game inventory icon of "Megalodon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **dunkleosteus.png**: Game inventory icon of "Dunkleosteus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **leedsichthys.png**: Game inventory icon of "Leedsichthys", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **xiphactinus.png**: Game inventory icon of "Xiphactinus", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **helicoprion.png**: Game inventory icon of "Helicoprion", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **ancient_one_gar.png**: Game inventory icon of "Ancient One Gar", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **world_serpent_eel.png**: Game inventory icon of "World Serpent Eel", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **atlantis_emperor.png**: Game inventory icon of "Atlantis Emperor", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **mythril_scale.png**: Game inventory icon of "Mythril Scale", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **orichalcum_puffer.png**: Game inventory icon of "Orichalcum Puffer", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **adamant_sturgeon.png**: Game inventory icon of "Adamant Sturgeon", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **starforged_marlin.png**: Game inventory icon of "Starforged Marlin", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **heaven_koi.png**: Game inventory icon of "Heaven Koi", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **abyssal_leviathan.png**: Game inventory icon of "Abyssal Leviathan", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **sea_god_carp.png**: Game inventory icon of "Sea God Carp", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.
+- **primeval_kraken_fish.png**: Game inventory icon of "Primeval Kraken Fish", a freshly caught fish or sea creature, for a cute low-poly 3D fantasy RPG. One creature only, side view facing left, filling 80% of the frame, chunky shapes, soft cel shading, thin dark outline, transparent background, no text, no border, square PNG. Look: legendary iridescent body with a pink and gold aura, accent color #2a8a9a.

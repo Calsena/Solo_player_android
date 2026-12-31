@@ -88,7 +88,7 @@ func _side(of_pet: bool, rect: Rect2) -> void:
 	scroll.add_child(grid)
 	if type == "gear":
 		for entry in (battle.pet.gear if of_pet else battle.bag):
-			_cell(grid, entry.name, ItemData.label(entry.name), Color("d9c08a")).pressed.connect(_move_gear.bind(entry, of_pet))
+			_cell(grid, entry.name, Gear.text(entry.slot, entry.name, entry).replace("  ", "\n"), Gear.color(entry.get("lv", 1))).pressed.connect(_move_gear.bind(entry, of_pet))
 		return
 	var loot: Dictionary = battle.pet.loot if of_pet else battle.loot
 	for item in Loot.ITEMS:

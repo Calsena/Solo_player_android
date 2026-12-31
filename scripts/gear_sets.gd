@@ -1,7 +1,7 @@
 # FILE: gear_sets.gd
 # PURPOSE: Gear sets: 30 bawat class. Bonus kapag 4, 8, o lahat ng piraso sa Gear tab ay iisang set.
 # DEPENDS: gear.gd
-# VERSION: v1 | 2026-12-31 | bago
+# VERSION: v2 | 2026-12-31 | debuff resist sa 8 piraso at kumpleto
 extends RefCounted
 
 const Gear := preload("res://scripts/gear.gd")
@@ -11,8 +11,15 @@ const PIECES := ["weapon_r", "weapon_l", "helmet", "crown", "facemask", "cape", 
 const STEPS := [1.0, 2.5, 4.5]  # lakas sa 4, 8, at kumpleto
 const PER_RARITY := 0.25  # dagdag bawat rarity ng pinakamababang piraso
 const SET_FEE := 500  # gold x (tier+1) para palitan ang set sa Forge; libre sa Miner
+const RESIST_AT := [0.0, 0.15, 0.3]  # debuff resist sa 4, 8, at kumpleto; kalahati kapag "res_all"
+# grupo ng resist bawat set, kapareho ng order ng FOCUS (mob_skills.gd RESIST)
+const RESIST := [
+	"res_body", "res_body", "res_venom", "res_mind", "res_body", "res_venom", "res_mind", "res_venom", "res_mind", "res_mind",
+	"res_heat", "res_venom", "res_mind", "res_mind", "res_body", "res_venom", "res_heat", "res_venom", "res_body", "res_body",
+	"res_heat", "res_mind", "res_venom", "res_heat", "res_heat", "res_mind", "res_heat", "res_heat", "res_mind", "res_all"
+]
 
-const LABELS := {"power": "Attack", "guard": "Physical Defense", "ward": "Magical Defense", "vitality": "Max HP", "critical": "Crit chance", "haste": "Attack speed", "recovery": "HP regen", "skill": "Skill damage", "lifesteal": "Lifesteal", "focus": "Skill cooldown cut", "dodge": "Dodge chance", "slayer": "Damage vs bosses", "fortune": "Gold", "drops": "Extra mob drop chance", "wisdom": "XP", "fury": "Crit damage", "medic": "HP Potion heal", "endurance": "Max Stamina", "reduce": "Damage reduction", "elem": "Damage vs Elemental bosses", "beast": "Pet damage", "hunter": "Damage vs normal mobs", "reflect": "Damage returned", "execute": "Damage vs low HP", "berserk": "Damage while your HP is low", "opener": "Damage vs full HP", "gather": "Extra gathering chance", "tamer": "Tame chance", "celestial": "Attack, HP and Defense"}
+const LABELS := {"power": "Attack", "guard": "Physical Defense", "ward": "Magical Defense", "vitality": "Max HP", "critical": "Crit chance", "haste": "Attack speed", "recovery": "HP regen", "skill": "Skill damage", "lifesteal": "Lifesteal", "focus": "Skill cooldown cut", "dodge": "Dodge chance", "slayer": "Damage vs bosses", "fortune": "Gold", "drops": "Extra mob drop chance", "wisdom": "XP", "fury": "Crit damage", "medic": "HP Potion heal", "endurance": "Max Stamina", "reduce": "Damage reduction", "elem": "Damage vs Elemental bosses", "beast": "Pet damage", "hunter": "Damage vs normal mobs", "reflect": "Damage returned", "execute": "Damage vs low HP", "berserk": "Damage while your HP is low", "opener": "Damage vs full HP", "gather": "Extra gathering chance", "tamer": "Tame chance", "celestial": "Attack, HP and Defense", "res_venom": "Poison/Bleed resist", "res_heat": "Burn/Freeze resist", "res_body": "Stun/Slow resist", "res_mind": "Silence/Blind resist", "res_all": "All debuff resist"}
 
 const FOCUS := [
 	"Attack",
@@ -128,6 +135,8 @@ static func active(hero_id: String, equip: Dictionary, worn: Dictionary) -> Arra
 			var scale: float = STEPS[step - 1] * (1.0 + PER_RARITY * Gear.tier(levels[set_name].min()))
 			for key: String in STATS[at]:
 				bonus[key] = STATS[at][key] * scale
+			if RESIST_AT[step - 1] > 0:  # hindi lumalaki sa rarity
+				bonus[RESIST[at]] = RESIST_AT[step - 1] * (0.5 if RESIST[at] == "res_all" else 1.0)
 		found.append({"name": set_name, "count": count, "step": step, "bonus": bonus})
 	return found
 

@@ -4,6 +4,7 @@
 # VERSION: v3 | 2026-12-30 | sumasabay ang pet sa inatake ng player
 extends RefCounted
 
+const MobSkills := preload("res://scripts/mob_skills.gd")
 const Unit := preload("res://scripts/unit.gd")
 const StatData := preload("res://scripts/stat_data.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
@@ -95,13 +96,15 @@ func turn(delta: float, stick: Vector2) -> void:
 
 # Unang slot na naka-AUTO at handa. Ang heal ay kapag bawas na ang HP.
 func _auto_skill() -> bool:
+	if battle.hero.fx.has("silence"):
+		return false
 	var slots: Array = battle.skills.slots.active
 	for n in slots.size():
 		var id: String = slots[n]
 		if id == "" or not battle.player_skill_auto[n]:
 			continue
 		if id == "class":
-			if battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
+			if battle.controls.skill_wait <= 0 and battle.sp >= _cost(30) and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
 				skill()
 				return true
 		elif (SkillData.SKILLS[id].kind != "heal" or battle.hero.hp < battle.hero.max_hp * 0.6) and cast_learned(id):
@@ -112,7 +115,11 @@ func _auto_skill() -> bool:
 # Skill mula sa Skill Book. "manual" = may paliwanag kapag hindi tumuloy. True kung nagamit.
 func cast_learned(id: String, manual := false) -> bool:
 	var info: Dictionary = SkillData.SKILLS[id]
-	if battle.hero.hp <= 0 or battle.skills.wait.get(id, 0.0) > 0 or battle.sp < info.sp:
+	if battle.hero.fx.has("silence"):
+		if manual:
+			battle._popup(battle.hero.position, "Silenced", Color("9fb0c8"))
+		return false
+	if battle.hero.hp <= 0 or battle.skills.wait.get(id, 0.0) > 0 or battle.sp < _cost(info.sp):
 		return false
 	if info.kind == "heal":
 		if battle.hero.hp >= battle.hero.max_hp:
@@ -133,21 +140,24 @@ func cast_learned(id: String, manual := false) -> bool:
 		battle.hero.face(aim.position)
 		battle.hero.cast()
 		battle.pet.assist(aim)
-		_hit(aim, info.power)
-	battle.sp -= info.sp
+		_hit(aim, info.power, true)
+	battle.sp -= _cost(info.sp)
 	battle.skills.wait[id] = info.cd * (1.0 - battle.derived.cdr)
 	return true
 
 
 # Malakas na atake sa lahat ng mob sa paligid; 6 seconds ang cooldown, bawas ng CDR.
 func skill() -> void:
+	if battle.hero.fx.has("silence"):
+		battle._popup(battle.hero.position, "Silenced", Color("9fb0c8"))
+		return
 	var radius := _radius()
 	var aim: Unit = _aim(radius)
 	if SINGLE_TARGET and not aim and not battle.id in ["acolyte", "summoner"]:
 		battle._popup(battle.hero.position, "No target", Color("9fb0c8"))
 		return  # walang bawas na SP at cooldown
 	battle.controls.skill_wait = 6.0 * (1.0 - battle.derived.cdr)
-	battle.sp -= 30
+	battle.sp -= _cost(30)
 	battle.hero.cast()
 	if battle.id == "acolyte":  # heal sa halip na atake
 		var heal := minf(battle.hero.max_hp * 0.4, battle.hero.max_hp - battle.hero.hp)
@@ -163,7 +173,12 @@ func skill() -> void:
 	for mob in battle.mobs.duplicate():
 		if is_same(mob, aim) if SINGLE_TARGET else battle.hero.position.distance_to(mob.position) < radius:
 			battle.pet.assist(mob)
-			_hit(mob, 2.5)
+			_hit(mob, 2.5, true)
+
+
+# SP cost pagkatapos ng Thrift.
+func _cost(sp: float) -> float:
+	return sp * (1.0 - battle.bonus("thrift"))
 
 
 func _radius() -> float:
@@ -237,19 +252,55 @@ func _strike(center: Vector3, aimed: Variant) -> void:
 			_hit(mob)
 
 
-func _hit(mob: Unit, power := 1.0) -> void:
+func _hit(mob: Unit, power := 1.0, is_skill := false) -> void:
 	mob.foe = "hero"
 	mob.angry = true
 	if mob.get_meta("level") - battle.level >= battle.MISS_GAP:
+		battle._popup(mob.position, "MISS", Color("9fb0c8"))
+		return
+	if MobSkills.misses(battle.hero.fx):  # paralysis o blind
 		battle._popup(mob.position, "MISS", Color("9fb0c8"))
 		return
 	var magic: bool = battle.STYLES[battle.id].stat == "INT"
 	var dealt := StatData.damage(battle.hero.atk * power, mob.mdef if magic else mob.pdef, battle.derived.mpen if magic else battle.derived.ppen)
 	var crit: bool = randf() < (battle.derived.mcrit if magic else battle.derived.pcrit)
 	if crit:
-		dealt *= StatData.CRIT_POWER
+		dealt *= StatData.CRIT_POWER + battle.bonus("fury")
+	var boost: float = battle.bonus("slayer" if mob.has_meta("tier") else "hunter")
+	if mob.hp < mob.max_hp * 0.3:
+		boost += battle.bonus("execute")
+	if is_skill:
+		boost += battle.bonus("skill")
+	if mob.get_meta("tier", -1) == 3:  # Elemental boss
+		boost += battle.bonus("elem")
+	if mob.hp >= mob.max_hp:
+		boost += battle.bonus("opener")
+	if battle.hero.hp < battle.hero.max_hp * 0.4:
+		boost += battle.bonus("berserk")
+	dealt *= 1.0 + boost
+	dealt = MobSkills.incoming(mob.skills, mob.fx, dealt, magic)
+	if dealt <= 0:
+		battle._popup(mob.position, "DODGE", Color("9fb0c8"))
+		return
+	# Thorns, Mirror Coat, at Burning Body ng mob; hindi nakakapatay.
+	var back: float = dealt * (MobSkills.total(mob.skills, "thorns") + MobSkills.value(mob.fx, "reflect"))
+	if battle.hero.position.distance_to(mob.position) < 2.5:
+		back += mob.atk * MobSkills.total(mob.skills, "scorch")
+	if back > 0 and battle.hero.hp > 1.0:
+		battle.hero.hurt(minf(back, battle.hero.hp - 1.0))
+		battle._refresh()
+	var steal: float = minf(dealt, mob.hp) * battle.bonus("lifesteal")
+	if steal > 0 and battle.hero.hp > 0:
+		battle.hero.hp = minf(battle.hero.hp + steal * MobSkills.healing(battle.hero.fx), battle.hero.max_hp)
+		battle.hero.bar.value = battle.hero.hp
 	mob.hurt(dealt)
 	mob.flinch()
+	for kind: String in MobSkills.ON_HIT:  # debuff ng weapon enchant
+		if randf() < battle.bonus("on_" + kind):
+			var info: Array = MobSkills.ON_HIT[kind]
+			var strength: float = info[1] * dealt if kind in ["poison", "burn", "bleed"] else info[1]
+			if MobSkills.put(mob.fx, [kind, info[0], strength], -1.0, mob.skills):
+				battle._popup(mob.position + Vector3(0, 0.4, 0), kind.capitalize().to_upper(), Color("ffd84a"))
 	battle._popup(mob.position, str(int(dealt)) + ("!" if crit else ""), Color("ffd84a") if crit else Color.WHITE)
 	if mob.hp > 0:
 		return

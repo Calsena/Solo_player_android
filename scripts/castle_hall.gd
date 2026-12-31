@@ -9,6 +9,9 @@ const Forge := preload("res://scripts/forge.gd")
 const GearShop := preload("res://scripts/gear_shop.gd")
 const Enchanter := preload("res://scripts/enchanter.gd")
 const Market := preload("res://scripts/market.gd")
+const Alchemist := preload("res://scripts/alchemist.gd")
+const Cook := preload("res://scripts/cook.gd")
+const TattooArtist := preload("res://scripts/tattoo_artist.gd")
 
 const HALF := Vector2(16, 11)  # metro: kalahati ng loob
 const DOOR := Vector3(0, 0, 10)  # palabas
@@ -19,6 +22,9 @@ const VENDORS := [
 	{"name": "Gear Shop", "about": "Buy gear", "model": "scout", "at": Vector3(8, 0, -5), "color": "8fe0ff"},
 	{"name": "Enchanter", "about": "Enchant gear", "model": "apprentice", "at": Vector3(-8, 0, 4), "color": "c58bff"},
 	{"name": "Market", "about": "Trade and sell junk", "model": "thief", "at": Vector3(8, 0, 4), "color": "7ad060"},
+	{"name": "Alchemist", "about": "Brew potions", "model": "acolyte", "at": Vector3(0, 0, -7), "color": "ff7a7a"},
+	{"name": "Cook", "about": "Cook food", "model": "fighter", "at": Vector3(-8, 0, 0), "color": "ffd07a"},
+	{"name": "Tattoo Artist", "about": "Tattoo and Elemental", "model": "summoner", "at": Vector3(8, 0, 0), "color": "ff7ae0"},
 ]
 
 var battle: Node
@@ -104,7 +110,7 @@ func update() -> void:
 func _open(key: String) -> void:
 	if is_instance_valid(forge):
 		return
-	forge = {"Blacksmith": Forge, "Gear Shop": GearShop, "Enchanter": Enchanter, "Market": Market}[key].new()
+	forge = {"Blacksmith": Forge, "Gear Shop": GearShop, "Enchanter": Enchanter, "Market": Market, "Alchemist": Alchemist, "Cook": Cook, "Tattoo Artist": TattooArtist}[key].new()
 	forge.battle = battle
 	battle.ui.add_child(forge)
 

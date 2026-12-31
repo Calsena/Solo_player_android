@@ -13,6 +13,9 @@ var mdef := 0.0
 var cooldown := 0.0
 var exp_reward := 0
 var angry := false
+var fx := {}  # mga status (mob_skills.gd): stun, poison, guard, atbp.
+var shield := {}  # hero lang: {left} ng Shield Potion, unang nababawasan bago ang HP
+var skills := {}  # mob lang: {p: [passive], a: [active], u: ultimate}
 var foe := "hero"  # sino ang hinahabol ng mob: "hero" o "pet"
 var model: Node3D
 var bar := ProgressBar.new()
@@ -66,6 +69,12 @@ func _paint(target: ProgressBar, color: Color) -> void:
 
 
 func hurt(damage: float) -> void:
+	if damage < 0 and fx.has("curse"):  # kalahati ang heal
+		damage *= 0.5
+	if damage > 0 and not shield.is_empty():
+		var blocked := minf(shield.left, damage)
+		shield.left -= blocked
+		damage -= blocked
 	hp = maxf(hp - damage, 0.0)
 	bar.value = hp
 	if hp <= 0:

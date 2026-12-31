@@ -24,6 +24,7 @@ const NAMES_AT := [Vector2(0.45, 0.45), Vector2(-0.82, 0.82), Vector2(0.84, -0.4
 const Mob := preload("res://scripts/mobs/mob.gd")
 const MapLayout := preload("res://scripts/map_layout.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
+const MineData := preload("res://scripts/mine_data.gd")
 const Terrain := preload("res://scripts/map_terrain.gd")
 const SCALE_MAX := 6.0  # pinakamalapit na pinch zoom
 const DRAG_START := 16.0  # pixel bago ituring na drag ang pindot
@@ -31,6 +32,7 @@ const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.2, 0.18), "area": 0}  #
 
 const BOSS_CARD := Rect2(16, 270, 240, 208)  # listahan ng 5 boss
 const BOSS_ROW := 34.0
+const JOB_CARD := Rect2(264, 478, 190, 150)  # sa labas ng diamond ng mapa
 
 var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
 var quest_card := Rect2(16, 96, 240, 164)
@@ -46,6 +48,7 @@ var patches := Terrain.patches()
 var reset_button: Button
 var bosses: Array = []  # mga boss ng kontinenteng nakikita
 var cancel_button: Button
+var clear_button: Button  # burahin ang TP location
 var grave := Vector3.ZERO  # graveyard ng kontinenteng nakikita
 var layout := {}  # anyong-lupa ayon sa pangalan ng kontinente
 # Ang lupa at palamuti ay hiwalay na layer: habang nagzu-zoom o drag, inililipat at pinalalaki lang;
@@ -96,6 +99,10 @@ func _ready() -> void:
 	cancel_button.add_theme_font_size_override("font_size", 18)
 	HudStyle.paint(cancel_button, Color("5a6072"))
 	cancel_button.pressed.connect(func(): battle.hunt.cancel())
+	clear_button = _nav("Clear TP", Vector2(264, 644), 180)
+	clear_button.add_theme_font_size_override("font_size", 18)
+	HudStyle.paint(clear_button, Color("5a6072"))
+	clear_button.pressed.connect(func(): battle.set_tp(Vector3.INF))
 	if _here():
 		var button := _nav("Zoom", Vector2(1024, 12), 160)
 		button.pressed.connect(func():
@@ -138,6 +145,10 @@ func _clear(at: Vector2) -> bool:
 	for peak in layout.peaks:
 		if at.distance_to(peak[0]) < 0.06 * peak[1]:
 			return false
+	for site in MineData.SITES:
+		for key: String in ["at", "home"]:
+			if site.has(key) and at.distance_to(site[key]) < 0.07:
+				return false
 	for pack in PACKS:
 		for spot in pack:
 			if at.distance_to(spot) < 0.13:
@@ -150,6 +161,7 @@ func _process(delta: float) -> void:
 	reset_button.visible = view_scale > 1.0 or view_offset != Vector2.ZERO
 	cancel_button.visible = battle.hunt.kind != ""
 	cancel_button.text = "Cancel target: %s" % battle.hunt.kind
+	clear_button.visible = _here() and battle.tp_spot != Vector3.INF
 	var view := [view_scale, view_offset, zoomed]
 	var moved := view != last_view
 	last_view = view
@@ -285,7 +297,9 @@ func _draw_board() -> void:
 	_draw_quest_zone()
 	_draw_grave()
 	_draw_packs()
+	_draw_mines()
 	_draw_route()
+	_draw_tp()
 	_draw_hero()
 	_draw_compass()
 	_draw_panels()
@@ -367,8 +381,10 @@ func _draw_zoom() -> void:
 		if mob.data.name == battle.hunt.kind:
 			_mark_target(p)
 	_draw_peaks()
+	_draw_mines()
 	_draw_bosses()
 	_draw_route()
+	_draw_tp()
 	_draw_hero()
 	_write(Vector2(640, 626), "Mobs within %.0f m of you" % REACH, 18, MUTED)
 
@@ -506,6 +522,8 @@ func _place_packs() -> PackedVector2Array:
 	var blocks := [[_iso(Vector2(grave.x, grave.z) / half), 50.0], [_iso(QUEST.at) + Vector2(0, -14), 46.0]]
 	if WorldData.has_castle(continent):
 		blocks.append([_iso(_castle_icon()) + Vector2(0, -20), 60.0])
+	for site in _mine_sites():
+		blocks.append([_iso(Vector2(site.at.x, site.at.z) / half) + Vector2(0, -10), 44.0])
 	if _here():
 		blocks.append([_spot(_hero_at()), 46.0])
 	for spot in NAMES_AT:
@@ -553,6 +571,79 @@ func _draw_packs() -> void:
 			if _here() and found[n].name == battle.hunt.kind:
 				_mark_target(p)
 	_draw_bosses()
+
+
+func _mine_sites() -> Array:
+	return MineData.sites(half, battle._castle_of(continent), grave, continent, 0)  # lahat: 3 job ang player
+
+
+# Job, level, at mga skill sa mapa.
+func _draw_job_card() -> void:
+	_panel(JOB_CARD, GOLD)
+	var top := JOB_CARD.position
+	var y := 20.0
+	for job: String in MineData.JOBS:
+		var level: int = battle.mining.levels[job]
+		var next := "All skills open"
+		for skill: Array in MineData.SKILLS[job]:
+			if level < skill[0]:
+				next = "%s (Lv %d)" % [skill[1], skill[0]]
+				break
+		_write(top + Vector2(12, y), "%s  Lv %d" % [MineData.JOBS[job].title.to_upper(), level], 15, GOLD, 180)
+		_write(top + Vector2(12, y + 14), "XP %d / %d" % [battle.mining.xps[job], MineData.need_xp(level)], 11, MUTED, 180)
+		_write(top + Vector2(12, y + 27), next, 11, Color("7dff8a"), 180)
+		y += 45
+
+
+# Puwesto ng site sa mapa (hinati sa kalahati), o sa paligid ng hero kapag naka-zoom.
+func _mine_local(site: Dictionary) -> Vector2:
+	if zoomed:
+		return (Vector2(site.at.x, site.at.z) - _hero_at()) / REACH
+	return Vector2(site.at.x, site.at.z) / half
+
+
+# Job site: diyamanteng marka, pangalan, at kung may NPC. Pindot = pupunta.
+func _draw_mines() -> void:
+	for site: Dictionary in _mine_sites():
+		var local := _mine_local(site)
+		if zoomed and (absf(local.x) > 1 or absf(local.y) > 1):
+			continue
+		var p := _iso(local) + Vector2(0, -14)
+		var shape := PackedVector2Array([p + Vector2(0, -18), p + Vector2(18, 0), p + Vector2(0, 18), p + Vector2(-18, 0)])
+		board.draw_colored_polygon(shape, INK)
+		shape.append(shape[0])
+		board.draw_polyline(shape, site.color, 3, true)
+		if site.kind == MineData.FISH:  # isda
+			board.draw_circle(p + Vector2(-2, 0), 6, site.color)
+			board.draw_colored_polygon(PackedVector2Array([p + Vector2(2, 0), p + Vector2(11, -6), p + Vector2(11, 6)]), site.color)
+		elif site.kind == MineData.CROP:  # halaman
+			board.draw_line(p + Vector2(0, 9), p + Vector2(0, -4), site.color, 3, true)
+			board.draw_circle(p + Vector2(-5, -3), 5, site.color)
+			board.draw_circle(p + Vector2(5, -6), 5, site.color)
+		else:  # piko
+			board.draw_line(p + Vector2(-6, 8), p + Vector2(5, -3), Color("d9c08a"), 3, true)
+			board.draw_arc(p + Vector2(1, 1), 9, -PI * 0.8, PI * 0.15, 12, site.color, 4, true)
+		_write(p + Vector2(0, 34), site.name, 14, site.color)
+		if site.job:
+			_write(p + Vector2(0, 49), "%s NPC" % MineData.JOBS[site.job].title, 12, Color.WHITE)
+
+
+# Pinindot ba ang job site? Lalakad doon (sa NPC kung meron), o lilipat ng kontinente.
+func _tap_mine(at_screen: Vector2) -> bool:
+	for site: Dictionary in _mine_sites():
+		var local := _mine_local(site)
+		if zoomed and (absf(local.x) > 1 or absf(local.y) > 1):
+			continue
+		if at_screen.distance_to(_iso(local) + Vector2(0, -14)) > 28.0:
+			continue
+		var to: Vector3 = site.npc if site.job else site.at
+		if _here():
+			battle._walk_to(to)
+			battle.set_tp(to)
+		else:
+			battle._enter(continent, battle._area_of(to))
+		return true
+	return false
 
 
 # Buhay na boss: kung nasaan sila ngayon. Patay: abo, may count-down.
@@ -636,6 +727,18 @@ func _spot(at: Vector2) -> Vector2:
 	return _iso(local / maxf(1.0, maxf(absf(local.x), absf(local.y))))
 
 
+# Marka ng Teleport Scroll location.
+func _draw_tp() -> void:
+	if not _here() or battle.tp_spot == Vector3.INF:
+		return
+	var p := _spot(Vector2(battle.tp_spot.x, battle.tp_spot.z))
+	var points := PackedVector2Array([p, p + Vector2(-11, -16), p + Vector2(0, -32), p + Vector2(11, -16)])
+	board.draw_colored_polygon(points, Color("c58bff"))
+	points.append(p)
+	board.draw_polyline(points, INK, 2, true)
+	_write(p + Vector2(0, -38), "TP", 16, Color("e0c4ff"))
+
+
 # Linya mula sa hero papunta sa pupuntahan.
 func _draw_route() -> void:
 	if not _here() or battle.move_to == Vector3.INF:
@@ -703,6 +806,7 @@ func _draw_panels() -> void:
 	_write(top + Vector2(14, 144), "Tap to walk there" if _here() else "Tap to travel", 18, Color("ffd84a"), 220)
 
 	_draw_boss_card()
+	_draw_job_card()
 
 	_panel(Rect2(16, 488, 240, 216), GOLD)
 	_write(Vector2(30, 516), "LEGEND", 16, GOLD, 200)
@@ -740,11 +844,13 @@ func _on_input(event: InputEvent) -> void:
 
 
 func _tap(at_screen: Vector2) -> void:
-	for panel in [Rect2(370, 10, 540, 70), Rect2(16, 488, 240, 216)]:  # header at legend
+	for panel in [Rect2(370, 10, 540, 70), Rect2(16, 488, 240, 216), JOB_CARD]:  # header, legend, at job
 		if panel.has_point(at_screen):
 			return
 	if BOSS_CARD.has_point(at_screen):
 		_tap_boss(floori((at_screen.y - BOSS_CARD.position.y - 34) / BOSS_ROW))
+		return
+	if _tap_mine(at_screen):
 		return
 	if _tap_mob(at_screen):
 		return
@@ -767,7 +873,9 @@ func _tap(at_screen: Vector2) -> void:
 		area = MobData.area_of(point)
 		at = point
 	if _here():
-		battle._walk_to(Vector3(at.x * half.x, 0, at.y * half.y))  # bukas pa rin; X ang pangsara
+		var goal := Vector3(at.x * half.x, 0, at.y * half.y)
+		battle._walk_to(goal)  # bukas pa rin; X ang pangsara
+		battle.set_tp(goal)
 	else:
 		battle._enter(continent, area)
 
@@ -779,6 +887,7 @@ func _tap_boss(row: int) -> void:
 	var at: Vector3 = bosses[row].pos
 	if _here():
 		battle._walk_to(at)
+		battle.set_tp(at)
 	else:
 		battle._enter(continent, battle._area_of(at))
 
@@ -788,7 +897,7 @@ func _tap_mob(at: Vector2) -> bool:
 	for i in cards.size():
 		var row := floori((at.y - cards[i].position.y - 38) / 25.0)
 		if cards[i].has_point(at) and row >= 0 and row < 3:
-			battle.hunt.from_map(continent, i * 3 + row)
+			_hunt(i * 3 + row)
 			return true
 	var best := 30.0
 	var zone := -1
@@ -809,5 +918,16 @@ func _tap_mob(at: Vector2) -> bool:
 				zone = i
 	if zone < 0:
 		return false
-	battle.hunt.from_map(continent, zone, found)
+	_hunt(zone, found)
 	return true
+
+
+# Piliin ang mob; sa parehong kontinente, doon din ang TP location.
+func _hunt(zone: int, mob: Variant = null) -> void:
+	var here := _here()
+	battle.hunt.from_map(continent, zone, mob)
+	if not here:
+		return
+	var goal: Vector3 = battle.target.position if is_instance_valid(battle.target) else battle.move_to
+	if goal != Vector3.INF:
+		battle.set_tp(goal)

@@ -9,6 +9,7 @@ const Models := preload("res://scripts/models.gd")
 const StatData := preload("res://scripts/stat_data.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
+const MobSkills := preload("res://scripts/mob_skills.gd")
 const MobRoster := preload("res://scripts/mob_roster.gd")
 const MobData := preload("res://scripts/mob_data.gd")
 const REST := 60 * 60  # segundo bago puwedeng i-summon ulit ang namatay na pet
@@ -37,6 +38,10 @@ var resting := []  # mga pet na nasa bag ng player: {form, level, xp, ready_at}
 var down := 0.0  # segundo bago mag-respawn
 var returning := false  # tumatakbo pabalik sa player; hindi muna umaatake
 var wait := 0.0  # oras bago ang susunod na atake
+var fx := {}  # mga status ng pet (mob_skills.gd)
+var waits := {}  # active -> segundo ng cooldown
+var bled_at := Vector3.ZERO
+var wind_at := 0  # Second Wind
 
 
 func load_data(data: Dictionary) -> void:
@@ -63,7 +68,7 @@ func data() -> Dictionary:
 func max_hp() -> float:
 	if form.is_empty():
 		return 50.0 + level * 10
-	return _grown("hp", 0.12)
+	return _grown("hp", 0.12) * (1.0 + MobSkills.total(skills(), "hp"))
 
 
 # Eksaktong stats ng mob sa level nang ma-tame; lumalaki sa parehong formula ng mob.
@@ -72,7 +77,132 @@ func _grown(key: String, rate: float) -> float:
 
 
 func atk() -> float:
-	return _grown("atk", 0.10)
+	return _grown("atk", 0.10) * MobSkills.power(skills(), fx, hp / max_hp())
+
+
+# Skills ng na-tame; walang laman ang Water Spirit at ang mga lumang save.
+func skills() -> Dictionary:
+	return form.get("skills", MobSkills.none())
+
+
+func defense(magic: bool) -> float:
+	return form.get("mdef" if magic else "pdef", 0.0) * (1.0 + MobSkills.total(skills(), "mdef" if magic else "pdef"))
+
+
+# Active (0, 1) o ultimate (2) sa slot; "" kung wala.
+func skill_at(index: int) -> String:
+	var own := skills()
+	if index == 2:
+		return own.u
+	return own.a[index] if index < own.a.size() else ""
+
+
+# Gamitin ang skill ng pet. "manual" = may paliwanag kapag hindi tumuloy.
+func use_skill(battle: Node, index: int, manual := false) -> bool:
+	var id := skill_at(index)
+	var hero: Node3D = battle.hero
+	if id == "" or not node or down > 0 or hero.hp <= 0 or battle.cinema or battle.indoors or MobSkills.held(fx) or fx.has("fear") or fx.has("silence") or waits.get(id, 0.0) > 0:
+		return false
+	var info: Dictionary = MobSkills.ACTIVES[id]
+	if info.has("heal"):
+		if not manual and hp > max_hp() * 0.7 and hero.hp > hero.max_hp * 0.7:
+			return false
+		hp = minf(hp + max_hp() * info.heal, max_hp())
+		hero.hp = minf(hero.hp + hero.max_hp * info.heal, hero.max_hp)
+		hero.bar.value = hero.hp
+		battle._refresh()
+	elif info.has("cleanse"):
+		if not manual and not MobSkills.BAD.any(func(kind): return fx.has(kind) or hero.fx.has(kind)):
+			return false
+		MobSkills.cleanse(fx)
+		MobSkills.cleanse(hero.fx)
+	elif info.has("me") or info.has("ally"):
+		var fighting: bool = battle.mobs.any(func(mob): return mob.angry)
+		if not manual and not fighting:
+			return false
+		if info.has("me"):
+			MobSkills.put(fx, info.me)
+		else:
+			MobSkills.put(hero.fx, info.ally)
+	else:
+		var targets := _targets(battle, info)
+		if targets.is_empty():
+			if manual:
+				battle._popup(hero.position, "No target", Color("9fb0c8"))
+			return false
+		node.rotation.y = atan2(targets[0].position.x - node.position.x, targets[0].position.z - node.position.z)
+		for mob in targets:
+			for n in info.get("hits", 1):
+				if mob.hp > 0:
+					_strike(battle, mob, info.get("hit", 0.0), info.get("foe", []), info.get("drain", 0.0))
+	waits[id] = info.cd
+	battle._popup(node.position + Vector3(0, 0.5, 0), info.name, Color("8fe0ff"))
+	return true
+
+
+# Una ang inaatake ng pet; kapag "area", kasama ang mga galit na mob sa paligid nito.
+func _targets(battle: Node, info: Dictionary) -> Array:
+	var radius: float = MobSkills.ULT_AREA if info.has("ult") else MobSkills.AREA
+	var reach: float = info.get("range", radius if info.has("area") else form.reach + 0.5)
+	var close := func(mob: Variant) -> bool: return _reachable(battle, mob) and node.position.distance_to(mob.position) <= reach
+	var first: Variant = null
+	for mob in [prey, locked, battle.target]:
+		if close.call(mob):
+			first = mob
+			break
+	if not first:
+		return []
+	var found := [first]
+	if info.has("area"):
+		for mob in battle.mobs:
+			if mob != first and mob.angry and _reachable(battle, mob) and first.position.distance_to(mob.position) <= radius and found.size() < info.get("most", 99):
+				found.append(mob)
+	return found
+
+
+# Isang tama ng pet, kasama ang passives ng pet at ng kalaban. mult 0 = status lang.
+func _strike(battle: Node, mob: Variant, mult: float, status := [], drain := 0.0) -> void:
+	var own := skills()
+	var magic: bool = form.magic
+	var guard: float = mob.mdef if magic else mob.pdef
+	var pierce: float = guard * MobSkills.total(own, "mpen" if magic else "ppen")
+	var bite: float = StatData.damage(atk(), guard, pierce)
+	mob.pet_hit()
+	if MobSkills.misses(fx):  # paralysis o blind ng pet
+		battle._popup(mob.position, "MISS", Color("9fb0c8"))
+		return
+	var dealt := 0.0
+	if mult > 0:
+		dealt = StatData.damage(atk() * mult, guard, pierce) * (1.0 + battle.bonus("beast") + MobSkills.total(own, "slayer" if mob.has_meta("tier") else "hunter"))
+		var crit: bool = randf() < MobSkills.total(own, "crit")
+		if crit:
+			dealt *= StatData.CRIT_POWER + MobSkills.total(own, "critdmg")
+		dealt = MobSkills.incoming(mob.skills, mob.fx, dealt, magic)
+		if dealt <= 0:
+			battle._popup(mob.position, "DODGE", Color("9fb0c8"))
+			return
+	if status:
+		var strength: float = status[2] * bite if status[0] in ["poison", "burn", "tempest", "bleed"] else status[2]
+		MobSkills.put(mob.fx, status, strength, mob.skills)
+	if mult > 0 and randf() < MobSkills.total(own, "venom"):
+		MobSkills.put(mob.fx, ["poison", 3.0, 0.0], bite * 0.2)
+	if mult > 0 and randf() < MobSkills.total(own, "frost"):
+		MobSkills.put(mob.fx, ["slow", 2.0, 0.3], -1.0, mob.skills)
+	if dealt <= 0:
+		return
+	var back: float = dealt * (MobSkills.total(mob.skills, "thorns") + MobSkills.value(mob.fx, "reflect"))
+	if node.position.distance_to(mob.position) < 2.5:
+		back += mob.atk * MobSkills.total(mob.skills, "scorch")
+	mob.hurt(dealt)
+	mob.flinch()
+	battle._popup(mob.position, str(int(dealt)), Color("8fe0ff"))
+	hp = minf(hp + dealt * (MobSkills.total(own, "steal") + drain), max_hp())
+	if back > 0 and hp > 1.0:
+		hurt(battle, minf(back, hp - 1.0))
+	if mob.hp <= 0:
+		battle._reward(mob)
+		if is_same(prey, mob):
+			prey = null
 
 
 # Para sa lumang save: stats ng mob na may parehong pangalan, sa kasalukuyang level ng pet.
@@ -153,10 +283,26 @@ func title() -> String:
 	return form.get("name", NAME)
 
 
+# Anyo ng boss pet na ilalagay sa Pet Bag (parehong laman ng ginagawa ng set_form).
+func boss_form(mob: Dictionary) -> Dictionary:
+	var keep := form
+	form = {}
+	for key in ["name", "shape", "color", "tint", "glb", "skills"]:
+		if mob.has(key):
+			form[key] = mob[key]
+	if form.has("shape"):
+		form.boss = false  # maliit lang bilang pet
+	_copy_stats(mob, mob)
+	var made := form
+	form = keep
+	return made
+
+
 # Palitan ang anyo ayon sa na-tame na mob.
 func set_form(mob: Dictionary) -> void:
 	form = {}
-	for key in ["name", "shape", "color", "tint", "glb"]:
+	fx.clear()
+	for key in ["name", "shape", "color", "tint", "glb", "skills"]:
 		if mob.has(key):
 			form[key] = mob[key]
 	if form.has("shape"):
@@ -215,8 +361,19 @@ static func _water(tint: Color, wobble: float) -> ShaderMaterial:
 # Umaatake lang kapag may anyo na. Uunahin ang naka-lock, sunod ang umaatake sa player (Auto Protect),
 # sunod ang inatake ng player (tingnan ang assist).
 func turn(battle: Node, delta: float) -> void:
-	wait -= delta
+	wait -= delta * MobSkills.speed(skills(), fx, hp / max_hp())
+	for id in waits:
+		waits[id] -= delta
 	if form.is_empty() or not node or down > 0:
+		return
+	var dot := MobSkills.tick(fx, delta, node.position.distance_to(bled_at) > 0.01)
+	bled_at = node.position
+	if dot > 0:
+		hurt(battle, dot)
+		if down > 0:
+			return
+	hp = minf(hp + max_hp() * MobSkills.total(skills(), "regen") * delta, max_hp())
+	if MobSkills.held(fx) or fx.has("fear"):
 		return
 	var hero: Node3D = battle.hero
 	if hero.hp <= 0 or Graveyard.inside(battle, hero.position):
@@ -244,6 +401,9 @@ func turn(battle: Node, delta: float) -> void:
 			for mob in battle.mobs:
 				if _valid(battle, mob) and (mob.angry or not mob.has_meta("tier")) and (not prey or node.position.distance_to(mob.position) < node.position.distance_to(prey.position)):
 					prey = mob
+	for i in 3:
+		if battle.pet_skill_auto[i] and use_skill(battle, i):
+			return
 	if not prey or wait > 0 or node.position.distance_to(prey.position) > form.reach + 0.3:
 		return
 	wait = form.cooldown
@@ -254,14 +414,7 @@ func turn(battle: Node, delta: float) -> void:
 	var lunge := model.create_tween()
 	lunge.tween_property(model, "position", rest + Vector3(0, 0, 0.5), 0.1)
 	lunge.tween_property(model, "position", rest, 0.15)
-	var dealt := StatData.damage(atk(), prey.mdef if form.magic else prey.pdef)
-	prey.pet_hit()
-	prey.hurt(dealt)
-	prey.flinch()
-	battle._popup(prey.position, str(int(dealt)), Color("8fe0ff"))
-	if prey.hp <= 0:
-		battle._reward(prey)
-		prey = null
+	_strike(battle, prey, 1.0)
 
 
 # Tinatawag ng player_attack kapag tinamaan ng player ang mob.
@@ -324,6 +477,11 @@ func toggle_lock(battle: Node) -> void:
 
 
 func hurt(battle: Node, damage: float) -> void:
+	var wind := MobSkills.total(skills(), "wind")
+	if wind > 0 and damage >= hp and int(Time.get_unix_time_from_system()) >= wind_at:
+		wind_at = int(Time.get_unix_time_from_system()) + 180
+		damage = 0.0
+		hp = max_hp() * wind
 	hp = maxf(hp - damage, 0.0)
 	battle._popup(node.position, str(int(damage)), Color("ff6b5e"))
 	if hp > 0:
@@ -331,6 +489,7 @@ func hurt(battle: Node, damage: float) -> void:
 	if not form.is_empty():
 		_fall(battle)
 	down = 3.0
+	fx.clear()
 	returning = false
 	prey = null
 	locked = null
@@ -418,6 +577,7 @@ func summon(battle: Node, index: int) -> void:
 	returning = false
 	prey = null
 	locked = null
+	fx.clear()
 	_swap_model(battle.hero.position + Vector3(side, 0, 0.6))
 	battle._popup(battle.hero.position, "%s summoned!" % title(), Color("fff2a8"))
 	battle._store()
@@ -439,6 +599,7 @@ func revive(hero: Node3D) -> void:
 	down = 0.0
 	returning = false
 	prey = null
+	fx.clear()
 	hp = max_hp()
 	sp = 100.0
 	if node:
@@ -474,7 +635,9 @@ func follow(hero: Node3D, delta: float) -> void:
 		time += delta
 		var way := goal - node.position
 		node.rotation.y = atan2(way.x, way.z)
-		node.position = node.position.move_toward(goal, clampf(gap * 3.0, 2.0, RUN_SPEED) * delta)
+		var pace: float = (1.0 + MobSkills.total(skills(), "speed")) * MobSkills.pace(fx)
+		if not fx.has("root") and not MobSkills.held(fx):
+			node.position = node.position.move_toward(goal, clampf(gap * 3.0, 2.0, RUN_SPEED) * pace * delta)
 		node.position.y = 0.0 if returning or gap > 3.0 else absf(sin(time * 10.0)) * 0.12  # malayo: takbo, walang talon
 	else:
 		node.position.y = 0.0
