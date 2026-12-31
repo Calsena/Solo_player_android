@@ -32,6 +32,7 @@ var picture := SubViewportContainer.new()
 var stage := SubViewport.new()
 var camera := Camera3D.new()
 var model: Node3D
+var icon := TextureRect.new()  # PNG ng mob; kapalit ng 3D model kapag mayroon
 var shown := 0  # instance id ng mob na nasa larawan
 
 
@@ -109,6 +110,11 @@ func _build_picture() -> void:
 		back.draw_circle(PICTURE / 2, PICTURE.x / 2, Color(1, 1, 1, 0.14))
 		back.draw_arc(PICTURE / 2, PICTURE.x / 2 - 1, 0, TAU, 48, Color("c0504d"), 2, true))
 	picture.add_child(back)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = MOUSE_FILTER_IGNORE
+	icon.size = PICTURE
+	picture.add_child(icon)
 
 
 func _set_skills(mob: Node) -> void:
@@ -183,6 +189,12 @@ func _mark_active(area: Rect2, id: String, font: Font) -> void:
 func _show_mob(mob: Node) -> void:
 	if model:
 		model.free()
+		model = null
+	var path := _icon_path(mob)
+	icon.visible = path != ""
+	if icon.visible:
+		icon.texture = HudStyle.art(path)
+		return
 	model = Models.make(mob.data.name, mob.data)
 	model.rotation.y = 0.4
 	stage.add_child(model)
@@ -193,6 +205,21 @@ func _show_mob(mob: Node) -> void:
 	var center := model.transform * bounds.get_center()
 	var distance := maxf(bounds.size.length(), 0.5) * 1.45
 	camera.look_at_from_position(center + Vector3(0, 0.25, 1).normalized() * distance, center)
+
+
+# Parehong PNG ng tactical map (assets/mobs/icons); "" kung wala pa. Boss: PNG ng mob na pinagbasehan.
+func _icon_path(mob: Node) -> String:
+	var title: String = mob.data.name
+	icon.modulate = Color.WHITE
+	if int(mob.get_meta("tier", -1)) == battle.bosses.ELEMENTAL:  # kakulay ng elemento
+		var list: Array = battle.bosses.MobRoster.LIST
+		title = list[battle.continent % list.size()][battle.bosses.TIERS[battle.bosses.ELEMENTAL].source].DATA.name
+		icon.modulate = battle.bosses.element()[1].lightened(0.4)
+	for prefix in ["", "Elder ", "Giant ", "Ancient ", "Alpha "]:
+		var path := "res://assets/mobs/icons/%s.png" % title.trim_prefix(prefix).to_snake_case()
+		if (prefix == "" or title.begins_with(prefix)) and ResourceLoader.exists(path):
+			return path
+	return ""
 
 
 # Nasa loob ng kahon, sa kaliwa ng pangalan at HP.

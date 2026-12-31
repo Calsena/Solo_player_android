@@ -4,13 +4,15 @@
 @tool
 extends EditorScript
 
-const FOLDERS := ["res://assets/items", "res://assets/status", "res://assets/skills"]
+const FOLDERS := ["res://assets/items", "res://assets/status", "res://assets/skills", "res://assets/sites", "res://assets/mobs/icons"]
 const MAX_SIDE := 256
 
 
 func _run() -> void:
 	var done := 0
 	for folder: String in FOLDERS:
+		if not DirAccess.dir_exists_absolute(folder):
+			continue
 		for file in DirAccess.get_files_at(folder):
 			if file.get_extension() != "png":
 				continue

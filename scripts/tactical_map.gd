@@ -26,15 +26,18 @@ const MapLayout := preload("res://scripts/map_layout.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
 const MineData := preload("res://scripts/mine_data.gd")
 const Terrain := preload("res://scripts/map_terrain.gd")
+const WorldMap := preload("res://scripts/world_map.gd")
 const SCALE_MAX := 6.0  # pinakamalapit na pinch zoom
 const DRAG_START := 16.0  # pixel bago ituring na drag ang pindot
 const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.2, 0.18), "area": 0}  # zone ng Mushroom: silangang bahagi ng gitna
 
 const BOSS_CARD := Rect2(16, 270, 240, 208)  # listahan ng 5 boss
 const BOSS_ROW := 34.0
-const JOB_CARD := Rect2(264, 478, 190, 150)  # sa labas ng diamond ng mapa
+const JOB_CARD := Rect2(264, 96, 190, 150)  # katabi ng quest zone, sa labas ng diamond ng mapa
 
-var cards: Array[Rect2] = [Rect2(1024, 96, 240, 132), Rect2(1024, 240, 240, 132), Rect2(1024, 384, 240, 132)]
+const ROW_TOP := 40.0  # unang mob sa card
+const ROW_STEP := 34.0
+var cards: Array[Rect2] = [Rect2(1000, 84, 272, 158), Rect2(1000, 248, 272, 158), Rect2(1000, 412, 272, 158)]
 var quest_card := Rect2(16, 96, 240, 164)
 var scenery := []  # [pwesto, area], nakaayos mula likod papuntang harap
 var time := 0.0
@@ -93,8 +96,8 @@ func _ready() -> void:
 	reset_button = _nav("Reset", Vector2(920, 12), 96)
 	reset_button.pressed.connect(_reset_view)
 	# - + : zoom sa gitna ng mapa (bukod sa pinch at scroll wheel).
-	_nav("-", Vector2(1024, 540), 115).pressed.connect(func(): _zoom_at(CENTER, 1 / 1.3))
-	_nav("+", Vector2(1149, 540), 115).pressed.connect(func(): _zoom_at(CENTER, 1.3))
+	_nav("-", Vector2(1024, 578), 115).pressed.connect(func(): _zoom_at(CENTER, 1 / 1.3))
+	_nav("+", Vector2(1149, 578), 115).pressed.connect(func(): _zoom_at(CENTER, 1.3))
 	cancel_button = _nav("", Vector2(1024, 644), 240)
 	cancel_button.add_theme_font_size_override("font_size", 18)
 	HudStyle.paint(cancel_button, Color("5a6072"))
@@ -174,10 +177,10 @@ func _process(delta: float) -> void:
 	var grow := view_scale / baked_scale
 	land.scale = Vector2.ONE * grow
 	land.position = CENTER + view_offset - (CENTER + baked_offset) * grow
-	# Habang gumagalaw ang view: bawat frame; kung hindi, 20 beses kada segundo lang.
+	# Habang gumagalaw ang view: bawat frame; kung hindi, 10 beses kada segundo lang.
 	redraw_wait -= delta
 	if moved or redraw_wait <= 0:
-		redraw_wait = 0.05
+		redraw_wait = 0.1  # iwas lag
 		board.queue_redraw()
 
 
@@ -294,6 +297,7 @@ func _draw_board() -> void:
 		_draw_status()
 		return
 	_draw_names()
+	_draw_exits()
 	_draw_quest_zone()
 	_draw_grave()
 	_draw_packs()
@@ -377,7 +381,7 @@ func _draw_zoom() -> void:
 	for mob in near:
 		var p := _near(Vector2(mob.position.x, mob.position.z))
 		board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
-		board.draw_texture_rect(mob.get_meta("sprite"), Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false, mob.get_meta("tint"))
+		_draw_mob_icon(mob.data.name, mob.get_meta("sprite"), mob.get_meta("tint"), Rect2(p + Vector2(-18, -32), Vector2(36, 36)))
 		if mob.data.name == battle.hunt.kind:
 			_mark_target(p)
 	_draw_peaks()
@@ -553,6 +557,15 @@ func _mark_target(p: Vector2) -> void:
 	_write(p + Vector2(0, -42), "TARGET", 14, Color("ff8a7a"))
 
 
+# Sariling PNG ng mob sa assets/mobs/icons; kung wala pa, ang dating hugis na may kulay.
+func _draw_mob_icon(mob_name: String, sprite: Texture2D, tint: Color, area: Rect2, shade := Color.WHITE) -> void:
+	var picture := "res://assets/mobs/icons/%s.png" % mob_name.to_snake_case()
+	if ResourceLoader.exists(picture):
+		board.draw_texture_rect(HudStyle.art(picture), area.grow(area.size.x * 0.15), false, shade)
+	else:
+		board.draw_texture_rect(sprite, area, false, tint)
+
+
 func _draw_packs() -> void:
 	var spots := _pack_spots()
 	for area in PACKS.size():
@@ -566,7 +579,7 @@ func _draw_packs() -> void:
 			var pulse := fmod(time * 0.7 + n * 0.33, 1.0)
 			board.draw_arc(p, 8 + pulse * 18, 0, TAU, 32, Color(1, 0.42, 0.37, 1.0 - pulse), 2, true)
 			board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
-			board.draw_texture_rect(found[n].sprite, Rect2(p + Vector2(-18, -32), Vector2(36, 36)), false, found[n].tint)
+			_draw_mob_icon(found[n].name, found[n].sprite, found[n].tint, Rect2(p + Vector2(-18, -32), Vector2(36, 36)))
 			_write(p + Vector2(0, 22), found[n].name, 13)
 			if _here() and found[n].name == battle.hunt.kind:
 				_mark_target(p)
@@ -609,6 +622,13 @@ func _draw_mines() -> void:
 		if zoomed and (absf(local.x) > 1 or absf(local.y) > 1):
 			continue
 		var p := _iso(local) + Vector2(0, -14)
+		var picture := "res://assets/sites/%s.png" % String(site.name).to_snake_case()
+		if ResourceLoader.exists(picture):
+			board.draw_texture_rect(HudStyle.art(picture), Rect2(p + Vector2(-32, -36), Vector2(64, 64)), false)
+			_write(p + Vector2(0, 34), site.name, 14, site.color)
+			if site.job:
+				_write(p + Vector2(0, 49), "%s NPC" % MineData.JOBS[site.job].title, 12, Color.WHITE)
+			continue
 		var shape := PackedVector2Array([p + Vector2(0, -18), p + Vector2(18, 0), p + Vector2(0, 18), p + Vector2(-18, 0)])
 		board.draw_colored_polygon(shape, INK)
 		shape.append(shape[0])
@@ -670,7 +690,8 @@ func _draw_bosses() -> void:
 func _boss_icon(tier: int, area: Rect2) -> void:
 	var source: Dictionary = MobRoster.LIST[continent % MobRoster.LIST.size()][battle.bosses.TIERS[tier].source].DATA
 	var tint: Color = battle.bosses.element(continent)[1] if tier == battle.bosses.ELEMENTAL else source.get("tint", Color.WHITE)
-	board.draw_texture_rect(source.sprite, area, false, tint)
+	var shade: Color = tint.lightened(0.4) if tier == battle.bosses.ELEMENTAL else Color.WHITE
+	_draw_mob_icon(source.name, source.sprite, tint, area, shade)
 
 
 # 5 boss ng kontinente: itsura, uri, pangalan, level o count-down. Pindot = pupunta.
@@ -765,6 +786,15 @@ func _draw_names() -> void:
 		_write(_iso(NAMES_AT[i]) + Vector2(0, 12), (ZONES if continent == 0 else SIDES)[i], 20, Color(1, 1, 1, 0.8))
 
 
+# Saan papunta ang 4 na dulo ng daan.
+func _draw_exits() -> void:
+	var near := WorldMap.neighbours(continent)
+	for way: String in WorldMap.WAYS:
+		if near[way] >= 0:
+			var at := _iso(WorldMap.WAYS[way] * 1.07)
+			_write(at + Vector2(0, 6), "to %d. %s" % [near[way] + 1, WorldData.continent_name(near[way])], 15, GOLD)
+
+
 func _draw_compass() -> void:
 	var north := Vector2(880, 170)  # pahilaga = -z, pataas-pakanan sa isometric
 	var way := Vector2(ISO.x, -ISO.y).normalized()
@@ -790,12 +820,12 @@ func _draw_panels() -> void:
 		var found := MobRoster.area(continent, i)
 		var levels := WorldData.area_levels(continent, i)
 		for n in 3:
-			board.draw_texture_rect(found[n].sprite, Rect2(at + Vector2(12, 38 + n * 25), Vector2(22, 22)), false, found[n].tint)
+			_draw_mob_icon(found[n].name, found[n].sprite, found[n].tint, Rect2(at + Vector2(12, ROW_TOP + n * ROW_STEP), Vector2(30, 30)))
 			if _here() and found[n].name == battle.hunt.kind:
-				board.draw_rect(Rect2(at + Vector2(8, 38 + n * 25), Vector2(card.size.x - 16, 23)), Color(1, 0.3, 0.24, 0.45))
-			_write(at + Vector2(40, 55 + n * 25), "%s  Lv %d" % [found[n].name, levels[n]], 15, Color.WHITE, 195)
+				board.draw_rect(Rect2(at + Vector2(8, ROW_TOP + n * ROW_STEP), Vector2(card.size.x - 16, 32)), Color(1, 0.3, 0.24, 0.45))
+			_write(at + Vector2(50, ROW_TOP + 22 + n * ROW_STEP), "%s  Lv %d" % [found[n].name, levels[n]], 19, Color.WHITE, 214)
 		if i == hero_area:
-			_write(at + Vector2(10, 124), "You are here", 14, Color("8fe0ff"), 220)
+			_write(at + Vector2(10, 152), "You are here", 14, Color("8fe0ff"), 250)
 
 	_panel(quest_card, Color("ffd84a"))
 	var top := quest_card.position
@@ -914,7 +944,7 @@ func _tap_place(at: Vector2) -> bool:
 # Pinindot ba ang isang mob? Sa card (hanay), sa kawan sa mapa, o sa mob mismo kapag naka-zoom.
 func _tap_mob(at: Vector2) -> bool:
 	for i in cards.size():
-		var row := floori((at.y - cards[i].position.y - 38) / 25.0)
+		var row := floori((at.y - cards[i].position.y - ROW_TOP) / ROW_STEP)
 		if cards[i].has_point(at) and row >= 0 and row < 3:
 			_hunt(i * 3 + row)
 			return true

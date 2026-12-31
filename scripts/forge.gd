@@ -6,6 +6,7 @@ extends ColorRect
 
 const MineData := preload("res://scripts/mine_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
+const MobTrinkets := preload("res://scripts/mob_trinkets.gd")
 const Gear := preload("res://scripts/gear.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const FishData := preload("res://scripts/fish_data.gd")
@@ -270,6 +271,11 @@ func _take(parts: Dictionary) -> void:
 func _group(part: String) -> Array:
 	if not part.begins_with("Any "):
 		return [part]
+	if part == Gear.TRINKET:  # sariling drop ng mob sa Continent 8-33
+		var trinkets := []
+		for mob: String in MobTrinkets.OWN:
+			trinkets.append_array(MobTrinkets.OWN[mob])
+		return trinkets
 	if part == CharmData.TROPHY:  # hindi kasama ang Essence, Soul Crystal, at Sigil
 		var found := []
 		for ending in ["Core", "Heart", "Grand Fang", "Grand Hide"]:
@@ -340,6 +346,8 @@ func _gear_state(slot: String, refining: bool) -> Dictionary:
 		var cost := {MineData.core(Gear.tier(level), side): 1}
 		price = 0 if _is_miner() else Gear.UPGRADE_FEE * (Gear.tier(level) + 1)
 		var need := level * Gear.PLAYER_STEP
+		if level >= Gear.REFINE_FROM:  # Lv 5 pataas: abot na ng player ang Continent 8
+			cost[Gear.TRINKET] = (level - Gear.REFINE_FROM + 1) * Gear.TRINKET_STEP
 		if level >= Gear.MAX_LEVEL:
 			note = "Max gear level"
 		elif battle.level < need:

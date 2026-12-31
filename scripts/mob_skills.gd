@@ -5,6 +5,7 @@
 extends RefCounted
 
 const StatData := preload("res://scripts/stat_data.gd")
+const MobKin := preload("res://scripts/mob_kin.gd")
 
 # ===== Pang-balance: dito baguhin =====
 const WILD_POWER := 0.7  # lakas ng active ng common mob (boss: buo)
@@ -169,6 +170,7 @@ static func none() -> Dictionary:
 # Bunot ng variant ng isang common mob.
 static func roll(mob_name: String) -> Dictionary:
 	var out := none()
+	mob_name = MobKin.of(mob_name)
 	if not SPECIES.has(mob_name):
 		return out
 	var pick := randi() % 100

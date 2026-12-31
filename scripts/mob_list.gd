@@ -20,24 +20,32 @@ var content := 0.0  # taas ng buong listahan
 var sliding := false  # hawak ang slider
 var height := HEAD  # taas ng panel ngayon
 var drop := 0.0  # ibinaba dahil sa slide hide
+var lines := []  # nakaguhit: pamagat ng grupo (String) o row
+var pressed_at := Vector2.INF  # INF = hindi tap (nag-scroll)
 
 
 func _ready() -> void:
 	clip_contents = true  # putol ang lampas sa panel
 	set_anchors_preset(PRESET_BOTTOM_LEFT)
-	offset_left = 262  # lampas sa abot ng joystick
+	offset_left = 218  # lampas sa abot ng joystick
 	offset_right = offset_left + WIDTH
 	offset_bottom = -16
 	offset_top = offset_bottom - HEAD
 
 
-# Hilahin ang daliri (o mouse wheel sa PC) para mag-scroll.
+# Hilahin ang daliri (o mouse wheel sa PC) para mag-scroll; pindutin ang mob o boss para targetin.
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		sliding = event.pressed and event.position.x >= WIDTH - BAR and event.position.y >= HEAD
+		if event.pressed:
+			pressed_at = Vector2.INF if sliding else event.position
+		elif pressed_at.distance_to(event.position) < 10.0 and event.position.y >= HEAD:
+			_pick(int((event.position.y - HEAD - 2 + scroll) / ROW))
 		if sliding:
 			_slide_to(event.position.y)
 	elif event is InputEventScreenDrag:
+		if pressed_at.distance_to(event.position) >= 10.0:
+			pressed_at = Vector2.INF
 		if sliding:
 			_slide_to(event.position.y)
 		else:
@@ -45,6 +53,30 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_scroll_by(-ROW if event.button_index == MOUSE_BUTTON_WHEEL_UP else ROW)
 	accept_event()
+
+
+# Mob: pinakamalapit na may ganoong pangalan. Boss na wala pang katawan: lalakad muna papunta.
+func _pick(n: int) -> void:
+	if n < 0 or n >= lines.size() or lines[n] is String:
+		return
+	var row: Dictionary = lines[n]
+	var found: Node3D
+	if row.group == "MOBS":
+		for mob in battle.mobs:
+			if not mob.has_meta("tier") and mob.hp > 0 and mob.get_meta("title") == row.title:
+				if not found or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(found.position):
+					found = mob
+	elif row.group == "BOSSES":
+		for boss in battle.bosses.list:
+			if battle.bosses.alive(boss) and battle.bosses.title_of(boss.tier) == row.title:
+				if is_instance_valid(boss.unit):
+					found = boss.unit
+				else:
+					battle._walk_to(boss.pos)
+	if found:
+		battle.gate_goal = false
+		battle.pan = Vector3.ZERO
+		battle.hunt.pick(found)
 
 
 func _scroll_by(amount: float) -> void:
@@ -127,7 +159,7 @@ func _add(found: Dictionary, title: String, sprite: Variant, tint: Color, gap: f
 
 func _draw() -> void:
 	var font := HudStyle.theme().default_font
-	var lines := []  # pamagat ng grupo (String) o row
+	lines = []
 	var group := ""
 	for row in rows:
 		if row.group != group:

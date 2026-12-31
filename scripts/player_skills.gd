@@ -38,7 +38,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	visible = battle.controls.visible  # nakatago habang may ritwal
-	queue_redraw()
+	if Engine.get_process_frames() % 6 == 0:  # iwas lag
+		queue_redraw()
 
 
 func _cell(i: int) -> Rect2:

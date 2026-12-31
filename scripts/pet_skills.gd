@@ -47,7 +47,8 @@ func _process(_delta: float) -> void:
 	if picker and slide < 1.0:
 		_toggle_picker()
 	_refresh_picker()
-	queue_redraw()
+	if Engine.get_process_frames() % 6 == 0:  # iwas lag
+		queue_redraw()
 
 
 func _has_ult() -> bool:

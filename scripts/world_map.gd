@@ -12,6 +12,12 @@ const SPOTS := [  # gitna ng bawat isla sa earth.png
 	Vector2(131, 600), Vector2(315, 600), Vector2(459, 609), Vector2(656, 601), Vector2(824, 611), Vector2(972, 610), Vector2(1132, 612),
 ]
 
+# Hanay ng mga isla, kaliwa pakanan (index sa SPOTS).
+const ROWS := [[0, 1, 2, 3, 4, 5, 6], [12, 11, 10, 9, 8, 7], [13, 14, 15, 16, 17, 18, 19], [25, 24, 23, 22, 21, 20], [26, 27, 28, 29, 30, 31, 32]]
+const SHIFT := [1, 0, 1, 0]  # aling isla sa mahabang hanay ang katapat (para tuloy ang 7-8, 20-21, atbp.)
+const WAYS := {"N": Vector2(0, -1), "S": Vector2(0, 1), "W": Vector2(-1, 0), "E": Vector2(1, 0)}
+const STUB := 46.0  # daan papunta sa dagat kapag walang katabi
+
 var battle: Node
 var picked := -1
 var board := Control.new()
@@ -70,10 +76,7 @@ func _close() -> void:
 
 func _draw_board() -> void:
 	board.draw_texture(MAP, Vector2.ZERO)
-	for i in SPOTS.size() - 1:
-		var steps := int(SPOTS[i].distance_to(SPOTS[i + 1]) / 16)
-		for step in range(2, steps - 1):
-			board.draw_circle(SPOTS[i].lerp(SPOTS[i + 1], float(step) / steps), 3, Color("fff4d6"))
+	_draw_roads()
 	var font := get_theme_default_font()
 	for i in SPOTS.size():
 		var here: bool = battle.world == 0 and battle.continent == i
@@ -91,6 +94,43 @@ func _draw_board() -> void:
 		board.draw_string(font, below, label, HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color.WHITE)
 		if WorldData.has_castle(i):
 			_draw_castle(SPOTS[i] + Vector2(radius + 6, -8))
+
+
+# Katabi ng isang kontinente sa 4 na direksiyon; -1 = wala.
+static func neighbours(at: int) -> Dictionary:
+	var found := {"N": -1, "S": -1, "W": -1, "E": -1}
+	for r in ROWS.size():
+		var k: int = ROWS[r].find(at)
+		if k < 0:
+			continue
+		if k > 0:
+			found.W = ROWS[r][k - 1]
+		if k < ROWS[r].size() - 1:
+			found.E = ROWS[r][k + 1]
+		for other in [r - 1, r + 1]:
+			if other < 0 or other >= ROWS.size():
+				continue
+			var shift: int = SHIFT[mini(r, other)]
+			var n := k + (shift if ROWS[other].size() > ROWS[r].size() else -shift)
+			if n >= 0 and n < ROWS[other].size():
+				found["N" if other < r else "S"] = ROWS[other][n]
+	return found
+
+
+# 4 na daan bawat isla, tugtong sa katabi (gaya ng 4-way na daan sa tactical map).
+func _draw_roads() -> void:
+	var lines := []
+	for i in SPOTS.size():
+		var near := neighbours(i)
+		for way: String in WAYS:
+			if near[way] < 0:
+				lines.append([SPOTS[i], SPOTS[i] + WAYS[way] * (STUB + 14)])
+			elif way in ["E", "S"]:
+				lines.append([SPOTS[i], SPOTS[near[way]]])
+	for line in lines:  # gilid muna sa lahat, saka laman, para magkadugtong sa mga kanto
+		board.draw_line(line[0], line[1], Color("8a7048"), 9, true)
+	for line in lines:
+		board.draw_line(line[0], line[1], Color("e2c48c"), 5, true)
 
 
 # Maliit na kastilyo sa kanang-itaas ng numero; "at" = gitna ng ibaba nito.

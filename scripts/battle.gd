@@ -70,7 +70,9 @@ const RADII := [50, 100, 200, 300]  # pagpipiliang View Radius sa Settings
 const PET_RANGES := [100, 200, 300]  # metro: pagpipiliang aggro ng pet; una ang default
 const QUALITY_NAMES := ["Low", "Medium", "High"]
 const RENDER_SCALE := [0.5, 0.75, 1.0]  # resolution ng 3D lang; malinaw pa rin ang UI
-const MOB_RESPAWN := 10.0  # segundo bago bumalik ang karaniwang mob
+const SAVE_EVERY := 5.0  # segundo ng auto save; may sariling save pa rin ang bawat kilos
+const MOB_RESPAWN := [15.0, 28.0]  # segundo bago bumalik ang karaniwang mob (random sa pagitan)
+const MINI_RESPAWN := 10.0  # mini boss ng zone 9; hiwalay sa karaniwang mob
 
 # range = abot ng atake, splash = radius ng AoE
 const STYLES := {
@@ -165,8 +167,11 @@ var pet_protect := true  # ipagtanggol ng pet ang player
 var skills := Skills.new(self)  # natutunang skill at mga slot
 var panel_hidden := {}  # "pet", "needs", "skills" -> true kapag naka-slide patago
 var pet_range := 100  # metro: aggro ng Auto Attack ng pet
-var potion_slots := ["HP Potion", "SP Potion"]  # "" = walang laman
-var potion_auto := [false, false]
+var potion_presets := []  # 3 preset ng Necessities; "" = walang laman
+var potion_auto_presets := []
+var potion_preset := 0
+var potion_slots := []  # ang aktibong preset (iisang array, hindi kopya)
+var potion_auto := []
 var potion_at := {"HP Potion": 30, "SP Potion": 30}  # porsiyento: AUTO kapag ganito na o mas mababa
 var lock_rings: Array[MeshInstance3D] = []  # [player, pet]
 var move_to := Vector3.INF
@@ -175,7 +180,7 @@ var marker: MeshInstance3D
 var title: Label
 var stamina_bar: ProgressBar
 var stamina_text: Label
-var job_label := Label.new()  # level ng 3 job, sa ilalim ng mga bar
+var job_bars := {}  # job -> {"bar", "text"}: level at XP %, sa ilalim ng mga bar
 var hp_bar: ProgressBar
 var xp_bar: ProgressBar
 
@@ -220,8 +225,7 @@ func _ready() -> void:
 	pet_range = save.get_value("settings", "pet_range", PET_RANGES[0])
 	if not pet_range in PET_RANGES:
 		pet_range = PET_RANGES[0]
-	potion_slots = save.get_value("settings", "potion_slots", potion_slots).duplicate()
-	potion_auto = save.get_value("settings", "potion_auto", potion_auto).duplicate()
+	_load_presets(save)
 	potion_at.merge(save.get_value("settings", "potion_at", {}), true)
 	skills.load_data(save.get_value(id, "skills", {}))
 	skills.check(level)
@@ -336,6 +340,7 @@ func _ready() -> void:
 	hunt.arrive()
 
 
+const JOB_NAMES := {"miner": "Mine", "fisher": "Fish", "farmer": "Farm"}
 const BAR_WIDTH := 250.0  # haba ng HP, SP, XP, at Stamina bar
 const AUTO_ON := Color("2f8a4a")
 const AUTO_OFF := Color("5a6072")
@@ -388,10 +393,21 @@ func _build_ui() -> void:
 	_outline(stamina_text)
 	stamina_bar.add_child(stamina_text)
 	stamina_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	job_label.add_theme_font_size_override("font_size", 16)
-	job_label.add_theme_color_override("font_color", Color("7dff8a"))
-	_outline(job_label)
-	box.add_child(job_label)  # sariling linya: sa ilalim ng mga bar, itaas ng gold at diamonds
+	var jobs := HBoxContainer.new()  # sariling linya: sa ilalim ng mga bar, itaas ng gold at diamonds
+	jobs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	jobs.add_theme_constant_override("separation", 4)
+	box.add_child(jobs)
+	for spec in [["miner", Color("a8743a")], ["fisher", Color("2f7fb0")], ["farmer", Color("4a8a3a")]]:
+		var job_bar := _bar(jobs, spec[1], 18)
+		job_bar.custom_minimum_size.x = (BAR_WIDTH - 8) / 3
+		var text := Label.new()
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		text.add_theme_font_size_override("font_size", 11)
+		_outline(text)
+		job_bar.add_child(text)
+		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		job_bars[spec[0]] = {"bar": job_bar, "text": text}
 	var wallet := HBoxContainer.new()
 	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wallet.add_theme_constant_override("separation", 6)
@@ -473,8 +489,9 @@ func _build_ui() -> void:
 		pet_status.position = pet_frame.position + Vector2(8, pet_frame.size.y + 4)
 		return StatusRow.from_fx(pet.fx) if pet_frame.visible and pet.node != null and pet.down <= 0 else []
 	ui.add_child(pet_status)
-	_build_slides(pet_frame, pet_skills, potions, player_skills)
-	_build_list_slide(mob_list)
+	_build_slides(pet_frame, pet_skills, player_skills)
+	_build_down_slide("list", mob_list)
+	_build_down_slide("needs", potions)
 	status.battle = self
 	ui.add_child(status)
 	ui.add_child(controls)
@@ -482,13 +499,13 @@ func _build_ui() -> void:
 	_refresh()
 
 
-# Slide hide: pet skills pakaliwa (sa likod ng pet frame); necessities at player skills pakanan.
-func _build_slides(pet_frame: Control, pet_skills: Control, needs: Control, skill_panel: Control) -> void:
+# Slide hide: pet skills pakaliwa (sa likod ng pet frame); player skills pakanan.
+func _build_slides(pet_frame: Control, pet_skills: Control, skill_panel: Control) -> void:
 	var pet_handle := _slide_handle("pet", pet_skills, "<", ">")
 	pet_handle.place = func(t: float):
 		pet_skills.slide = t
 		pet_handle.position = Vector2(pet_frame.position.x + pet_frame.size.x + 4, pet_frame.position.y + 30)
-	for spec in [["needs", needs, -16.0], ["skills", skill_panel, 60.0]]:
+	for spec in [["skills", skill_panel, 60.0]]:
 		var panel: Control = spec[1]
 		var handle := _slide_handle(spec[0], panel, ">", "<")
 		var width := panel.offset_right - panel.offset_left
@@ -510,9 +527,9 @@ func _build_slides(pet_frame: Control, pet_skills: Control, needs: Control, skil
 			handle.offset_bottom = handle.offset_top + SlideHandle.SIZE.y
 
 
-# View List: pababa para itago, pataas para ilabas.
-func _build_list_slide(list: Control) -> void:
-	var handle := _slide_handle("list", list, "v", "^")
+# View List at Necessities: pababa para itago, pataas para ilabas.
+func _build_down_slide(key: String, list: Control) -> void:
+	var handle := _slide_handle(key, list, "v", "^")
 	handle.dims = Vector2(SlideHandle.SIZE.y, 26)  # pahiga
 	handle.size = handle.dims
 	handle.grow_vertical = Control.GROW_DIRECTION_BEGIN  # kung lumaki, pataas; hindi sa View List
@@ -1211,7 +1228,12 @@ func _near(at: Vector3) -> bool:
 # Bilang ng karaniwang mob sa paligid, kasama ang may orasan pa.
 func _common() -> int:
 	return mobs.filter(func(mob): return not mob.has_meta("tier") and _near(mob.position)).size() \
-		+ respawns.filter(func(entry): return _near(entry.clock.position)).size()
+		+ respawns.filter(func(entry): return _near(entry.clock.position) or _in_my_zone(entry.clock.position)).size()
+
+
+# Parehong zone ng hero (Earth lang ang may zone).
+func _in_my_zone(at: Vector3) -> bool:
+	return world == 0 and _zone_of(at) == _zone_of(hero.position)
 
 
 func _spawn(at := Vector3.INF) -> void:
@@ -1385,6 +1407,39 @@ func set_pet_range(value: int) -> void:
 	_store()
 
 
+# Lumang save (iisang set ng slot) = magiging Preset 1.
+func _load_presets(save: ConfigFile) -> void:
+	potion_presets = save.get_value("settings", "potion_presets", [save.get_value("settings", "potion_slots", ["HP Potion", "SP Potion"])]).duplicate(true)
+	potion_auto_presets = save.get_value("settings", "potion_auto_presets", [save.get_value("settings", "potion_auto", [])]).duplicate(true)
+	for n in Potions.PRESETS:
+		if potion_presets.size() <= n:
+			potion_presets.append(["HP Potion", "SP Potion", "Teleport Scroll"])
+		if potion_auto_presets.size() <= n:
+			potion_auto_presets.append([])
+		if potion_presets[n].size() < Potions.SLOTS:  # lumang save: fixed ang Teleport sa ikatlo
+			while potion_presets[n].size() < 2:
+				potion_presets[n].append("")
+			potion_presets[n].insert(2, "Teleport Scroll")
+			if potion_auto_presets[n].size() >= 2:
+				potion_auto_presets[n].insert(2, false)
+		while potion_presets[n].size() < Potions.SLOTS:
+			potion_presets[n].append("")
+		while potion_auto_presets[n].size() < Potions.SLOTS:
+			potion_auto_presets[n].append(false)
+	_use_preset(save.get_value("settings", "potion_preset", 0))
+
+
+func _use_preset(n: int) -> void:
+	potion_preset = clampi(n, 0, Potions.PRESETS - 1)
+	potion_slots = potion_presets[potion_preset]
+	potion_auto = potion_auto_presets[potion_preset]
+
+
+func set_potion_preset(n: int) -> void:
+	_use_preset(n)
+	_store()
+
+
 func set_potion_slot(slot: int, item: String) -> void:
 	potion_slots[slot] = item
 	_store()
@@ -1403,7 +1458,8 @@ func _place_bar(unit: Unit) -> void:
 		if unit.anim:  # huwag i-animate ang hindi naman nakikita sa screen (iwas lag)
 			unit.anim.active = unit.visible and camera.is_position_in_frustum(unit.position + Vector3(0, 1, 0))
 	unit.bar.visible = unit.visible and not camera.is_position_behind(head)
-	unit.bar.position = camera.unproject_position(head) - Vector2(45, 0)
+	if unit.bar.visible:  # huwag kuwentahin ang hindi nakikita
+		unit.bar.position = camera.unproject_position(head) - Vector2(45, 0)
 
 
 # Auto save din kapag na-minimize, sinara, o pinindot ang back ng phone.
@@ -1446,7 +1502,7 @@ func _process(delta: float) -> void:
 			pet.visit_graveyard(self)
 		at_grave = inside
 	save_timer += delta
-	if save_timer >= 1.0:
+	if save_timer >= SAVE_EVERY:  # iwas lag: mabigat ang pagsulat ng save
 		_store()
 		if not WorldData.is_open(world):  # natapos ang event habang naglalaro
 			_travel(0, continent)
@@ -1511,7 +1567,8 @@ func _process(delta: float) -> void:
 	# Hindi kasama sa 8 ang boss; kasama ang may orasan pa.
 	if spawn_timer > 2.0:
 		var common := _common()
-		if world == 0 and common >= NEAR_MOBS:
+		# Habang may hinihintay na patay sa zone na ito, walang dagdag na lipat o bagong mob.
+		if world == 0 and common >= NEAR_MOBS and not respawns.any(func(entry): return _in_my_zone(entry.clock.position)):
 			_free_slot()
 			common = _common()
 		_fill_far(4)
@@ -1674,7 +1731,7 @@ func _reward(mob: Unit) -> void:
 		tame.offer(mob)
 		var clock_node := RespawnClock.new(mob.position, false)
 		add_child(clock_node)
-		respawns.append({"clock": clock_node, "left": MOB_RESPAWN, "script": mob.get_script(), "data": mob.data, "level": mob.get_meta("level")})
+		respawns.append({"clock": clock_node, "left": MINI_RESPAWN if mob.data.get("boss", false) else randf_range(MOB_RESPAWN[0], MOB_RESPAWN[1]), "script": mob.get_script(), "data": mob.data, "level": mob.get_meta("level")})
 	var tween := mob.create_tween()
 	if mob.has_meta("tier"):  # boss: ipakita muna ang pagkamatay
 		tween.tween_interval(mob.die())
@@ -1890,8 +1947,9 @@ func _store() -> void:
 	save.set_value("settings", "defend", defend)
 	save.set_value("settings", "pet_range", pet_range)
 	save.set_value("settings", "panel_hidden", panel_hidden.duplicate())
-	save.set_value("settings", "potion_slots", potion_slots.duplicate())
-	save.set_value("settings", "potion_auto", potion_auto.duplicate())
+	save.set_value("settings", "potion_presets", potion_presets.duplicate(true))
+	save.set_value("settings", "potion_auto_presets", potion_auto_presets.duplicate(true))
+	save.set_value("settings", "potion_preset", potion_preset)
 	save.set_value("settings", "potion_at", potion_at.duplicate())
 	save.set_value("settings", "zoom", zoom)
 	save.set_value("settings", "enemy_frame", enemy_frame.style if enemy_frame else save.get_value("settings", "enemy_frame", 0))

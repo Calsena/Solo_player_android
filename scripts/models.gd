@@ -209,6 +209,7 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 	var right := attach(skeleton, "mixamorig_RightHand", right_from, hand_r, 0.75, turn)
 	var left := attach(skeleton, "mixamorig_LeftHand", left_from, hand_l, 0.75, left_turn)
 	var back := attach(skeleton, "mixamorig_Spine2", Vector3(0, 1.0, -0.35), Vector3(0, 0.95, -0.22), 0.75)
+	m.set_meta("weapons", [right, left, back])  # itinatago habang may job
 	# Weapon lang ang suot sa panimula. Walang sumbrero hangga't walang helmet.
 	var worn: Dictionary = look.get("equip", ItemData.STARTING[id])
 	var none := Node3D.new()  # saluhan ng mga pirasong hindi suot

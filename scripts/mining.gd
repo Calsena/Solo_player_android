@@ -10,6 +10,7 @@ const Graveyard := preload("res://scripts/graveyard.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Stamina := preload("res://scripts/stamina.gd")
+const JobAnim := preload("res://scripts/job_anim.gd")
 const FishData := preload("res://scripts/fish_data.gd")
 const HerbData := preload("res://scripts/herb_data.gd")
 const CropData := preload("res://scripts/crop_data.gd")
@@ -20,6 +21,7 @@ const REACH := 1.3  # metro: ganito kalapit para makapagmina
 
 var battle: Node
 var stamina := Stamina.new()
+var act := JobAnim.new()
 var levels := {}  # job -> level
 var xps := {}  # job -> xp
 var used := {}  # key ng node -> oras (unix) kung kailan babalik
@@ -40,6 +42,7 @@ var dialog: ColorRect
 
 func _ready() -> void:
 	add_child(stamina)
+	add_child(act)
 
 
 func load_state() -> void:
@@ -142,6 +145,7 @@ func cancel() -> void:
 	talk = ""
 	progress = 0.0
 	swing = 0.0
+	act.stop()
 	if bar:
 		bar.queue_free()
 		bar = null
@@ -155,12 +159,22 @@ func _process(delta: float) -> void:
 		wait = 0.5
 		if not battle.indoors:
 			_refresh_nodes()
-		battle.job_label.text = "Mine %d  Fish %d  Farm %d" % [levels.miner, levels.fisher, levels.farmer]
+		_show_jobs()
 		_show_stamina()
 	if goal != "":
 		_work(delta)
 	elif talk != "":
 		_approach_npc()
+
+
+# Bawat job: level at porsiyento ng XP sa loob ng bar.
+func _show_jobs() -> void:
+	for job: String in battle.job_bars:
+		var ui: ProgressBar = battle.job_bars[job].bar
+		var most: bool = levels[job] >= MineData.MAX_LEVEL
+		var percent: int = 100 if most else int(xps[job] * 100.0 / MineData.need_xp(levels[job]))
+		ui.value = percent
+		battle.job_bars[job].text.text = "%s %d  %s" % [battle.JOB_NAMES[job], levels[job], "MAX" if most else "%d%%" % percent]
 
 
 func _show_stamina() -> void:
@@ -209,11 +223,13 @@ func _work(delta: float) -> void:
 		return
 	battle.move_to = Vector3.INF
 	battle.hero.face(at)
+	if not act.on:
+		act.start(battle.hero, MineData.JOB_OF[spot.kind], at)
 	swing -= delta
 	if swing <= 0:
 		swing = 1.0
 		if spot.kind != MineData.FISH:
-			battle.hero.lunge(0.25)
+			act.strike()
 		spot.node.scale = Vector3(1.15, 0.85, 1.15)
 		spot.node.create_tween().tween_property(spot.node, "scale", Vector3.ONE, 0.25)
 	progress += delta
@@ -267,6 +283,7 @@ func _finish(spot: Dictionary) -> void:
 	var leveled := _gain(job, MineData.xp_of(tier, kind), at)
 	if kind == MineData.FISH:  # tuloy-tuloy ang pangingisda
 		progress = 0.0
+		act.strike()  # hatak ng huli
 		if stamina_left() < MineData.STAMINA[kind]:
 			_tired(at + Vector3(0, 1.5, 0))
 			cancel()

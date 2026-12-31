@@ -26,7 +26,7 @@ const BAG_TYPES := {
 }
 # Saang bag napupunta ang bawat item; ang wala rito ay sa "other".
 const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "Mithril Ore": "gem", "Adamantite Ore": "gem",
-	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Yellow HP Potion": "potion", "Yellow SP Potion": "potion", "Blue HP Potion": "potion", "Blue SP Potion": "potion", "Teleport Scroll": "potion", "Antidote": "potion", "Burn Salve": "potion", "Clarity Tonic": "potion", "Iron Will Draught": "potion", "Purify Elixir": "potion", "Battle Tonic": "potion", "Stone Tonic": "potion", "Regen Potion": "potion", "Shield Potion": "potion", "Focus Tonic": "potion",
+	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Yellow HP Potion": "potion", "Yellow SP Potion": "potion", "Blue HP Potion": "potion", "Blue SP Potion": "potion", "Teleport Scroll": "potion", "Antidote": "potion", "Burn Salve": "potion", "Clarity Tonic": "potion", "Iron Will Draught": "potion", "Purify Elixir": "potion", "Battle Tonic": "potion", "Stone Tonic": "potion", "Regen Potion": "potion", "Shield Potion": "potion", "Focus Tonic": "potion", "Poison Flask": "potion", "Slow Bomb": "potion", "Silence Powder": "potion", "Armor Break Oil": "potion",
 	"Copper Ore": "gem", "Quartz": "gem", "Earth Crystal": "gem", "Amethyst": "gem", "Silver Ore": "gem", "Water Crystal": "gem",
 	"Topaz": "gem", "Gold Ore": "gem", "Fire Crystal": "gem", "Garnet": "gem", "Wind Crystal": "gem", "Ice Crystal": "gem",
 	"Titanium Ore": "gem", "Thunder Crystal": "gem", "Orichalcum Ore": "gem", "Light Crystal": "gem", "Opal": "gem", "Meteorite": "gem",

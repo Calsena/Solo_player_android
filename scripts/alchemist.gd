@@ -17,7 +17,11 @@ const RECIPES := [["Yellow HP Potion", "Heals 50% of Max HP", YELLOW], ["Yellow 
 	["Stone Tonic", "Damage taken -20%, 60s", {"Any Epic Herb": 3, "Any Epic Fish": 2}],
 	["Regen Potion", "Restores 2% of Max HP per second, 20s", {"Any Rare Herb": 3, "Any Rare Fish": 2}],
 	["Shield Potion", "Shield worth 30% of Max HP, 60s", {"Any Epic Herb": 3, "Any Boss Essence": 1}],
-	["Focus Tonic", "Skill cooldown -20%, 60s", {"Any Epic Herb": 3, "Any Epic Fish": 2}]]
+	["Focus Tonic", "Skill cooldown -20%, 60s", {"Any Epic Herb": 3, "Any Epic Fish": 2}],
+	["Poison Flask", "Throw: poisons the target, 6s", {"Any Rare Herb": 2, "Any Rare Fish": 1}],
+	["Slow Bomb", "Throw: target is 40% slower, 4s", {"Any Rare Herb": 2, "Any Rare Fish": 1}],
+	["Silence Powder", "Throw: target cannot use skills, 3s", {"Any Epic Herb": 2, "Any Epic Fish": 1}],
+	["Armor Break Oil", "Throw: target takes +30% damage, 8s", {"Any Epic Herb": 2, "Any Epic Fish": 1}]]
 
 
 func _fill() -> void:

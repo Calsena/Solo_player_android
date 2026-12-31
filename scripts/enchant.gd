@@ -10,8 +10,8 @@ const MineData := preload("res://scripts/mine_data.gd")
 # Level I, II, III
 const SCROLLS := ["Enchant Scroll I", "Enchant Scroll II", "Enchant Scroll III"]
 const SCROLL_PARTS := [{"Any Common Fish": 5, "Rice": 5, "Any Common Herb": 3},
-	{"Any Legendary Fish": 5, "Cabbage": 5, "Any Legendary Herb": 3},
-	{"Any Transcendent Fish": 10, "World Tree Fruit": 10, "Any Transcendent Herb": 10, "Any Boss Soul Crystal": 5, "Any Elemental Sigil": 3}]
+	{"Any Legendary Fish": 5, "Cabbage": 5, "Any Legendary Herb": 3, "Any Mob Trinket": 5},
+	{"Any Transcendent Fish": 10, "World Tree Fruit": 10, "Any Transcendent Herb": 10, "Any Boss Soul Crystal": 5, "Any Elemental Sigil": 3, "Any Mob Trinket": 20}]
 # Tier ng gem at crystal bawat enchant level (I, II, III); salit-salit ang dalawang magkasunod na tier.
 const MATERIAL_TIER := [0, 4, 8]
 const MATERIAL_COUNT := [1, 2, 10]  # ilan ng gem at ng crystal

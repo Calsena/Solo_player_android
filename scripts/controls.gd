@@ -41,6 +41,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 
+var blocked := false  # may bukas na window: walang bagong pindot
+
+
 func _stick() -> Vector2:
 	return Vector2(120, size.y - 120)
 
@@ -67,6 +70,8 @@ func covers(at: Vector2) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if blocked and event is InputEventScreenTouch and event.pressed:
+		return
 	if event is InputEventScreenTouch:
 		if not event.pressed:
 			if event.index == stick_finger:

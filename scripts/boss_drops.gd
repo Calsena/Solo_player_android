@@ -5,6 +5,7 @@
 extends RefCounted
 
 const Loot := preload("res://scripts/loot.gd")
+const MobKin := preload("res://scripts/mob_kin.gd")
 
 # Pangalan ng item = "<pangalan ng boss> <dulo>", hal. "Elder Wolf Core".
 const JUNK := ["Broken Shard", "Cracked Trinket", "Rusty Scrap", "Torn Cloth", "Dull Pebble", "Dry Husk", "Bent Nail", "Old Rag", "Faded Token", "Splinter"]
@@ -20,6 +21,7 @@ const PET_GRADES := [[0.0003, 1.0], [0.0015, 0.5], [0.005, 0.1]]
 
 
 static func add(drop: Node, boss: String) -> void:
+	boss = MobKin.of(boss)
 	for n in JUNK_PER_KILL:
 		_put(drop, "%s %s" % [boss, JUNK.pick_random()])
 	for n in USEFUL_PER_KILL:

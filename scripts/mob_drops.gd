@@ -7,6 +7,8 @@ extends RefCounted
 const Loot := preload("res://scripts/loot.gd")
 const MineData := preload("res://scripts/mine_data.gd")
 const HerbData := preload("res://scripts/herb_data.gd")
+const MobKin := preload("res://scripts/mob_kin.gd")
+const MobTrinkets := preload("res://scripts/mob_trinkets.gd")
 
 # ===== Pang-balance =====
 const PART_CHANCE := 0.6  # isang drop bawat patay
@@ -233,10 +235,12 @@ const POWDERS := ["Poison Mushroom Powder", "Vit Mushroom Powder", "Sleeping Mus
 
 
 static func add(drop: Node, mob: String) -> void:
+	var own: Array = MobTrinkets.OWN.get(mob, [])  # sariling pambenta ng bagong mob
+	mob = MobKin.of(mob)
 	if not PARTS.has(mob):
 		return
 	if randf() < PART_CHANCE:
-		_put(drop, (JUNK if randf() < JUNK_CHANCE else PARTS)[mob].pick_random())
+		_put(drop, (own if own else JUNK[mob]).pick_random() if randf() < JUNK_CHANCE else PARTS[mob].pick_random())
 	if randf() < RARE_CHANCE:
 		_put(drop, JOB_PARTS[mob].pick_random())
 	if mob in ["King Slime", "Scorpion King", "Yeti Chief", "Swamp Hydra", "Young Drake", "Forest Wraith", "Thunder Roc"]:

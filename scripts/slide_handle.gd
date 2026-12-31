@@ -42,7 +42,8 @@ func _process(delta: float) -> void:
 	text = hidden_mark if closed else shown_mark
 	visible = battle.controls.visible  # nakatago habang may ritwal
 	place.call(smoothstep(0.0, 1.0, amount))
-	queue_redraw()
+	if Engine.get_process_frames() % 6 == 0:
+		queue_redraw()
 
 
 func _draw() -> void:

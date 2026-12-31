@@ -23,6 +23,8 @@ const ARMOR_DEF := 1.0
 const RING_ATK := 0.5  # 10 rings = 1 weapon
 const EARRING_HP := 5.0  # 6 earrings = HP ng 2 armor
 const SHOP_PRICE := 500  # gold: Common Lv 1 sa Gear Shop
+const TRINKET := "Any Mob Trinket"  # kailangan din sa upgrade at Scroll II/III
+const TRINKET_STEP := 3  # dagdag na trinket bawat gear level simula Lv 5
 const REFINE_FEE := 50  # gold x (tier+1); libre sa Miner
 const UPGRADE_FEE := 500
 const DROP_CHANCE := [0.3, 0.5, 1.0, 1.0, 0.5]  # extra gear sa boss: Mini, Medium, Big, Elemental, Pet

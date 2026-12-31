@@ -37,7 +37,8 @@ func _process(_delta: float) -> void:
 	var lines := ceili(entries.size() / float(across))
 	custom_minimum_size.y = lines * (side + GAP) - GAP
 	size = Vector2(width, custom_minimum_size.y)
-	queue_redraw()
+	if Engine.get_process_frames() % 6 == 0:
+		queue_redraw()
 
 
 func _draw() -> void:

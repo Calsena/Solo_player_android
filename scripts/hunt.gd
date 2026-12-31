@@ -19,17 +19,17 @@ func _init(owner: Node) -> void:
 	battle = owner
 
 
-# Cancel button sa gitnang ibaba; nakikita lang kapag may pinili.
+# Cancel button sa kaliwa, sa itaas ng joystick; nakikita lang kapag may pinili.
 func build(ui: Node) -> void:
 	button.theme = HudStyle.theme()
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 20)
 	HudStyle.paint(button, Color("5a6072"))
-	button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	button.offset_left = -130
-	button.offset_right = 130
-	button.offset_top = -88
-	button.offset_bottom = -24
+	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	button.offset_left = 16  # sa itaas ng joystick
+	button.offset_right = 256
+	button.offset_top = -296
+	button.offset_bottom = -244
 	button.pressed.connect(cancel)
 	ui.add_child(button)
 	_show()

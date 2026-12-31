@@ -151,6 +151,14 @@ func _owned_junk() -> Array:
 		for item: String in MobDrops.JUNK[mob]:
 			if battle.loot.get(item, 0) > 0:
 				found.append(item)
+	for mob: String in MobTrinkets.OWN:
+		for item: String in MobTrinkets.OWN[mob]:
+			if battle.loot.get(item, 0) > 0:
+				found.append(item)
+	for mob: String in MobDrops.JOB_PARTS:  # job drop ng mob: wala pang recipe, kaya pambenta muna
+		for item: String in MobDrops.JOB_PARTS[mob]:
+			if item != "Truffle" and not item in found and battle.loot.get(item, 0) > 0:  # pananim din ang Truffle
+				found.append(item)
 	for item: String in battle.loot:  # junk ng boss
 		if battle.loot[item] > 0 and BossDrops.JUNK.any(func(end): return item.ends_with(" " + end)):
 			found.append(item)
@@ -166,7 +174,7 @@ func _fill_sell(list: Control) -> void:
 	for item: String in owned:
 		total += battle.loot[item] * JUNK_PRICE
 	var head := _box(list)
-	_label(head, "All junk in your bag", Vector2(14, 24), 20, Color.WHITE)
+	_label(head, "All junk and job materials", Vector2(14, 24), 20, Color.WHITE)
 	_action(head, "Sell All  %dg" % total, true, _sell.bind(owned))
 	for item: String in owned:
 		var row := _box(list)
@@ -181,7 +189,7 @@ func _sell(items: Array) -> void:
 		sold += battle.loot.get(item, 0)
 		battle.loot.erase(item)
 	battle.gold += sold * JUNK_PRICE
-	message = "You sold %d junk for %d g" % [sold, sold * JUNK_PRICE]
+	message = "You sold %d items for %d g" % [sold, sold * JUNK_PRICE]
 	battle._refresh()
 	battle._store()
 	_fill()
