@@ -10,9 +10,9 @@ extends RefCounted
 const SKILLS := {
 	"class": {"type": "active", "level": 1, "name": "BLAST", "sp": 30, "desc": "Class skill"},
 	"power_strike": {"type": "active", "level": 3, "name": "STRIKE", "kind": "strike", "power": 3.0, "sp": 25, "cd": 8.0,
-		"desc": "Heavy hit on one enemy (3x)"},
+		"desc": "Malakas na tira sa isang kalaban (3x)"},
 	"first_aid": {"type": "active", "level": 5, "name": "FIRST AID", "kind": "heal", "power": 0.25, "sp": 30, "cd": 15.0,
-		"desc": "Heal 25% of Max HP"},
+		"desc": "Gamot: +25% ng Max HP"},
 	"toughness": {"type": "passive", "level": 2, "name": "TOUGH", "stat": "hp", "power": 0.05, "desc": "Max HP +5%"},
 	"might": {"type": "passive", "level": 4, "name": "MIGHT", "stat": "atk", "power": 0.05, "desc": "Attack +5%"},
 }

@@ -44,7 +44,7 @@ func _open_gear(slot: String) -> void:
 
 
 func _scroll_price(i: int) -> int:
-	return 0 if battle.mining.job in ["fisher", "farmer"] else Enchant.SCROLL_FEE[i]
+	return 0  # lahat ng player ay Fisher at Farmer na; Enchant.SCROLL_FEE[i] = may bayad ulit
 
 
 func _fill_scrolls(list: Control) -> void:

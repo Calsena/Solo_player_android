@@ -10,13 +10,14 @@ const Graveyard := preload("res://scripts/graveyard.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Stamina := preload("res://scripts/stamina.gd")
+const FishData := preload("res://scripts/fish_data.gd")
 
-const SHOW := 45.0  # metro: hanggang dito lang ginagawa ang mga node
+const SHOW := 32.0  # metro: hanggang dito lang ginagawa ang mga node
+const BUILD_STEP := 8  # node na ginagawa bawat refresh (iwas hitch)
 const REACH := 1.3  # metro: ganito kalapit para makapagmina
 
 var battle: Node
 var stamina := Stamina.new()
-var job := ""  # "miner", "fisher", "farmer", o "" = wala pa
 var levels := {}  # job -> level
 var xps := {}  # job -> xp
 var used := {}  # key ng node -> oras (unix) kung kailan babalik
@@ -29,6 +30,7 @@ var progress := 0.0
 var swing := 0.0
 var wait := 0.0  # oras bago i-refresh ulit ang mga node
 var bar: Label3D
+var shapes := {}  # "uri_tier" -> hugis na kinokopya (iwas lag)
 var signs := {}  # pangalan ng site -> karatula
 var dialog: ColorRect
 
@@ -39,7 +41,6 @@ func _ready() -> void:
 
 func load_state() -> void:
 	stamina.load_state(battle.save)
-	job = battle.save.get_value(battle.id, "job", "")
 	for key: String in MineData.JOBS:
 		var prefix := "mine" if key == "miner" else key
 		levels[key] = battle.save.get_value(battle.id, prefix + "_level", 1)
@@ -53,7 +54,6 @@ func load_state() -> void:
 
 func store(save: ConfigFile) -> void:
 	stamina.store(save)
-	save.set_value(battle.id, "job", job)
 	for key: String in MineData.JOBS:
 		var prefix := "mine" if key == "miner" else key
 		save.set_value(battle.id, prefix + "_level", levels[key])
@@ -61,7 +61,7 @@ func store(save: ConfigFile) -> void:
 	save.set_value("mine", "used", used)
 
 
-# Ang pinakamataas na job level ang batayan ng Stamina, para hindi lumiit kapag nagpalit ng job.
+# Iisang Stamina para sa 3 job; ang pinakamataas na job level ang batayan.
 func _best_level() -> int:
 	var best := 1
 	for key: String in levels:
@@ -109,10 +109,7 @@ func tap(at: Vector2) -> bool:
 	var owner_job: String = MineData.JOB_OF[spot.kind]
 	var info: Dictionary = MineData.JOBS[owner_job]
 	var need := MineData.need_level(spot.tier)
-	if job != owner_job:
-		var hint := "Only a %s can do this" % info.title if job else "Talk to the %s NPC (Continent 1)" % info.title
-		battle._popup(spot.node.position, hint, Color("ff9a3a"))
-	elif spot.kind != MineData.FISH and levels[job] < need:
+	if spot.kind != MineData.FISH and levels[owner_job] < need:
 		battle._popup(spot.node.position, "Need %s Lv %d" % [info.verb, need], Color("ff9a3a"))
 	elif stamina_left() < MineData.STAMINA[spot.kind]:
 		_tired(spot.node.position)
@@ -153,7 +150,7 @@ func _process(delta: float) -> void:
 		wait = 0.5
 		if not battle.indoors:
 			_refresh_nodes()
-		battle.job_label.text = "%s Lv %d" % [MineData.JOBS[job].title, levels[job]] if job else ""
+		battle.job_label.text = "Mine %d  Fish %d  Farm %d" % [levels.miner, levels.fisher, levels.farmer]
 		_show_stamina()
 	if goal != "":
 		_work(delta)
@@ -219,9 +216,10 @@ func _work(delta: float) -> void:
 		bar = _text(self, "", 64, Color("ffd84a"))
 	bar.position = battle.hero.position + Vector3(0, 2.6, 0)
 	var seconds: float = MineData.SECONDS[spot.kind]
-	if spot.kind != MineData.CROP and has_skill(0):  # Quick Swing / Quick Cast
+	if spot.kind != MineData.CROP and has_skill(MineData.JOB_OF[spot.kind], 0):  # Quick Swing / Quick Cast
 		seconds *= 0.75
 	var filled := clampi(int(progress / seconds * 10), 0, 10)
+	var job: String = MineData.JOB_OF[spot.kind]
 	bar.text = "%s Lv %d\n%s%s" % [MineData.JOBS[job].verb, levels[job], "■".repeat(filled), "□".repeat(10 - filled)]
 	if progress >= seconds:
 		_finish(spot)
@@ -229,20 +227,25 @@ func _work(delta: float) -> void:
 
 func _finish(spot: Dictionary) -> void:
 	var kind: int = spot.kind
+	var job: String = MineData.JOB_OF[kind]
 	# Ang isda ay galing sa mga tier na kaya na ng Fishing Lv.
 	var tier: int = _catch_tier() if kind == MineData.FISH else spot.tier
-	if kind == MineData.FISH and has_skill(2):  # Rare Lure: dalawang subok, mas mataas ang kukunin
+	if kind == MineData.FISH and has_skill(job, 2):  # Rare Lure: dalawang subok, mas mataas ang kukunin
 		tier = maxi(tier, _catch_tier())
 	var item: String = MineData.TIERS[tier][kind + 1][0]
+	if kind == MineData.FISH and randf() >= FishData.MAIN_CHANCE:
+		item = FishData.FISH[tier].pick_random()
 	var at: Vector3 = battle.hero.position
 	var count := randi_range(MineData.COUNT[kind][0], MineData.COUNT[kind][1])
 	if kind == MineData.CROP:
-		if has_skill(1):  # Bountiful Harvest
+		if has_skill(job, 1):  # Bountiful Harvest
 			count += 1
-		if has_skill(2) and randf() < 0.1:  # Golden Seed
+		if has_skill(job, 2) and randf() < 0.1:  # Golden Seed
 			count *= 3
-	elif has_skill(1) and randf() < 0.25:  # Lucky Strike / Double Catch
+	elif has_skill(job, 1) and randf() < 0.25:  # Lucky Strike / Double Catch
 		count *= 2
+	if randf() < battle.bonus("gather"):  # gear set
+		count += 1
 	var got: int = battle.add_item(item, count)
 	if got == 0:
 		battle._popup(at, "%s bag full!" % ItemData.BAG_TYPES[ItemData.bag_of(item)].label, Color("ff6b5e"))
@@ -250,9 +253,9 @@ func _finish(spot: Dictionary) -> void:
 		return
 	battle._popup(at, "+%d %s" % [got, item], Color("8fe0ff"))
 	stamina.spend(MineData.STAMINA[kind])
-	if kind == MineData.ORE and randf() < MineData.STONE_CHANCE * (2.0 if has_skill(2) else 1.0) and battle.add_item("Upgrade Stone", 1):
+	if kind == MineData.ORE and randf() < MineData.STONE_CHANCE * (2.0 if has_skill(job, 2) else 1.0) and battle.add_item("Upgrade Stone", 1):
 		battle._popup(at + Vector3(0, 0.5, 0), "+1 Upgrade Stone", Color("ffd84a"))
-	var leveled := _gain(MineData.xp_of(tier, kind), at)
+	var leveled := _gain(job, MineData.xp_of(tier, kind), at)
 	if kind == MineData.FISH:  # tuloy-tuloy ang pangingisda
 		progress = 0.0
 		if stamina_left() < MineData.STAMINA[kind]:
@@ -260,7 +263,7 @@ func _finish(spot: Dictionary) -> void:
 			cancel()
 	else:
 		var regrow: int = MineData.RESPAWN[kind]
-		if kind == MineData.CROP and has_skill(0):  # Green Thumb
+		if kind == MineData.CROP and has_skill(job, 0):  # Green Thumb
 			regrow /= 2
 		used[goal] = _now() + regrow
 		spot.node.queue_free()
@@ -273,7 +276,7 @@ func _finish(spot: Dictionary) -> void:
 	battle._store()
 
 
-func _gain(amount: int, at: Vector3) -> bool:
+func _gain(job: String, amount: int, at: Vector3) -> bool:
 	if levels[job] >= MineData.MAX_LEVEL:
 		return false
 	var before: int = levels[job]
@@ -290,14 +293,14 @@ func _gain(amount: int, at: Vector3) -> bool:
 	return levels[job] != before
 
 
-# Bukas na ba ang ika-n na skill (0-2) ng kasalukuyang job?
-func has_skill(n: int) -> bool:
-	return job != "" and levels[job] >= MineData.SKILLS[job][n][0]
+# Bukas na ba ang ika-n na skill (0-2) ng job na ito?
+func has_skill(job: String, n: int) -> bool:
+	return levels[job] >= MineData.SKILLS[job][n][0]
 
 
 func _catch_tier() -> int:
 	var open := 1
-	while open < MineData.TIERS.size() and MineData.need_level(open) <= levels[job]:
+	while open < MineData.TIERS.size() and MineData.need_level(open) <= levels.fisher:
 		open += 1
 	var total := 0
 	for i in open:
@@ -310,7 +313,7 @@ func _catch_tier() -> int:
 	return 0
 
 
-# Kausap ang NPC: kunin o palitan ang job. Isa lang sa isang oras; naka-save ang level ng bawat isa.
+# Kausap ang NPC: ipinapakita ang level at mga skill ng job niya.
 func _open_dialog(who: String) -> void:
 	_close_dialog()
 	var info: Dictionary = MineData.JOBS[who]
@@ -329,9 +332,8 @@ func _open_dialog(who: String) -> void:
 	style.set_corner_radius_all(20)
 	window.add_theme_stylebox_override("panel", style)
 	dialog.add_child(window)
-	var current: String = MineData.JOBS[job].title if job else "None"
 	var lines := [["%s NPC" % info.title, 32, Color("d9c08a")], [info.about, 20, Color.WHITE],
-		["%s Lv %d" % [info.verb, levels[who]], 22, Color("7dff8a")], ["Your job: %s  (you can only choose once)" % current, 18, Color("9fb0c8")]]
+		["%s Lv %d" % [info.verb, levels[who]], 22, Color("7dff8a")], ["XP %d / %d" % [xps[who], MineData.need_xp(levels[who])], 18, Color("9fb0c8")]]
 	var y := 24.0
 	for entry: Array in lines:
 		var label := Label.new()
@@ -354,23 +356,7 @@ func _open_dialog(who: String) -> void:
 		line.add_theme_color_override("font_color", Color("7dff8a") if open else Color("6d7488"))
 		window.add_child(line)
 		y += 30
-	# Isang beses lang pumili ng job; tatanungin muna bago kunin.
-	var text := "Your job" if job == who else "Job taken" if job else "Take job"
-	var take := _dialog_button(window, text, Rect2(40, 350, 230, 62), Color("5a6072") if job else Color("2f8a4a"))
-	take.disabled = job != ""
-	var sure := [false]
-	take.pressed.connect(func():
-		if not sure[0]:
-			sure[0] = true
-			take.text = "Are you sure?"
-			return
-		job = who
-		_close_dialog()
-		_clear_nodes()
-		wait = 0.0
-		battle._popup(battle.hero.position, "You are now a %s!" % info.title, Color("7dff8a"))
-		battle._store())
-	_dialog_button(window, "Close", Rect2(290, 350, 230, 62), Color("a8473f")).pressed.connect(_close_dialog)
+	_dialog_button(window, "Close", Rect2(165, 350, 230, 62), Color("a8473f")).pressed.connect(_close_dialog)
 
 
 func _dialog_button(parent: Control, text: String, rect: Rect2, tint: Color) -> Button:
@@ -407,6 +393,7 @@ func _refresh_nodes() -> void:
 	var now := _now()
 	var keep := {}
 	var rng := RandomNumberGenerator.new()
+	var built := 0
 	for site: Dictionary in MineData.sites(battle.half, battle.castle, battle.grave, battle.continent, battle.world):
 		var near: bool = center.distance_to(site.at) < SHOW + site.radius
 		_sign(site, near)
@@ -430,7 +417,8 @@ func _refresh_nodes() -> void:
 			if center.distance_to(at) > SHOW or not _free_ground(at):
 				continue
 			keep[key] = true
-			if not nodes.has(key):
+			if not nodes.has(key) and built < BUILD_STEP:
+				built += 1
 				nodes[key] = _build(at, tier, site.kind)
 				nodes[key].stand = stand
 	for key in nodes.keys():
@@ -501,17 +489,36 @@ func _free_ground(at: Vector3) -> bool:
 
 # Basic shapes muna: bato na may tipak ng ore, kumpol ng kristal, o ugat ng gem.
 func _build(at: Vector3, tier: int, kind: int) -> Dictionary:
+	if kind == MineData.FISH:
+		tier = 0
+	var key := "%d_%d" % [kind, tier]
+	if not shapes.has(key):
+		shapes[key] = _shape(tier, kind)
+	var root: Node3D = shapes[key].duplicate()  # iisang mesh at material sa lahat ng kopya
+	root.position = at
+	add_child(root)
+	if kind != MineData.FISH:
+		var info: Array = MineData.TIERS[tier][kind + 1]
+		var color := Color(info[1])
+		var need := MineData.need_level(tier)
+		var owner_job: String = MineData.JOB_OF[kind]
+		var open: bool = levels[owner_job] >= need
+		var text := "%s%s" % [info[0], "" if open else "\n%s Lv %d" % [MineData.JOBS[owner_job].verb, need]]
+		var label := _text(root, text, 40, color if open else Color("8a8f9c"))
+		label.position = Vector3(0, 1.45, 0)
+	return {"node": root, "tier": tier, "kind": kind, "stand": at}
+
+
+func _shape(tier: int, kind: int) -> Node3D:
 	var info: Array = MineData.TIERS[tier][kind + 1]
 	var color := Color(info[1])
 	var root := Node3D.new()
-	root.position = at
-	add_child(root)
 	if kind == MineData.FISH:  # alon sa tubig
 		var ring := TorusMesh.new()
 		ring.inner_radius = 0.35
 		ring.outer_radius = 0.45
 		Models.part(root, ring, Color("cfeeff"), Vector3(0, 0.1, 0))
-		return {"node": root, "tier": 0, "kind": kind, "stand": at}
+		return root
 	var crop := kind == MineData.CROP
 	if crop:  # lupang taniman, halaman, at bunga
 		Models.part(root, Models.box(Vector3(1.3, 0.12, 1.3)), Color("6a4a2a"), Vector3(0, 0.06, 0))
@@ -542,13 +549,15 @@ func _build(at: Vector3, tier: int, kind: int) -> Dictionary:
 			Models.part(root, gem, color, spot)
 		else:
 			Models.part(root, Models.box(Vector3(0.22, 0.2, 0.22)), color, spot, Vector3(30, 45, 20))
-	var need := MineData.need_level(tier)
-	var owner_job: String = MineData.JOB_OF[kind]
-	var open: bool = levels[owner_job] >= need
-	var text := "%s%s" % [info[0], "" if open else "\n%s Lv %d" % [MineData.JOBS[owner_job].verb, need]]
-	var label := _text(root, text, 40, color if open else Color("8a8f9c"))
-	label.position = Vector3(0, 1.45, 0)
-	return {"node": root, "tier": tier, "kind": kind, "stand": at}
+	for part in root.get_children():
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
+
+
+func _exit_tree() -> void:
+	for shape: Node3D in shapes.values():
+		shape.free()
+	shapes.clear()
 
 
 func _text(parent: Node3D, text: String, font_size: int, color: Color) -> Label3D:

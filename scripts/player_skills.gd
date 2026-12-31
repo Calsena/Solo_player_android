@@ -11,7 +11,7 @@ const BOOK := Vector2(120, 34)  # button ng Skill Book sa tabi ng pamagat
 const CELL := 76.0
 const GAP := 8.0
 const SCALE := 0.9  # medyo mas malaki kaysa pet skills
-const TOP := 332.0  # ilalim ng View List at ng pamagat
+const TOP := 320.0  # ilalim ng View List at ng pamagat
 const COLUMNS := 5
 const SLOTS := 10  # bawat tab
 const TABS := 3
@@ -121,7 +121,7 @@ func _draw() -> void:
 		var cost: int = SkillData.SKILLS[id].get("sp", 0) if id != "" else 0
 		var tint := Color(0, 0, 0, 0.35)
 		if id != "":
-			tint = Color("7a5a9a") if passive >= 0 else Color("3f6fb5") if _wait(id) <= 0 and battle.sp >= cost * (1.0 - battle.bonus("thrift")) else Color("5a6072")
+			tint = Color("7a5a9a") if passive >= 0 else Color("3f6fb5") if _wait(id) <= 0 and battle.sp >= cost else Color("5a6072")
 		_box(_cell(i), tint, 14)
 		var icon_at := at + Vector2(24, 12 if passive >= 0 else 3)
 		draw_texture_rect(HudStyle.icon("skill" if id != "" else "lock"), Rect2(icon_at, Vector2(28, 28)), false, Color(1, 1, 1, 1.0 if id != "" else 0.3))

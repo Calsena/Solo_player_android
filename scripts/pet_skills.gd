@@ -3,7 +3,7 @@
 #          1 = Pet (summon), 2 = Pet Attack + AUTO, 3 = Protect + AUTO,
 #          4 = Follow + AUTO, 5-6 = passive, 7-8 = active + AUTO.
 # DEPENDS: battle.gd, pet.gd, hud_style.gd, respawn_clock.gd
-# VERSION: v9 | 2026-12-31 | "PET SUMMONING" card: 4 s tapos dahan-dahang nawawala
+# VERSION: v7 | 2026-12-30 | listahan ng pet CD: 7 s tapos dahan-dahang nawawala
 extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
@@ -14,8 +14,7 @@ const COLUMNS := 4  # 2 hanay lang para lumaki nang hindi sumasagi sa joystick
 const SLOTS := 8
 const TOP := 176.0
 const SCALE := 0.8  # liit o laki ng buong panel  # ilalim ng character frame at ng pamagat
-const PICKER_SHOW := 4.0  # segundo na kita ang listahan ng pet at CD
-const ROW := Vector2(284, 60)  # laki ng bawat pet sa listahan
+const PICKER_SHOW := 7.0  # segundo na kita ang listahan ng pet at CD
 const PICKER_FADE := 1.5  # segundo ng dahan-dahang pagkawala
 const DIM := Color(0, 0, 0, 0.35)
 const IDLE := Color("5a6072")
@@ -104,41 +103,21 @@ func _toggle_picker() -> void:
 	picker.z_index = 1  # nasa ibabaw ng enemy frame
 	picker.scale = Vector2.ONE / SCALE  # normal ang laki ng listahan
 	picker.position = Vector2(0, size.y + 16)  # sa ilalim; nasa kanan na ng pet frame ang panel
-	var card := _box(Color(0.06, 0.08, 0.13, 0.95), Color("d9c08a"), 2, 16)
-	card.set_content_margin_all(10)
-	card.shadow_color = Color(0, 0, 0, 0.45)
-	card.shadow_size = 8
-	picker.add_theme_stylebox_override("panel", card)
 	add_child(picker)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	picker.add_child(column)
-	var title := Label.new()
-	title.text = "PET SUMMONING"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color("d9c08a"))
-	column.add_child(title)
 	var scroll := ScrollContainer.new()
-	var shown := mini(battle.pet.resting.size(), 3)
-	scroll.custom_minimum_size = Vector2(ROW.x, shown * (ROW.y + 6) - 6)
+	scroll.custom_minimum_size = Vector2(250, minf(battle.pet.resting.size() * 52.0, 208.0))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
+	picker.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
 	rows = []
 	for i in battle.pet.resting.size():
 		var button := Button.new()
-		button.custom_minimum_size = ROW
+		button.custom_minimum_size.y = 48
 		button.focus_mode = Control.FOCUS_NONE
-		var ready := _box(Color("1f4a35"), Color("5ee07f"), 2, 12)
-		for state in ["normal", "hover", "pressed"]:
-			button.add_theme_stylebox_override(state, ready)
-		button.add_theme_stylebox_override("disabled", _box(Color("222838"), Color("4a5270"), 1, 12))
+		HudStyle.paint(button, ON)
 		button.pressed.connect(_summon.bind(i))
-		button.draw.connect(_draw_row.bind(button, i))
 		list.add_child(button)
 		rows.append(button)
 	_refresh_picker()
@@ -156,45 +135,10 @@ func _refresh_picker() -> void:
 		_toggle_picker()
 		return
 	for i in rows.size():
-		rows[i].disabled = battle.pet.rest_left(resting[i]) > 0
-		rows[i].queue_redraw()
-
-
-func _box(fill: Color, edge: Color, width: int, round_by: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = edge
-	style.set_border_width_all(width)
-	style.set_corner_radius_all(round_by)
-	return style
-
-
-# Isang hanay: paw, pangalan at Lv, tapos SUMMON kung handa o orasan + bar kung naka-CD.
-func _draw_row(button: Button, i: int) -> void:
-	if i >= battle.pet.resting.size():
-		return
-	var entry: Dictionary = battle.pet.resting[i]
-	var left: int = battle.pet.rest_left(entry)
-	var font := HudStyle.theme().default_font
-	var faded := Color(1, 1, 1, 0.55) if left > 0 else Color.WHITE
-	var paw := Vector2(27, 31)
-	button.draw_circle(Vector2(27, 29), 20, Color(0, 0, 0, 0.35))
-	button.draw_circle(paw + Vector2(0, 3), 7, faded)
-	for toe: Vector2 in [Vector2(-10, -4), Vector2(-4, -10), Vector2(4, -10), Vector2(10, -4)]:
-		button.draw_circle(paw + toe, 3.5, faded)
-	button.draw_string(font, Vector2(56, 26), entry.form.name, HORIZONTAL_ALIGNMENT_LEFT, 118, 16, faded)
-	button.draw_string(font, Vector2(56, 46), "Lv %d" % entry.level, HORIZONTAL_ALIGNMENT_LEFT, 118, 13, Color("9fb0c8"))
-	if left == 0:
-		button.draw_style_box(_box(Color("2f8a4a"), Color("ffd84a"), 1, 9), Rect2(180, 16, 92, 28))
-		button.draw_string(font, Vector2(180, 35), "SUMMON", HORIZONTAL_ALIGNMENT_CENTER, 92, 14, Color.WHITE)
-		return
-	button.draw_texture_rect(HudStyle.icon("clock"), Rect2(182, 12, 22, 22), false)
-	button.draw_string(font, Vector2(206, 30), RespawnClock.format(left), HORIZONTAL_ALIGNMENT_CENTER, 68, 16, Color("ffd84a"))
-	var bar := Rect2(182, 42, 90, 7)  # napupuno habang papalapit na
-	button.draw_style_box(_box(Color(0, 0, 0, 0.55), Color.BLACK, 0, 3), bar)
-	var done := clampf(1.0 - float(left) / battle.pet.REST, 0.0, 1.0)
-	if done > 0.0:
-		button.draw_style_box(_box(Color("e8a33d"), Color.BLACK, 0, 3), Rect2(bar.position, Vector2(maxf(bar.size.x * done, 6), bar.size.y)))
+		var left: int = battle.pet.rest_left(resting[i])
+		var note := "Lv %d" % resting[i].level if left == 0 else "CD " + RespawnClock.format(left)
+		rows[i].text = "%s  %s" % [resting[i].form.name, note]
+		rows[i].disabled = left > 0
 
 
 func _summon(index: int) -> void:

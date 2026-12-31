@@ -26,15 +26,7 @@ const BAG_TYPES := {
 }
 # Saang bag napupunta ang bawat item; ang wala rito ay sa "other".
 const BAG_OF := {"Iron Ore": "gem", "Magic Crystal": "gem", "Mithril Ore": "gem", "Adamantite Ore": "gem",
-	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Teleport Scroll": "potion",
-	"Copper Ore": "gem", "Quartz": "gem", "Earth Crystal": "gem", "Amethyst": "gem", "Silver Ore": "gem", "Water Crystal": "gem",
-	"Topaz": "gem", "Gold Ore": "gem", "Fire Crystal": "gem", "Garnet": "gem", "Wind Crystal": "gem", "Ice Crystal": "gem",
-	"Titanium Ore": "gem", "Thunder Crystal": "gem", "Orichalcum Ore": "gem", "Light Crystal": "gem", "Opal": "gem", "Meteorite": "gem",
-	"Dark Crystal": "gem", "Diamond": "gem", "Celestial Stone": "gem", "Void Crystal": "gem", "Star Gem": "gem",
-	"Sardine": "potion", "Tilapia": "potion", "Bangus": "potion", "Catfish": "potion", "Salmon": "potion",
-	"Tuna": "potion", "Swordfish": "potion", "Golden Koi": "potion", "Moonfish": "potion", "Leviathan Fin": "potion",
-	"Rice": "potion", "Corn": "potion", "Tomato": "potion", "Carrot": "potion", "Cabbage": "potion",
-	"Pumpkin": "potion", "Strawberry": "potion", "Golden Apple": "potion", "Moon Herb": "potion", "World Tree Fruit": "potion"}
+	"Ruby": "gem", "Sapphire": "gem", "Emerald": "gem", "Upgrade Stone": "gem", "HP Potion": "potion", "SP Potion": "potion", "Teleport Scroll": "potion"}
 const DEFAULT_BAG := 99  # capacity ng panimulang bag
 const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hindi nagpapatong
 
@@ -56,9 +48,6 @@ static func card_name(type: String) -> String:
 
 
 static func bag_of(item: String) -> String:
-	# Galing sa Forge: Ingot, Prism, Cut Gem, at Core.
-	if item.begins_with("Cut ") or item.ends_with(" Ingot") or item.ends_with(" Prism") or item.ends_with(" Core"):
-		return "gem"
 	return BAG_OF.get(item, "other")
 
 

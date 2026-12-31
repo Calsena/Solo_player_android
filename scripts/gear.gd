@@ -83,7 +83,13 @@ static func text(slot: String, item: String, info: Dictionary) -> String:
 	if not slot in SLOTS:
 		return ItemData.label(item)
 	var marks: int = info.get("ench", {}).size()
-	return "%s  Lv%d +%d%s" % [ItemData.label(item), info.get("lv", 1), info.get("ref", 0), " E%d" % marks if marks else ""]
+	return "%s  Lv%d +%d%s" % [full_name(item, info), info.get("lv", 1), info.get("ref", 0), " E%d" % marks if marks else ""]
+
+
+# "Lionheart Helmet"; walang set = "Helmet".
+static func full_name(item: String, info: Dictionary) -> String:
+	var label := ItemData.label(item)
+	return "%s %s" % [info["set"], label] if info.has("set") else label
 
 
 # Pangalan ng gear na galing shop o boss; "" kung walang ganoong gamit ang class.
@@ -106,4 +112,8 @@ static func bonus_text(slot: String, item: String) -> String:
 static func random_drop(hero_id: String) -> Dictionary:
 	var slots := SLOTS.filter(func(slot): return basic_name(slot, hero_id) != "")
 	var slot: String = slots.pick_random()
-	return {"slot": slot, "name": basic_name(slot, hero_id)}
+	var entry := {"slot": slot, "name": basic_name(slot, hero_id)}
+	var sets: Variant = load("res://scripts/gear_sets.gd")  # load: iwas paikot na preload
+	if slot in sets.PIECES:
+		entry["set"] = sets.NAMES[hero_id].pick_random()
+	return entry

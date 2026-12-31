@@ -101,7 +101,7 @@ func _auto_skill() -> bool:
 		if id == "" or not battle.player_skill_auto[n]:
 			continue
 		if id == "class":
-			if battle.controls.skill_wait <= 0 and battle.sp >= _cost(30) and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
+			if battle.controls.skill_wait <= 0 and battle.sp >= 30 and (battle.id != "acolyte" or battle.hero.hp < battle.hero.max_hp * 0.6) and (battle.id in ["acolyte", "summoner"] or _aim(_radius())):
 				skill()
 				return true
 		elif (SkillData.SKILLS[id].kind != "heal" or battle.hero.hp < battle.hero.max_hp * 0.6) and cast_learned(id):
@@ -112,7 +112,7 @@ func _auto_skill() -> bool:
 # Skill mula sa Skill Book. "manual" = may paliwanag kapag hindi tumuloy. True kung nagamit.
 func cast_learned(id: String, manual := false) -> bool:
 	var info: Dictionary = SkillData.SKILLS[id]
-	if battle.hero.hp <= 0 or battle.skills.wait.get(id, 0.0) > 0 or battle.sp < _cost(info.sp):
+	if battle.hero.hp <= 0 or battle.skills.wait.get(id, 0.0) > 0 or battle.sp < info.sp:
 		return false
 	if info.kind == "heal":
 		if battle.hero.hp >= battle.hero.max_hp:
@@ -134,7 +134,7 @@ func cast_learned(id: String, manual := false) -> bool:
 		battle.hero.cast()
 		battle.pet.assist(aim)
 		_hit(aim, info.power)
-	battle.sp -= _cost(info.sp)
+	battle.sp -= info.sp
 	battle.skills.wait[id] = info.cd * (1.0 - battle.derived.cdr)
 	return true
 
@@ -147,7 +147,7 @@ func skill() -> void:
 		battle._popup(battle.hero.position, "No target", Color("9fb0c8"))
 		return  # walang bawas na SP at cooldown
 	battle.controls.skill_wait = 6.0 * (1.0 - battle.derived.cdr)
-	battle.sp -= _cost(30)
+	battle.sp -= 30
 	battle.hero.cast()
 	if battle.id == "acolyte":  # heal sa halip na atake
 		var heal := minf(battle.hero.max_hp * 0.4, battle.hero.max_hp - battle.hero.hp)
@@ -164,11 +164,6 @@ func skill() -> void:
 		if is_same(mob, aim) if SINGLE_TARGET else battle.hero.position.distance_to(mob.position) < radius:
 			battle.pet.assist(mob)
 			_hit(mob, 2.5)
-
-
-# SP cost pagkatapos ng Thrift.
-func _cost(sp: float) -> float:
-	return sp * (1.0 - battle.bonus("thrift"))
 
 
 func _radius() -> float:
@@ -252,11 +247,7 @@ func _hit(mob: Unit, power := 1.0) -> void:
 	var dealt := StatData.damage(battle.hero.atk * power, mob.mdef if magic else mob.pdef, battle.derived.mpen if magic else battle.derived.ppen)
 	var crit: bool = randf() < (battle.derived.mcrit if magic else battle.derived.pcrit)
 	if crit:
-		dealt *= StatData.CRIT_POWER + battle.bonus("fury")
-	var boost: float = battle.bonus("slayer" if mob.has_meta("tier") else "hunter")
-	if mob.hp < mob.max_hp * 0.3:
-		boost += battle.bonus("execute")
-	dealt *= 1.0 + boost
+		dealt *= StatData.CRIT_POWER
 	mob.hurt(dealt)
 	mob.flinch()
 	battle._popup(mob.position, str(int(dealt)) + ("!" if crit else ""), Color("ffd84a") if crit else Color.WHITE)

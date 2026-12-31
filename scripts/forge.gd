@@ -8,13 +8,15 @@ const MineData := preload("res://scripts/mine_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Gear := preload("res://scripts/gear.gd")
 const ItemData := preload("res://scripts/item_data.gd")
-const TABS := ["Ingot", "Prism", "Cut Gem", "Cores", "Refine", "Upgrade"]
+const TABS := ["Ingot", "Prism", "Cut Gem", "Cores", "Refine", "Upgrade", "Set"]
+const GearSets := preload("res://scripts/gear_sets.gd")
 
 var battle: Node
 var tab := 0
 var message := ""
 var window := Panel.new()
 var scroll_at := 0
+var set_slot := ""  # pinapalitan ang set; "" = listahan ng suot
 
 
 func _ready() -> void:
@@ -34,7 +36,7 @@ func _ready() -> void:
 
 
 func _is_miner() -> bool:
-	return battle.mining.job == "miner"
+	return true  # lahat ng player ay Miner na, kaya libre ang Forge; false = may bayad ulit
 
 
 func _fill() -> void:
@@ -48,12 +50,16 @@ func _fill() -> void:
 	_button(window, "X", Rect2(906, 14, 70, 56), Color("a8473f")).pressed.connect(func():
 		queue_free())
 	for i in TABS.size():
-		_button(window, TABS[i], Rect2(32 + i * 158, 80, 150, 52), Color("3f6fa8") if i == tab else Color("2b3045")).pressed.connect(func():
+		_button(window, TABS[i], Rect2(32 + i * 134, 80, 128, 52), Color("3f6fa8") if i == tab else Color("2b3045")).pressed.connect(func():
 			tab = i
 			scroll_at = 0
 			message = ""
+			set_slot = ""
 			_fill())
 	var list := _list(Vector2(32, 146), Vector2(940, 448))
+	if tab == 6:
+		_set_rows(list)
+		return
 	if tab >= 4:
 		var shown := 0
 		for slot: String in Gear.SLOTS:
@@ -73,6 +79,54 @@ func _fill() -> void:
 				for kind in 3:
 					parts[MineData.refined(tier, kind)] = MineData.CORE_PARTS[side][kind]
 				_row(list, MineData.core(tier, side), parts, MineData.CORE_FEE * (tier + 1), "Weapon" if side == 0 else "Armor")
+
+
+# Set tab: pumili ng suot na gear, tapos ng bagong set.
+func _set_rows(list: Control) -> void:
+	if set_slot == "":
+		var shown := 0
+		for slot: String in GearSets.PIECES:
+			if not battle.equip.has(slot):
+				continue
+			var info: Dictionary = battle.worn.get(slot, {})
+			var level: int = info.get("lv", 1)
+			var row := _box(list)
+			_label(row, "%s   %s" % [Gear.text(slot, battle.equip[slot], info), Gear.rarity(level)], Vector2(14, 8), 20, Gear.color(level))
+			var note := "No set yet"
+			if info.has("set"):
+				note = "%s Set: %s" % [info["set"], GearSets.focus_of(battle.id, info["set"])]
+			_label(row, note, Vector2(14, 42), 15, Color("9fb0c8"))
+			_action(row, "Change Set", true, func():
+				set_slot = slot
+				scroll_at = 0
+				_fill())
+			shown += 1
+		if shown == 0:
+			_label(_box(list), "Wear a gear first.", Vector2(14, 24), 20, Color("9fb0c8"))
+		return
+	var current: Dictionary = battle.worn.get(set_slot, {})
+	var price := 0 if _is_miner() else GearSets.SET_FEE * (Gear.tier(current.get("lv", 1)) + 1)
+	for n in GearSets.FOCUS.size():
+		var set_name: String = GearSets.NAMES[battle.id][n]
+		var row := _box(list)
+		_label(row, "%s Set" % set_name, Vector2(14, 8), 20, Color.WHITE)
+		_label(row, GearSets.FOCUS[n], Vector2(14, 42), 15, Color("9fb0c8"))
+		var mine: bool = current.get("set", "") == set_name
+		var label := "Current" if mine else ("Choose" if price == 0 else "Choose  %dg" % price)
+		_action(row, label, not mine and battle.gold >= price, _set_to.bind(set_name, price))
+
+
+func _set_to(set_name: String, price: int) -> void:
+	if battle.gold < price or not battle.equip.has(set_slot):
+		return
+	battle.gold -= price
+	var info: Dictionary = battle.worn.get(set_slot, {}).duplicate(true)
+	info["set"] = set_name
+	battle.worn[set_slot] = info
+	message = "Now wearing %s" % Gear.full_name(battle.equip[set_slot], info)
+	set_slot = ""
+	scroll_at = 0
+	_done()
 
 
 # Listahang naka-scroll; naaalala ang puwesto kapag binuo ulit.
@@ -141,7 +195,7 @@ func _spare(slot: String) -> Dictionary:
 
 
 func _worth(entry: Dictionary) -> int:
-	return entry.get("ench", {}).size() * 1000000 + entry.get("lv", 1) * 1000 + entry.get("ref", 0)
+	return entry.get("ench", {}).size() * 1000000 + entry.get("lv", 1) * 1000 + entry.get("ref", 0) * 2 + (1 if entry.has("set") else 0)
 
 
 func _gear_row(list: Control, slot: String, refining: bool) -> void:

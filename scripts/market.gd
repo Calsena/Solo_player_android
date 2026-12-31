@@ -1,12 +1,13 @@
 # FILE: market.gd
-# PURPOSE: Market sa loob ng castle: bumili ng isda, pananim, gem, at crystal (pansamantala habang wala pang trade).
-# DEPENDS: battle.gd, mine_data.gd, forge.gd
-# VERSION: v1 | 2026-12-31 | bago
+# PURPOSE: Market sa loob ng castle. Players ang magbebenta ng raw materials (kapag may online na); junk lang ang binibili ng NPC.
+# DEPENDS: battle.gd, mob_drops.gd, forge.gd
+# VERSION: v2 | 2026-12-31 | tinanggal ang tinda ng NPC
 extends "res://scripts/forge.gd"
 
-const GOODS := [["Fish", MineData.FISH], ["Crops", MineData.CROP], ["Gems", MineData.GEM], ["Crystals", MineData.CRYSTAL]]
-const FOOD_PRICE := 100  # gold x tier (1-10): isda at pananim
-const STONE_PRICE := 300  # gem at crystal
+const MobDrops := preload("res://scripts/mob_drops.gd")
+const JUNK_PRICE := 10  # gold bawat junk
+
+const TABS_HERE := ["Player Market", "Sell Junk"]
 
 var goods := 0
 
@@ -19,38 +20,55 @@ func _fill() -> void:
 	_label(window, "You have %d g" % battle.gold, Vector2(230, 26), 19, Color("ffd84a"))
 	_label(window, message, Vector2(32, 604), 18, Color("8fe0ff"))
 	_button(window, "X", Rect2(906, 14, 70, 56), Color("a8473f")).pressed.connect(queue_free)
-	for i in GOODS.size():
-		_button(window, GOODS[i][0], Rect2(32 + i * 158, 80, 150, 52), Color("3f6fa8") if i == goods else Color("2b3045")).pressed.connect(func():
+	for i in TABS_HERE.size():
+		_button(window, TABS_HERE[i], Rect2(32 + i * 158, 80, 150, 52), Color("3f6fa8") if i == goods else Color("2b3045")).pressed.connect(func():
 			goods = i
 			scroll_at = 0
 			message = ""
 			_fill())
 	var list := _list(Vector2(32, 146), Vector2(940, 448))
-	var kind: int = GOODS[goods][1]
-	var base := FOOD_PRICE if kind in [MineData.FISH, MineData.CROP] else STONE_PRICE
-	for tier in MineData.TIERS.size():
-		var item: String = MineData.TIERS[tier][kind + 1][0]
-		var price: int = base * (tier + 1)
-		var row := _box(list)
-		_label(row, "%s   (x%d owned)" % [item, battle.loot.get(item, 0)], Vector2(14, 8), 20, Color.WHITE)
-		_label(row, "%dg each" % price, Vector2(14, 42), 15, Color("9fb0c8"))
-		var five := _button(row, "Buy 5", Rect2(556, 10, 170, 54), Color("2f8a4a") if battle.gold >= price * 5 else Color("5a6072"))
-		five.mouse_filter = MOUSE_FILTER_PASS
-		five.disabled = battle.gold < price * 5
-		five.modulate.a = 0.5 if five.disabled else 1.0
-		five.pressed.connect(_buy.bind(item, 5, price))
-		_action(row, "Buy 1", battle.gold >= price, _buy.bind(item, 1, price))
-
-
-func _buy(item: String, count: int, price: int) -> void:
-	if battle.gold < price * count:
+	if goods == 1:
+		_fill_sell(list)
 		return
-	var got: int = battle.add_item(item, count)
-	if got == 0:
-		message = "Your bag is full!"
-	else:
-		battle.gold -= price * got
-		message = "You bought %d %s" % [got, item]
-		battle._refresh()
-		battle._store()
+	var row := _box(list)
+	_label(row, "No player listings yet", Vector2(14, 8), 20, Color.WHITE)
+	_label(row, "Raw materials are sold by other players. This opens with online mode.", Vector2(14, 42), 15, Color("9fb0c8"))
+
+
+func _owned_junk() -> Array:
+	var found := []
+	for mob: String in MobDrops.JUNK:
+		for item: String in MobDrops.JUNK[mob]:
+			if battle.loot.get(item, 0) > 0:
+				found.append(item)
+	return found
+
+
+func _fill_sell(list: Control) -> void:
+	var owned := _owned_junk()
+	if owned.is_empty():
+		_label(_box(list), "No junk to sell. Mobs drop it.", Vector2(14, 24), 20, Color("9fb0c8"))
+		return
+	var total := 0
+	for item: String in owned:
+		total += battle.loot[item] * JUNK_PRICE
+	var head := _box(list)
+	_label(head, "All junk in your bag", Vector2(14, 24), 20, Color.WHITE)
+	_action(head, "Sell All  %dg" % total, true, _sell.bind(owned))
+	for item: String in owned:
+		var row := _box(list)
+		_label(row, "%s   (x%d owned)" % [item, battle.loot[item]], Vector2(14, 8), 20, Color.WHITE)
+		_label(row, "%dg each" % JUNK_PRICE, Vector2(14, 42), 15, Color("9fb0c8"))
+		_action(row, "Sell  %dg" % (battle.loot[item] * JUNK_PRICE), true, _sell.bind([item]))
+
+
+func _sell(items: Array) -> void:
+	var sold := 0
+	for item: String in items:
+		sold += battle.loot.get(item, 0)
+		battle.loot.erase(item)
+	battle.gold += sold * JUNK_PRICE
+	message = "You sold %d junk for %d g" % [sold, sold * JUNK_PRICE]
+	battle._refresh()
+	battle._store()
 	_fill()

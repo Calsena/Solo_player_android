@@ -18,7 +18,7 @@ const VENDORS := [
 	{"name": "Blacksmith", "about": "Forge", "model": "squire", "at": Vector3(-8, 0, -5), "color": "ffb02a"},
 	{"name": "Gear Shop", "about": "Buy gear", "model": "scout", "at": Vector3(8, 0, -5), "color": "8fe0ff"},
 	{"name": "Enchanter", "about": "Enchant gear", "model": "apprentice", "at": Vector3(-8, 0, 4), "color": "c58bff"},
-	{"name": "Market", "about": "Buy materials", "model": "thief", "at": Vector3(8, 0, 4), "color": "7ad060"},
+	{"name": "Market", "about": "Trade and sell junk", "model": "thief", "at": Vector3(8, 0, 4), "color": "7ad060"},
 ]
 
 var battle: Node

@@ -1,15 +1,14 @@
 extends Control
-# Joystick (kaliwa), Tamer, Defend, at Atake (kanan) na may AUTO ang Defend at Atake (double tap o pindot sa AUTO); ang skill ay nasa PLAYER SKILLS panel.
+# Joystick (kaliwa), Tamer, Defend, at Atake (kanan) na may AUTO ang Defend at Atake; ang skill ay nasa PLAYER SKILLS panel.
 # Gumagana nang sabay ang dalawang daliri.
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const STICK_R := 80.0
 const KNOB_R := 36.0
-const ATTACK_R := 46.0  # kasing laki ng Defend
+const ATTACK_R := 62.0
 const DEFEND_R := 46.0
 const TAMER_R := 46.0
 const CHIP := Vector2(72, 26)  # AUTO sa ilalim ng Atake at Defend
-const DOUBLE_TAP := 350  # ms sa pagitan ng dalawang pindot
 
 var direction := Vector2.ZERO
 var attacking := false
@@ -32,7 +31,6 @@ var stick_finger := -1
 var attack_finger := -1
 var defend_finger := -1
 var knob := Vector2.ZERO
-var last_tap := {}  # "attack"/"defend" -> oras ng huling pindot (ms)
 
 
 func _ready() -> void:
@@ -46,15 +44,15 @@ func _stick() -> Vector2:
 
 
 func _attack() -> Vector2:
-	return size - Vector2(100, 98)
+	return size - Vector2(100, 112)
 
 
 func _defend() -> Vector2:
-	return _attack() + Vector2(-110, 0)  # katabi ng Atake
+	return _attack() + Vector2(-126, 14)  # katabi ng Atake
 
 
 func _tamer() -> Vector2:
-	return _attack() + Vector2(-220, 0)  # katabi ng Defend
+	return _attack() + Vector2(-236, 14)  # katabi ng Defend
 
 
 func _chip(center: Vector2, radius: float) -> Rect2:
@@ -89,25 +87,13 @@ func _input(event: InputEvent) -> void:
 		elif event.position.distance_to(_attack()) < ATTACK_R:
 			attack_finger = event.index
 			attacking = true
-			if _double("attack"):
-				auto_attack_pressed = true
 		elif event.position.distance_to(_defend()) < DEFEND_R:
 			defend_finger = event.index
 			defending = true
-			if _double("defend"):
-				auto_defend_pressed = true
 		elif visible and event.position.distance_to(_tamer()) < TAMER_R:
 			tamer_pressed = true
 	elif event is InputEventScreenDrag and event.index == stick_finger:
 		_drag(event.position)
-
-
-# True sa ikalawang pindot; nire-reset para hindi mabilang ang ikatlo.
-func _double(button: String) -> bool:
-	var now := Time.get_ticks_msec()
-	var again: bool = now - last_tap.get(button, -DOUBLE_TAP * 2) <= DOUBLE_TAP
-	last_tap[button] = -DOUBLE_TAP * 2 if again else now
-	return again
 
 
 func _drag(at: Vector2) -> void:
@@ -129,7 +115,13 @@ func _draw() -> void:
 	_draw_chip(_chip(_attack(), ATTACK_R), auto_attack)
 	_draw_chip(_chip(_defend(), DEFEND_R), auto_defend)
 	var offered := not tame_offer.is_empty()
-	HudStyle.round_button(self, _tamer(), TAMER_R, Color("2fae4e") if offered else Color("5a6072"), "skill", "TAMER", false, 16)  # berde = may puwedeng i-tame
+	HudStyle.round_button(self, _tamer(), TAMER_R, Color("3f6fb5") if offered else Color("5a6072"), "skill", "TAMER", false, 16)
+	if offered:  # sino at gaano kalaki ang tsansa
+		var note := "%s Lv %d  %d%%" % [tame_offer.name, tame_offer.level, roundi(tame_chance * 100)]
+		var at := _tamer() + Vector2(-110, -TAMER_R - 10)
+		var font := HudStyle.theme().default_font
+		draw_string_outline(font, at, note, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, 5, Color.BLACK)
+		draw_string(font, at, note, HORIZONTAL_ALIGNMENT_CENTER, 220, 15, Color.WHITE)
 
 
 func _shield(at: Vector2) -> void:

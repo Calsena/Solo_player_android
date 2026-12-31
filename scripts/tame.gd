@@ -165,7 +165,7 @@ func _ritual() -> void:
 		rise.tween_property(ghost, "position:y", ghost.position.y + 0.25, 1.4)
 		await _wait(1.6)
 
-	if randf() < CHANCE + battle.bonus("tamer"):
+	if randf() < CHANCE:
 		subtitle.text = "You tamed %s!" % found.name
 		_glow(stone, GLOW_OK, false)
 		await _transform(ghost)

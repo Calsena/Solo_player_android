@@ -5,10 +5,8 @@ extends ColorRect
 const ItemData := preload("res://scripts/item_data.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const HudPortrait := preload("res://scripts/hud_portrait.gd")
-const MineData := preload("res://scripts/mine_data.gd")
 const Loot := preload("res://scripts/loot.gd")
 const StatData := preload("res://scripts/stat_data.gd")
-const Gear := preload("res://scripts/gear.gd")
 
 const BOARD := Vector2(1280, 720)
 const SLOT_COLOR := Color("2b3045")
@@ -18,7 +16,7 @@ const ICON_SIZE := 32.0
 const BOB := 4.0  # taas ng pag-angat-baba (px)
 # Paliwanag sa ilalim ng bawat stat.
 const STAT_HELP := {
-	"STR": "P.Def, P.Pen, HP regen", "AGI": "Attack speed",
+	"STR": "P.Def, P.Pen, HP regen", "AGI": "Attack speed, walk speed",
 	"VIT": "Max HP, HP regen", "INT": "M.Def, M.Pen, CDR, SP regen",
 	"DEX": "P.Pen, SP regen", "PLUK": "Physical crit", "MLUK": "Magic crit",
 }
@@ -33,23 +31,12 @@ const TABS := {
 	"Stats": [[], []],  # walang slot; tingnan ang _fill_stats
 }
 
-# Paano pagsamahin ang mga stat, ayon sa formula sa stat_data.gd.
-const COMBOS := [
-	["TANK", "VIT + STR", "VIT raises Max HP. STR raises Physical Defense and Physical Pen. Both help HP regen. Best if you want to survive bosses.", ["STR"]],
-	["ATTACK SPEED", "STR or DEX + AGI", "Your main stat makes each hit stronger and AGI makes you attack more often. AGI does not change walk speed.", ["STR", "DEX"]],
-	["CRITICAL", "DEX or STR + P.LUK", "Each P.LUK point gives +0.5% physical crit, up to 50%.", ["STR", "DEX"]],
-	["SHARPSHOOTER", "DEX + AGI", "DEX adds Attack (for DEX classes), Physical Pen and SP regen. AGI adds attack speed.", ["DEX"]],
-	["MAGE", "INT + M.LUK", "INT raises Magical Pen, Magical Defense, SP regen and shortens skill cooldowns. M.LUK adds magic crit.", ["INT"]],
-	["SUPPORT", "INT + VIT", "More SP regen and Magical Defense from INT, and more Max HP from VIT.", ["INT"]],
-]
-
 var battle: Node
 var tab := "Gear"
 var open_bag := ""  # uri ng bag na nakabukas ang window; "" = sarado
 var board := Control.new()
 var content := Control.new()  # binubuo ulit kapag may nagbago
 var portrait := HudPortrait.new()
-var show_guide := false  # gabay sa stat combination (Stats tab)
 
 
 func _ready() -> void:
@@ -110,7 +97,7 @@ func _fill() -> void:
 		for row in ids.size():
 			var item: String = battle.equip.get(ids[row], "")
 			var rect := Rect2(150 if side == 0 else 870, 80 + row * 72, 260, 66)
-			var button := _button(content, "%s\n%s" % [names[ids[row]], Gear.text(ids[row], item, battle.worn.get(ids[row], {})) if item else "-"], rect, WORN_COLOR if item else SLOT_COLOR)
+			var button := _button(content, "%s\n%s" % [names[ids[row]], ItemData.label(item) if item else "-"], rect, WORN_COLOR if item else SLOT_COLOR)
 			button.disabled = item.is_empty()
 			button.pressed.connect(_unequip.bind(ids[row]))
 
@@ -122,36 +109,10 @@ func _fill() -> void:
 		var button := _button(content, key, Rect2(150 + i * 142, 524, 132, 56), Color("3f6fa8") if key == tab else SLOT_COLOR)
 		button.pressed.connect(func():
 			tab = key
-			show_guide = false
-			portrait.visible = true
 			_fill())
-		if key == "Stats" and StatData.points_left(battle.level, battle.added) > 0:
-			_alert(Vector2(150 + i * 142 + 108, 510))
 		i += 1
 
 	_fill_bag()
-	if show_guide:
-		_stat_guide()
-
-
-# Pulang "!" sa kanto ng button: may stat points pa na hindi nailalagay.
-func _alert(at: Vector2) -> void:
-	var mark := Label.new()
-	mark.text = "!"
-	mark.position = at
-	mark.size = Vector2(30, 30)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.add_theme_font_size_override("font_size", 22)
-	mark.add_theme_color_override("font_color", Color.WHITE)
-	var dot := StyleBoxFlat.new()
-	dot.bg_color = Color("e0352b")
-	dot.border_color = Color.WHITE
-	dot.set_border_width_all(2)
-	dot.set_corner_radius_all(15)
-	mark.add_theme_stylebox_override("normal", dot)
-	content.add_child(mark)
 
 
 # Kaliwa: stat points at Auto Add. Kanan: mga hinangong stat.
@@ -164,12 +125,6 @@ func _fill_stats() -> void:
 		battle.set_auto_stats(not battle.auto_stats)
 		_fill())
 
-	var guide := _button(content, "Combos", Rect2(448, 80, 120, 54), Color("7a5a2a"))
-	guide.add_theme_font_size_override("font_size", 18)
-	guide.pressed.connect(func():
-		show_guide = true
-		_fill())
-
 	var stats: Dictionary = StatData.totals(battle.id, battle.added)
 	var row := 0
 	for key in stats:
@@ -180,13 +135,7 @@ func _fill_stats() -> void:
 		var attack: String = "Attack, " if battle.STYLES[battle.id].stat == key else ""
 		_text(content, attack + STAT_HELP[key], Vector2(160, y + 29), 12, Color("9fb0c8"))
 		if key in StatData.ADDABLE:
-			var minus := _button(content, "-", Rect2(350, y, 44, 46), Color("a8473f") if bonus else SLOT_COLOR)
-			minus.disabled = bonus <= 0
-			minus.modulate.a = 1.0 if bonus else 0.4
-			minus.pressed.connect(func():
-				battle.remove_point(key)
-				_fill())
-			var plus := _button(content, "+", Rect2(398, y, 44, 46), Color("3f6fa8") if left else SLOT_COLOR)
+			var plus := _button(content, "+", Rect2(360, y, 80, 46), Color("3f6fa8") if left else SLOT_COLOR)
 			plus.disabled = left <= 0
 			plus.pressed.connect(func():
 				battle.add_point(key)
@@ -207,57 +156,6 @@ func _fill_stats() -> void:
 		var y := 84 + n * 33  # kasya ang 13 linya sa itaas ng mga tab
 		_text(content, lines[n][0], Vector2(850, y), 21, Color("9fb0c8"))
 		_text(content, lines[n][1], Vector2(1030, y), 21, Color.WHITE)
-	portrait.visible = not show_guide
-
-
-# Sariling window sa ibabaw ng Items screen (English ang paliwanag).
-func _stat_guide() -> void:
-	var shade := ColorRect.new()  # harang para hindi mapindot ang nasa likod
-	shade.color = Color(0, 0, 0, 0.6)
-	shade.position = Vector2(-2000, -2000)
-	shade.size = Vector2(5280, 4720)
-	content.add_child(shade)
-	var window := Panel.new()
-	window.position = Vector2(140, 40)
-	window.size = Vector2(1000, 640)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("18263d")
-	style.border_color = Color("d9c08a")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(20)
-	window.add_theme_stylebox_override("panel", style)
-	content.add_child(window)
-	_text(window, "Stat Combos", Vector2(32, 18), 32, Color("d9c08a"))
-	var main: String = battle.STYLES[battle.id].stat
-	_text(window, "Your class attacks with %s: +1.5 Attack per point." % main, Vector2(32, 68), 22, Color("ffd84a"))
-	_button(window, "X", Rect2(906, 18, 70, 56), Color("a8473f")).pressed.connect(func():
-		show_guide = false
-		_fill())
-
-	var scroll := ScrollContainer.new()  # i-drag pataas o pababa
-	scroll.position = Vector2(32, 116)
-	scroll.size = Vector2(940, 500)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	window.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 4)
-	scroll.add_child(list)
-	for combo: Array in COMBOS:
-		var fits: bool = main in combo[3]
-		var tint := Color("7dff8a") if fits else Color.WHITE
-		_guide_line(list, "%s:  %s%s" % [combo[0], combo[1], "   (recommended for you)" if fits else ""], 28, tint)
-		_guide_line(list, combo[2] + "\n", 22, Color("9fb0c8"))
-	_guide_line(list, "Use the \"-\" button in the Stats tab to take back a point you added. This turns Auto Add off.", 22, Color("d9c08a"))
-
-
-func _guide_line(list: Control, text: String, font_size: int, tint: Color) -> void:
-	var line := Label.new()
-	line.text = text
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.add_theme_font_size_override("font_size", font_size)
-	line.add_theme_color_override("font_color", tint)
-	list.add_child(line)
 
 
 # Apat na uri ng bag sa baba; pindot = bubukas ang window ng laman.
@@ -301,11 +199,6 @@ func _bag_window() -> void:
 	var capacity: int = battle.bag_capacity(open_bag)
 	_text(window, "%s Bag" % ItemData.BAG_TYPES[open_bag].label, Vector2(32, 18), 32, Color("d9c08a"))
 	_text(window, "Total slots: %d    Used: %d    Free: %d" % [capacity, used, maxi(capacity - used, 0)], Vector2(32, 66), 20, Color("ff6b5e") if used >= capacity else Color("9fb0c8"))
-	if open_bag == "gem":
-		_text(window, "Mining Lv %d  (%d / %d XP)" % [battle.mining.levels.miner, battle.mining.xps.miner, MineData.need_xp(battle.mining.levels.miner)], Vector2(560, 30), 22, Color("7dff8a"))
-		_text(window, "To forge: visit the Blacksmith inside a castle", Vector2(520, 120), 18, Color("9fb0c8"))
-	elif open_bag == "potion":
-		_text(window, "Fishing Lv %d    Farming Lv %d" % [battle.mining.levels.fisher, battle.mining.levels.farmer], Vector2(560, 30), 22, Color("7dff8a"))
 	_button(window, "X", Rect2(906, 18, 70, 56), Color("a8473f")).pressed.connect(func():
 		open_bag = ""
 		_fill())
@@ -330,7 +223,7 @@ func _bag_window() -> void:
 	scroll.add_child(grid)
 	if open_bag == "gear":
 		for entry in battle.bag:
-			_cell(grid, entry.name, Gear.text(entry.slot, entry.name, entry).replace("  ", "\n"), Gear.color(entry.get("lv", 1))).pressed.connect(_wear.bind(entry))
+			_cell(grid, entry.name, ItemData.label(entry.name), Color("d9c08a")).pressed.connect(_wear.bind(entry))
 	else:
 		for item in Loot.ITEMS:
 			if ItemData.bag_of(item[0]) != open_bag:
@@ -416,32 +309,19 @@ func _image(parent: Control, item: String, tint: Color, rect: Rect2) -> TextureR
 	return image
 
 
-# Entry sa bag ng suot na gear, kasama ang level at refine nito.
-func _stored(slot: String) -> Dictionary:
-	var entry := {"slot": slot, "name": battle.equip[slot]}
-	entry.merge(battle.worn.get(slot, {}))
-	return entry
-
-
 func _unequip(slot: String) -> void:
 	if battle.bag_used("gear") >= battle.bag_capacity("gear"):  # puno na: hindi mahuhubad
 		return
-	battle.bag.append(_stored(slot))
+	battle.bag.append({"slot": slot, "name": battle.equip[slot]})
 	battle.equip.erase(slot)
-	battle.worn.erase(slot)
 	_changed()
 
 
 func _wear(entry: Dictionary) -> void:
 	battle.bag.erase(entry)
 	if battle.equip.has(entry.slot):  # ibalik sa bag ang dating suot
-		battle.bag.append(_stored(entry.slot))
+		battle.bag.append({"slot": entry.slot, "name": battle.equip[entry.slot]})
 	battle.equip[entry.slot] = entry.name
-	battle.worn.erase(entry.slot)
-	if entry.has("lv"):
-		battle.worn[entry.slot] = {"lv": entry.lv, "ref": entry.get("ref", 0)}
-		if entry.has("ench"):
-			battle.worn[entry.slot].ench = entry.ench.duplicate()
 	_changed()
 
 
