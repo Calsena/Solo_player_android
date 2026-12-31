@@ -30,6 +30,13 @@ static func icon(id: String) -> Texture2D:
 	return cache[id]
 
 
+# PNG na dino-draw (skill, status, potion): naka-cache rin para hindi maging puting kahon.
+static func art(path: String) -> Texture2D:
+	if not cache.has(path):
+		cache[path] = load(path)
+	return cache[path]
+
+
 static func button(target: Button, id: String, color: Color) -> void:
 	target.theme = theme()
 	target.icon = icon(id)

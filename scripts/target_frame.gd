@@ -25,6 +25,7 @@ var sp_amount := Label.new()
 var skill_row := Control.new()  # skill slot ng kalaban: passive, active, ultimate
 var skills := []  # [[id, info, kulay]]
 var status_row := StatusRow.new()  # buff at debuff ng kalaban
+var watched: Node  # mob na ipinapakita; dito galing ang cooldown ng active
 var style := 0
 var panel: StyleBoxFlat  # kahon sa likod; null kung walang kahon
 var picture := SubViewportContainer.new()
@@ -114,12 +115,12 @@ func _set_skills(mob: Node) -> void:
 	var own: Dictionary = mob.skills
 	skills = []
 	for id: String in own.get("p", []):
-		skills.append([id, MobSkills.PASSIVES[id], Color("6a4a8a")])
+		skills.append([id, MobSkills.PASSIVES[id], Color("6a4a8a"), false])
 	for id: String in own.get("a", []):
-		skills.append([id, MobSkills.ACTIVES[id], Color("3f6fb5")])
+		skills.append([id, MobSkills.ACTIVES[id], Color("3f6fb5"), true])
 	var ult: String = own.get("u", "")
 	if ult:
-		skills.append([ult, MobSkills.ACTIVES[ult], Color("a8473f")])
+		skills.append([ult, MobSkills.ACTIVES[ult], Color("a8473f"), true])
 	skill_row.visible = not skills.is_empty()
 	skill_row.queue_redraw()
 
@@ -141,7 +142,7 @@ func _draw_skills() -> void:
 		skill_row.draw_style_box(box, area)
 		var path := "res://assets/skills/%s.png" % entry[0]
 		if ResourceLoader.exists(path):
-			skill_row.draw_texture_rect(load(path), area.grow(-2), false)
+			skill_row.draw_texture_rect(HudStyle.art(path), area.grow(-2), false)
 		else:
 			var words: PackedStringArray = entry[1].name.split(" ")
 			if of_pet:  # maliit ang kahon: unang titik lang
@@ -153,7 +154,29 @@ func _draw_skills() -> void:
 				var top := side / 2 + 4 - (words.size() - 1) * 5.0
 				for n in words.size():
 					skill_row.draw_string(font, at + Vector2(1, top + n * 10), words[n], HORIZONTAL_ALIGNMENT_CENTER, side - 2, 9, Color.WHITE)
+		if entry[3]:
+			_mark_active(area, entry[0], font)
 		at.x += side + gap
+
+
+# Active: gintong gilid at bituin (passive ay wala). Habang lumalaban, madilim at may segundo kapag hindi pa handa.
+func _mark_active(area: Rect2, id: String, font: Font) -> void:
+	var left := 0.0
+	if is_instance_valid(watched) and watched.angry:
+		left = watched.waits.get(id, 0.0)
+	if left > 0:
+		skill_row.draw_rect(area.grow(-2), Color(0, 0, 0, 0.6))
+		var number := Vector2(area.position.x, area.get_center().y + 5)
+		skill_row.draw_string_outline(font, number, str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 14, 4, Color.BLACK)
+		skill_row.draw_string(font, number, str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, area.size.x, 14, Color.WHITE)
+	skill_row.draw_rect(area, Color("ffd84a"), false, 2.0)
+	var badge := area.position + Vector2(area.size.x - 3, 3)
+	var points := PackedVector2Array()
+	for i in 10:  # limang-tulis na bituin
+		points.append(badge + Vector2.UP.rotated(TAU * i / 10.0) * (area.size.x * (0.2 if i % 2 == 0 else 0.09)))
+	skill_row.draw_colored_polygon(points, Color("ffd84a"))
+	points.append(points[0])
+	skill_row.draw_polyline(points, Color.BLACK, 1.0, true)
 
 
 # Kasya ang buong mob kahit maliit (slime) o malaki (mini boss).
@@ -223,6 +246,8 @@ func _process(_delta: float) -> void:
 		shown = mob.get_instance_id()
 		_show_mob(mob)
 		_set_skills(mob)
+	watched = mob
+	skill_row.queue_redraw()  # gumagalaw ang cooldown
 	status_row.side = 22.0 if of_pet else 28.0
 	status_row.width = PET_WIDTH if of_pet else PLAYER_WIDTH
 	var states: Dictionary = mob.fx

@@ -145,7 +145,7 @@ func _wanted(item: String) -> bool:
 # Sariling PNG ng potion kapag nailagay na sa assets/items; kung wala pa, ang lumang HP/SP icon.
 func _icon(item: String) -> Texture2D:
 	var path := "res://assets/items/%s.png" % item.to_snake_case()
-	return load(path) if ResourceLoader.exists(path) else ITEMS[item].get("icon", ITEMS["HP Potion"].icon)
+	return HudStyle.art(path) if ResourceLoader.exists(path) else ITEMS[item].get("icon", ITEMS["HP Potion"].icon)
 
 
 # "HP Potion" o "SP Potion": iisa ang cooldown at AUTO threshold bawat uri. Ang PVE potion ay may kanya-kanya.

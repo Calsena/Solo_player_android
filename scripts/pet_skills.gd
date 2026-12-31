@@ -315,7 +315,7 @@ func _icon(i: int, id: String, side: float, top: float, alpha: float) -> void:
 func _art(i: int, id: String, other: String, side: float, top: float) -> void:
 	var path := "res://assets/skills/%s.png" % id
 	if ResourceLoader.exists(path):
-		draw_texture_rect(load(path), Rect2(_cell(i).position + Vector2((CELL - side) / 2, top), Vector2(side, side)), false)
+		draw_texture_rect(HudStyle.art(path), Rect2(_cell(i).position + Vector2((CELL - side) / 2, top), Vector2(side, side)), false)
 	else:
 		_icon(i, other, side, top, 1.0)
 

@@ -54,7 +54,7 @@ func _draw() -> void:
 		draw_style_box(box, Rect2(at, Vector2(side, side)))
 		var path := "res://assets/status/%s.png" % entry[0]
 		if ResourceLoader.exists(path):
-			draw_texture_rect(load(path), Rect2(at, Vector2(side, side)).grow(-2), false)
+			draw_texture_rect(HudStyle.art(path), Rect2(at, Vector2(side, side)).grow(-2), false)
 		else:  # wala pang PNG: maikling pangalan
 			draw_string(font, at + Vector2(0, side * 0.45), entry[1].left(4), HORIZONTAL_ALIGNMENT_CENTER, side, 10, Color.WHITE)
 		var seconds: float = entry[2]
