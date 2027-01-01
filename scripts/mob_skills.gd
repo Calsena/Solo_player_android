@@ -163,6 +163,21 @@ const BOSSES := [
 const ELEMENT_ULTS := {"Earth": "titan_quake", "Water": "tidal_wrath", "Fire": "inferno", "Wind": "tempest"}
 
 
+# Enhancement ng pet skill: rank 0 = base, hanggang MAX_RANK.
+const MAX_RANK := 33
+const RANK_POWER := 0.03  # +damage, heal, buff, at passive bawat rank
+const RANK_CD := 0.006  # -cooldown bawat rank
+
+
+static func roman(number: int) -> String:
+	var text := ""
+	for pair in [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]:
+		while number >= pair[0]:
+			text += pair[1]
+			number -= pair[0]
+	return text
+
+
 static func none() -> Dictionary:
 	return {"p": [], "a": [], "u": ""}
 
@@ -208,8 +223,9 @@ static func mark(skills: Dictionary) -> String:
 # Kabuuan ng isang stat mula sa mga passive.
 static func total(skills: Dictionary, key: String) -> float:
 	var sum := 0.0
+	var ranks: Dictionary = skills.get("ranks", {})  # pet lang ang may enhancement
 	for id: String in skills.get("p", []):
-		sum += PASSIVES[id].get(key, 0.0)
+		sum += PASSIVES[id].get(key, 0.0) * (1.0 + RANK_POWER * ranks.get(id, 0))
 	return sum
 
 

@@ -691,7 +691,13 @@ func _boss_icon(tier: int, area: Rect2) -> void:
 	var source: Dictionary = MobRoster.LIST[continent % MobRoster.LIST.size()][battle.bosses.TIERS[tier].source].DATA
 	var tint: Color = battle.bosses.element(continent)[1] if tier == battle.bosses.ELEMENTAL else source.get("tint", Color.WHITE)
 	var shade: Color = tint.lightened(0.4) if tier == battle.bosses.ELEMENTAL else Color.WHITE
-	_draw_mob_icon(source.name, source.sprite, tint, area, shade)
+	# Sariling PNG ng boss kung meron (hal. elder_wolf.png); kung wala, ang sa pinagbasehang mob.
+	var picture: String = battle.bosses.title_of(tier, continent)
+	if not ResourceLoader.exists("res://assets/mobs/icons/%s.png" % picture.to_snake_case()):
+		picture = source.name
+	else:
+		shade = Color.WHITE  # sariling kulay na ang PNG
+	_draw_mob_icon(picture, source.sprite, tint, area, shade)
 
 
 # 5 boss ng kontinente: itsura, uri, pangalan, level o count-down. Pindot = pupunta.

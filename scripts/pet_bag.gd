@@ -49,9 +49,7 @@ func _fill() -> void:
 		column += 1
 
 	var attached: bool = pet.bags[type] > 0
-	_button(content, "Remove Bag" if attached else "Attach Bag", Rect2(64, 182, 200, 52), Color("5a6072") if attached else Color("2f8a4a")).pressed.connect(func():
-		note = "" if pet.toggle_bag(type) else "Empty the bag first."
-		_saved())
+	_button(content, "Change Bag" if attached else "Attach Bag", Rect2(64, 182, 200, 52), Color("3f6fa8") if attached else Color("2f8a4a")).pressed.connect(_change_bag.bind(type, -1))
 	_text(content, note, Vector2(284, 196), 20, Color("ff6b5e"))
 	_totals()
 	_side(true, Rect2(64, 250, 560, 440))

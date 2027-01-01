@@ -5,7 +5,7 @@ extends RefCounted
 const HEIGHT := 1.1  # taas bago i-multiply sa tier.size
 const DIR := "res://assets/mobs/models/%s.glb"
 # Salitang hahanapin sa pangalan ng clip; kaya kahit anong bagong GLB ay gagana.
-const KEYS := {"idle": ["idle"], "run": ["running", "dog_run"], "attack": ["slash", "kick", "cast", "attack"], "hit": ["reaction"], "death": ["dead", "death", "fall"]}
+const KEYS := {"idle": ["idle"], "run": ["running", "dog_run"], "attack": ["slash", "kick", "cast", "attack", "hook", "slam", "push"], "hit": ["reaction"], "death": ["dead", "death", "dying", "fall"]}
 const SHAPES := {"wolf": "wolf", "boar": "wild_boar", "tree": "treant", "slime": "slime"}
 
 

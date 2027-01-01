@@ -100,7 +100,10 @@ func _press(slot: int, y: float) -> void:
 			var text := "No passive"
 			if slot - 4 < own.size():
 				var info: Dictionary = MobSkills.PASSIVES[own[slot - 4]]
-				text = "%s: %s" % [info.name, info.desc]
+				var at: int = pet.rank(own[slot - 4])
+				text = "%s: %s" % [pet.ranked(own[slot - 4], info.name), info.desc]
+				if at > 0:
+					text += " (+%d%%)" % (at * 3)
 			battle._popup(battle.hero.position, text, Color("d9c08a"))
 		6, 7, 8:
 			if y > CELL - 30:  # ibabang bahagi = AUTO
@@ -264,6 +267,7 @@ func _draw() -> void:
 		if id:
 			_art(i, id, "skill", 30, 4)
 			_name(i, MobSkills.PASSIVES[id].name, 50)
+			_rank_chip(i, pet.rank(id))
 		else:
 			_icon(i, "lock", 36, 12, 0.35)
 			_label(i, "PASSIVE %d" % (i - 3), 66)
@@ -274,6 +278,7 @@ func _draw() -> void:
 		if id:
 			_art(i, id, "skill", 22, 3)
 			_name(i, MobSkills.ACTIVES[id].name, 34)
+			_rank_chip(i, pet.rank(id))
 			var left: float = pet.waits.get(id, 0.0)
 			if left > 0:
 				draw_rect(Rect2(_cell(i).position, Vector2(CELL, CELL - 30)), Color(0, 0, 0, 0.65))
@@ -282,6 +287,16 @@ func _draw() -> void:
 			_icon(i, "lock", 30, 6, 0.35)
 			_label(i, "SKILL %d" % (i - 5), 44)
 		_auto_chip(i, on)
+
+
+# Rank ng skill sa kaliwang-itaas ng button.
+func _rank_chip(i: int, at: int) -> void:
+	if at == 0:
+		return
+	var font := HudStyle.theme().default_font
+	var spot := _cell(i).position + Vector2(5, 14)
+	draw_string_outline(font, spot, MobSkills.roman(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color.BLACK)
+	draw_string(font, spot, MobSkills.roman(at), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd84a"))
 
 
 func _auto_chip(i: int, on: bool) -> void:

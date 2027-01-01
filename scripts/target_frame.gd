@@ -211,7 +211,8 @@ func _show_mob(mob: Node) -> void:
 func _icon_path(mob: Node) -> String:
 	var title: String = mob.data.name
 	icon.modulate = Color.WHITE
-	if int(mob.get_meta("tier", -1)) == battle.bosses.ELEMENTAL:  # kakulay ng elemento
+	# Elemental: sariling PNG (hal. fire_elemental.png) kung meron; kung wala, golem na kinulayan.
+	if int(mob.get_meta("tier", -1)) == battle.bosses.ELEMENTAL and not ResourceLoader.exists("res://assets/mobs/icons/%s.png" % title.to_snake_case()):
 		var list: Array = battle.bosses.MobRoster.LIST
 		title = list[battle.continent % list.size()][battle.bosses.TIERS[battle.bosses.ELEMENTAL].source].DATA.name
 		icon.modulate = battle.bosses.element()[1].lightened(0.4)

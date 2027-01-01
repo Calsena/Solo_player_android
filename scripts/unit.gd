@@ -5,6 +5,9 @@ const BODY_RADIUS := 0.35
 
 const Models := preload("res://scripts/models.gd")
 
+const HERO_ATTACK := 0.6  # haba ng atake ng player
+const SWING_DONE := 0.55  # bahagi ng animation: tapos na ang tama
+
 var hp := 1.0
 var max_hp := 1.0
 var atk := 1.0
@@ -110,7 +113,8 @@ func _process(_delta: float) -> void:
 	if down:
 		return
 	if moved:
-		if anim.current_animation != model.get_meta("attack"):  # tapusin muna ang atake
+		# Tapusin muna ang hiwa; pagkatama, puwede nang putulin ng paglalakad.
+		if anim.current_animation != model.get_meta("attack") or anim.current_animation_position > anim.current_animation_length * SWING_DONE:
 			if clips.run != "":
 				anim.play(clips.run)
 	elif anim.current_animation in ["", clips.run]:
@@ -123,7 +127,8 @@ func _process(_delta: float) -> void:
 func attack() -> void:
 	anim.stop()
 	var clip: String = model.get_meta("attack")
-	anim.play(clip, -1, anim.get_animation(clip).length)  # mga 1 segundo
+	var time := HERO_ATTACK if model.has_meta("weapons") else 1.0  # segundo
+	anim.play(clip, -1, anim.get_animation(clip).length / time)
 
 
 func cast() -> void:

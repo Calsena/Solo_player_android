@@ -35,9 +35,15 @@ func turn(delta: float, stick: Vector2) -> void:
 		battle.target = threat
 	if not is_instance_valid(battle.target) or battle.target.hp <= 0 or not (battle.hunt.allows(battle.target) or (guard and _threatens(battle.target)) or is_same(battle.target, battle.locked)):
 		battle.target = null
+		battle.blocked_note -= delta
 		if battle.auto or battle.controls.attacking or hunting:
+			var too_high := false
 			for mob in battle.mobs:
 				if not battle.hunt.allows(mob):
+					continue
+				# Auto: hanggang level ng hero lang; may Auto Hunt pass para sa mas mataas.
+				if not battle.controls.attacking and not mob.angry and int(mob.get_meta("level", 1)) > battle.level + battle.auto_reach():
+					too_high = true
 					continue
 				# Hindi kusang dadayo sa malayong mob maliban kung may piniling target.
 				if not hunting and not battle._near(mob.position):
@@ -53,6 +59,9 @@ func turn(delta: float, stick: Vector2) -> void:
 					continue
 				if not battle.target or battle.hero.position.distance_to(mob.position) < battle.hero.position.distance_to(battle.target.position):
 					battle.target = mob
+			if too_high and not battle.target and battle.blocked_note <= 0.0:
+				battle.blocked_note = 10.0
+				battle._popup(battle.hero.position, "Mobs too high for Auto Hunt. See the Diamond Shop", Color("8fe0ff"))
 			if hunting and battle.auto and not battle.target and stick == Vector2.ZERO:
 				battle.hunt.go_back()
 	if not battle.target or not (hunting or battle.auto or battle.controls.attacking or is_same(battle.target, battle.tapped) or (guard and _threatens(battle.target))):
@@ -70,6 +79,7 @@ func turn(delta: float, stick: Vector2) -> void:
 	if battle.hero.cooldown > 0:
 		return
 	battle.hero.cooldown = battle.derived.interval
+	battle.wear_gear(true)
 	battle.hero.face(battle.target.position)
 	if style.range < 2.0:  # melee
 		battle.hero.lunge(0.7)

@@ -17,6 +17,12 @@ const RespawnClock := preload("res://scripts/respawn_clock.gd")
 const RESPAWN := 2 * 60 * 60  # segundo
 const SHOW := 60.0  # metro: dito lumalabas ang katawan ng boss
 const HIDE := 80.0  # metro: lampas dito, puwesto na lang ang ginagalaw
+# Dagdag na lakas ng lahat ng boss sa lahat ng kontinente. Hindi kasama ang na-tame na pet.
+const POWER_HP := 2.0
+const POWER_ATK := 2.5
+# Mas mabilis tumaas ang HP at depensa ng hero, kaya may dagdag na atake ang boss sa mataas na level.
+const LATE_FROM := 40  # level na simula ng dagdag
+const LATE_STEP := 120.0  # kada ganitong level, +100% ng atake
 # source = pang-ilang mob sa roster ang itsura (0-8). level = dagdag sa pinakamataas na mob level ng kontinente.
 # hp, atk, exp, gold = multiplier ng karaniwang mob. haste = multiplier ng pagitan ng atake. size = laki ng model. rare = tsansa ng BAWAT uri ng rare.
 const TIERS := [
@@ -111,6 +117,11 @@ func _in_home(at: Vector3, tier: int, continent: int) -> bool:
 
 
 # Pinakamataas na mob level ng kontinente + dagdag ng uri.
+# Kabuuang dagdag sa atake ng boss ayon sa level niya.
+static func atk_power(level: int) -> float:
+	return POWER_ATK * (1.0 + maxi(level - LATE_FROM, 0) / LATE_STEP)
+
+
 func level_of(tier: int, continent := -1) -> int:
 	if continent < 0:
 		continent = battle.continent
@@ -206,7 +217,7 @@ func _show(boss: Dictionary) -> void:
 	var source: Dictionary = MobRoster.LIST[battle.continent % MobRoster.LIST.size()][tier.source].DATA
 	var info := source.duplicate()
 	info.merge({"name": title_of(boss.tier), "boss": true, "magic": Mob.is_magic(source),
-		"hp": source.hp * tier.hp, "atk": source.atk * tier.atk, "exp": source.exp * tier.exp, "gold": source.gold * tier.gold,
+		"hp": source.hp * tier.hp * POWER_HP, "atk": source.atk * tier.atk * atk_power(level_of(boss.tier)), "exp": source.exp * tier.exp, "gold": source.gold * tier.gold,
 		"aggro": tier.aggro, "deaggro": tier.deaggro, "speed": tier.speed, "roam": tier.speed * 0.5,
 		"reach": 1.0 + tier.size * 0.4, "cooldown": snappedf(source.cooldown * tier.haste, 0.01)}, true)
 	if boss.tier == ELEMENTAL:  # golem na kakulay ng elemento, magic ang atake
@@ -266,5 +277,7 @@ func fill_drop(drop: Node, unit: Node) -> void:
 func tamed_form(unit: Node) -> Dictionary:
 	var form: Dictionary = unit.data.duplicate()
 	form.merge(unit.get_meta("base"), true)
+	form.hp /= POWER_HP  # pet: dating lakas
+	form.atk /= atk_power(unit.get_meta("level"))
 	form.merge({"level": unit.get_meta("level"), "guard": 0.0, "skills": unit.skills.duplicate(true)}, true)
 	return form

@@ -12,7 +12,7 @@ const ItemData := preload("res://scripts/item_data.gd")
 const FishData := preload("res://scripts/fish_data.gd")
 const HerbData := preload("res://scripts/herb_data.gd")
 const Loot := preload("res://scripts/loot.gd")
-const TABS := ["Ingot", "Prism", "Cut Gem", "Cores", "Refine", "Upgrade", "Set"]
+const TABS := ["Ingot", "Prism", "Cut Gem", "Cores", "Refine", "Upgrade", "Set", "Repair"]
 const GearSets := preload("res://scripts/gear_sets.gd")
 const CharmData := preload("res://scripts/charm_data.gd")
 const SPLIT_BOTTOM := 596.0  # ibabang gilid ng detalye at slots
@@ -58,13 +58,15 @@ func _fill() -> void:
 	_button(window, "X", Rect2(906, 14, 70, 56), Color("a8473f")).pressed.connect(func():
 		queue_free())
 	for i in TABS.size():
-		_button(window, TABS[i], Rect2(32 + i * 134, 80, 128, 52), Color("3f6fa8") if i == tab else Color("2b3045")).pressed.connect(func():
+		_button(window, TABS[i], Rect2(32 + i * 118, 80, 112, 52), Color("3f6fa8") if i == tab else Color("2b3045")).pressed.connect(func():
 			tab = i
 			_reset()
 			message = ""
 			set_slot = ""
 			_fill())
-	if tab == 6:
+	if tab == 7:
+		_repair_view()
+	elif tab == 6:
 		_set_view()
 	elif tab >= 4:
 		_gear_view(tab == 4)
@@ -123,6 +125,49 @@ func _gear_view(refining: bool) -> void:
 		entry["can"] = _gear_state(slot, refining).buttons[0][1]
 		entries.append(entry)
 	_split(entries, 146.0, func(n: int) -> Dictionary: return _gear_state(slots[n], refining))
+
+
+# Repair tab: ayusin ang isa o lahat ng suot (gold).
+func _repair_view() -> void:
+	var slots := _worn_slots(Gear.SLOTS)
+	if slots.is_empty():
+		_notice("Wear a gear first.", 146.0)
+		return
+	var entries := []
+	var total := 0
+	for slot: String in slots:
+		var info: Dictionary = battle.worn.get(slot, {})
+		var entry := _gear_entry(slot)
+		entry["badge"] = "%d%%" % Gear.durability(info)
+		entry["can"] = Gear.durability(info) < Gear.DUR_MAX
+		entries.append(entry)
+		total += Gear.repair_cost(info)
+	_split(entries, 146.0, func(n: int) -> Dictionary:
+		var slot: String = slots[n]
+		var info: Dictionary = battle.worn.get(slot, {})
+		var level: int = info.get("lv", 1)
+		var price := Gear.repair_cost(info)
+		var lines := [[Gear.rarity(level), Gear.color(level)], ["Durability %d/%d" % [Gear.durability(info), Gear.DUR_MAX], Color.WHITE]]
+		if Gear.durability(info) <= 0:
+			lines.append(["Broken: this gear gives half stats", Color("ff8a8a")])
+		return {"name": Gear.text(slot, battle.equip[slot], info), "art": ItemData.label(battle.equip[slot]), "tint": Gear.color(level),
+			"lines": lines, "gold": price,
+			"buttons": [["Repair" if price == 0 else "Repair  %dg" % price, price > 0 and battle.gold >= price, _repair.bind([slot])],
+				["All" if total == 0 else "All  %dg" % total, total > 0 and battle.gold >= total, _repair.bind(slots)]]})
+
+
+func _repair(slots: Array) -> void:
+	var price := 0
+	for slot: String in slots:
+		price += Gear.repair_cost(battle.worn.get(slot, {}))
+	if price <= 0 or battle.gold < price:
+		return
+	battle.gold -= price
+	for slot: String in slots:
+		if battle.worn.has(slot):
+			battle.worn[slot].erase("dur")
+	message = "Repaired"
+	_done()
 
 
 # Set tab: pumili ng suot na gear, tapos ng bagong set.

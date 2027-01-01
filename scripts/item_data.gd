@@ -40,6 +40,28 @@ const OTHER_BAG := 3000  # Raw Material: maraming klase ng drop, herbs, at isda
 const STACK := 999  # max na patong ng isang klase sa isang puwesto; gear ay hindi nagpapatong
 
 
+# Mga bag, ayon sa laki. "parts" = craft, "diamonds" = binibili lang. Ang Supply Pouch ay panimulang Raw Material bag.
+const DIMENSIONAL := 9999  # isa lang bawat uri, at hindi puwede sa pet
+const BAGS := [
+	{"size": DEFAULT_BAG, "name": "Pouch"},
+	{"size": 199, "name": "Pouch II", "parts": {"Copper Ore": 30, "Any Common Herb": 20}},
+	{"size": 299, "name": "Pouch III", "parts": {"Iron Ore": 50, "Any Common Fish": 30, "Any Mob Trinket": 10}},
+	{"size": 399, "name": "Travellers I Bag", "diamonds": 100},
+	{"size": 499, "name": "Travellers II Bag", "diamonds": 200},
+	{"size": 599, "name": "Travellers III Bag", "diamonds": 300},
+	{"size": 999, "name": "Mythical Bag", "diamonds": 1000},
+	{"size": OTHER_BAG, "name": "Supply Pouch"},
+	{"size": DIMENSIONAL, "name": "Dimensional Bag", "diamonds": 5000},
+]
+
+
+static func bag_name(size: int) -> String:
+	for info: Dictionary in BAGS:
+		if info.size == size:
+			return info.name
+	return "Bag"
+
+
 # uri -> capacity ng bawat slot; 0 = walang bag.
 static func starting_bags() -> Dictionary:
 	var bags := {}

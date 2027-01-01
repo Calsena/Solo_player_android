@@ -15,6 +15,7 @@ const RETRY := 30.0  # segundo bago sumubok ulit kapag walang sagot
 var day := 0  # araw (ayon sa server) ng huling reset
 var spent := 0  # nagamit na ngayong araw
 var synced := false  # may sagot na ba ang server sa session na ito
+var skew := 0  # agwat ng oras ng server at ng phone
 var http := HTTPRequest.new()
 var source := 0
 var wait := 0.0
@@ -29,6 +30,11 @@ func load_state(save: ConfigFile) -> void:
 func store(save: ConfigFile) -> void:
 	save.set_value("mine", "stamina_day", day)
 	save.set_value("mine", "stamina_spent", spent)
+
+
+# Oras ng server (oras ng phone habang wala pang sagot).
+func server_now() -> int:
+	return int(Time.get_unix_time_from_system()) + skew
 
 
 func most(level: int) -> int:
@@ -70,6 +76,7 @@ func _answered(_result: int, _code: int, headers: PackedStringArray, _body: Pack
 			if now > 0:
 				synced = true
 				wait = RESYNC
+				skew = now - int(Time.get_unix_time_from_system())
 				_check_day(now)
 				return
 	source = (source + 1) % SOURCES.size()

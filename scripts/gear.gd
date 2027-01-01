@@ -28,6 +28,17 @@ const TRINKET_STEP := 3  # dagdag na trinket bawat gear level simula Lv 5
 const REFINE_FEE := 50  # gold x (tier+1); libre sa Miner
 const UPGRADE_FEE := 500
 const DROP_CHANCE := [0.3, 0.5, 1.0, 1.0, 0.5]  # extra gear sa boss: Mini, Medium, Big, Elemental, Pet
+const DUR_MAX := 100  # durability ng suot na gear
+const BROKEN := 0.5  # stats ng sirang gear (0 durability)
+const REPAIR_FEE := 2  # gold bawat kulang na durability, x (tier+1)
+
+
+static func durability(info: Dictionary) -> int:
+	return info.get("dur", DUR_MAX)
+
+
+static func repair_cost(info: Dictionary) -> int:
+	return (DUR_MAX - durability(info)) * REPAIR_FEE * (tier(info.get("lv", 1)) + 1)
 
 
 static func tier(level: int) -> int:  # 0..9: rarity at tier ng materials
@@ -68,6 +79,8 @@ static func totals(equip: Dictionary, worn: Dictionary) -> Dictionary:
 			continue
 		var info: Dictionary = worn.get(slot, {})
 		var grow: float = pow(GROWTH, info.get("lv", 1) - 1) * (1.0 + PER_REFINE * info.get("ref", 0))
+		if durability(info) <= 0:
+			grow *= BROKEN
 		if is_weapon(slot, equip[slot]):
 			total.atk += WEAPON_ATK * grow
 		elif slot.begins_with("ring"):
@@ -85,7 +98,8 @@ static func text(slot: String, item: String, info: Dictionary) -> String:
 	if not slot in SLOTS:
 		return ItemData.label(item)
 	var marks: int = info.get("ench", {}).size()
-	return "%s  Lv%d +%d%s" % [full_name(item, info), info.get("lv", 1), info.get("ref", 0), " E%d" % marks if marks else ""]
+	var broken := "  BROKEN" if durability(info) <= 0 else ""
+	return "%s  Lv%d +%d%s%s" % [full_name(item, info), info.get("lv", 1), info.get("ref", 0), " E%d" % marks if marks else "", broken]
 
 
 # "Lionheart Helmet"; walang set = "Helmet".

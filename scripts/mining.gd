@@ -174,7 +174,7 @@ func _show_jobs() -> void:
 		var most: bool = levels[job] >= MineData.MAX_LEVEL
 		var percent: int = 100 if most else int(xps[job] * 100.0 / MineData.need_xp(levels[job]))
 		ui.value = percent
-		battle.job_bars[job].text.text = "%s %d  %s" % [battle.JOB_NAMES[job], levels[job], "MAX" if most else "%d%%" % percent]
+		battle.job_bars[job].text.text = "%s %d %s" % [battle.JOB_NAMES[job], levels[job], "MAX" if most else "%d%%" % percent]
 
 
 func _show_stamina() -> void:

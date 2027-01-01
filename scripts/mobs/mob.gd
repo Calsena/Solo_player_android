@@ -8,6 +8,7 @@ const StatData := preload("res://scripts/stat_data.gd")
 const Graveyard := preload("res://scripts/graveyard.gd")
 
 const MobSkills := preload("res://scripts/mob_skills.gd")
+const ONE_HIT_GAP := 30  # boss na mas mataas nang ganito sa player: isang tama lang, patay
 
 var bled_at := Vector3.ZERO
 var data := {}  # DATA ng mismong mob script
@@ -378,7 +379,13 @@ func strike(battle: Node, mult: float, magic: bool, status := [], drain := 0.0, 
 	if on_pet:
 		pet.hurt(battle, dealt)
 		return
-	battle.hero.hurt(dealt * (1.0 - battle.bonus("pve_guard")))  # PVE food buff
+	if has_meta("tier") and int(get_meta("level")) - battle.level >= ONE_HIT_GAP:
+		battle.hero.shield.clear()  # walang bawas: shield, armor, o food
+		dealt = battle.hero.hp
+		battle.hero.hurt(dealt)
+	else:
+		battle.hero.hurt(dealt * (1.0 - battle.bonus("pve_guard")))  # PVE food buff
+	battle.wear_gear(false)
 	battle.hero.flinch()
 	battle._popup(spot, str(int(dealt)), Color("ff6b5e"))
 	battle._refresh()

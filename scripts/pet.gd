@@ -82,7 +82,32 @@ func atk() -> float:
 
 # Skills ng na-tame; walang laman ang Water Spirit at ang mga lumang save.
 func skills() -> Dictionary:
-	return form.get("skills", MobSkills.none())
+	if not form.has("skills"):
+		return MobSkills.none()
+	var own: Dictionary = form.skills.duplicate()  # kopya: hindi sine-save ang "ranks"
+	own.ranks = _ranks(own, level)
+	return own
+
+
+# Salitan bawat 3 level: passive 1, passive 2, active 1, active 2, ultimate (Lv 3, 6, 9, 12, 15, 18...).
+func _ranks(own: Dictionary, at: int) -> Dictionary:
+	var turns := [own.p[0] if own.p.size() > 0 else "", own.p[1] if own.p.size() > 1 else "",
+		own.a[0] if own.a.size() > 0 else "", own.a[1] if own.a.size() > 1 else "", own.get("u", "")]
+	var ranks := {}
+	for turn in turns.size():
+		if turns[turn] != "":
+			ranks[turns[turn]] = mini((at - 3 * (turn + 1) + 15) / 15, MobSkills.MAX_RANK)
+	return ranks
+
+
+func rank(id: String) -> int:
+	return skills().get("ranks", {}).get(id, 0)
+
+
+# Pangalan na may rank, hal. "Fierce II".
+func ranked(id: String, base: String) -> String:
+	var at := rank(id)
+	return base if at == 0 else "%s %s" % [base, MobSkills.roman(at)]
 
 
 func defense(magic: bool) -> float:
@@ -104,11 +129,12 @@ func use_skill(battle: Node, index: int, manual := false) -> bool:
 	if id == "" or not node or down > 0 or hero.hp <= 0 or battle.cinema or battle.indoors or MobSkills.held(fx) or fx.has("fear") or fx.has("silence") or waits.get(id, 0.0) > 0:
 		return false
 	var info: Dictionary = MobSkills.ACTIVES[id]
+	var boost: float = 1.0 + MobSkills.RANK_POWER * rank(id)
 	if info.has("heal"):
 		if not manual and hp > max_hp() * 0.7 and hero.hp > hero.max_hp * 0.7:
 			return false
-		hp = minf(hp + max_hp() * info.heal, max_hp())
-		hero.hp = minf(hero.hp + hero.max_hp * info.heal, hero.max_hp)
+		hp = minf(hp + max_hp() * info.heal * boost, max_hp())
+		hero.hp = minf(hero.hp + hero.max_hp * info.heal * boost, hero.max_hp)
 		hero.bar.value = hero.hp
 		battle._refresh()
 	elif info.has("cleanse"):
@@ -120,10 +146,11 @@ func use_skill(battle: Node, index: int, manual := false) -> bool:
 		var fighting: bool = battle.mobs.any(func(mob): return mob.angry)
 		if not manual and not fighting:
 			return false
-		if info.has("me"):
-			MobSkills.put(fx, info.me)
-		else:
-			MobSkills.put(hero.fx, info.ally)
+		var buff: Array = info.get("me", info.get("ally", [])).duplicate()
+		buff[2] = buff[2] * boost
+		if buff[0] == "guard":
+			buff[2] = minf(buff[2], 0.8)  # hindi puwedeng maging immune
+		MobSkills.put(fx if info.has("me") else hero.fx, buff)
 	else:
 		var targets := _targets(battle, info)
 		if targets.is_empty():
@@ -134,10 +161,18 @@ func use_skill(battle: Node, index: int, manual := false) -> bool:
 		for mob in targets:
 			for n in info.get("hits", 1):
 				if mob.hp > 0:
-					_strike(battle, mob, info.get("hit", 0.0), info.get("foe", []), info.get("drain", 0.0))
-	waits[id] = info.cd
-	battle._popup(node.position + Vector3(0, 0.5, 0), info.name, Color("8fe0ff"))
+					_strike(battle, mob, info.get("hit", 0.0) * boost, _foe(info, boost), info.get("drain", 0.0))
+	waits[id] = info.cd * (1.0 - MobSkills.RANK_CD * rank(id))
+	battle._popup(node.position + Vector3(0, 0.5, 0), ranked(id, info.name), Color("8fe0ff"))
 	return true
+
+
+# Status sa kalaban; ang lakas ng damage bawat segundo lang ang lumalaki sa rank.
+func _foe(info: Dictionary, boost: float) -> Array:
+	var status: Array = info.get("foe", []).duplicate()
+	if status and status[0] in ["poison", "burn", "tempest", "bleed"]:
+		status[2] = status[2] * boost
+	return status
 
 
 # Una ang inaatake ng pet; kapag "area", kasama ang mga galit na mob sa paligid nito.
@@ -230,9 +265,12 @@ func need_xp() -> int:
 	return 500 * level
 
 
-func gain_xp(amount: int) -> void:
+# Ibinabalik ang mga skill na tumaas ang rank (para sa popup).
+func gain_xp(amount: int) -> PackedStringArray:
+	var news := PackedStringArray()
 	if form.is_empty() or level >= MAX_LEVEL:  # Water Spirit: walang EXP
-		return
+		return news
+	var before: Dictionary = skills().get("ranks", {})
 	xp += amount
 	while level < MAX_LEVEL and xp >= need_xp():
 		xp -= need_xp()
@@ -240,6 +278,12 @@ func gain_xp(amount: int) -> void:
 		hp = max_hp()
 	if level >= MAX_LEVEL:
 		xp = 0
+	var after: Dictionary = skills().get("ranks", {})
+	for id: String in after:
+		if after[id] > before.get(id, 0):
+			var info: Dictionary = MobSkills.PASSIVES.get(id, MobSkills.ACTIVES.get(id, {}))
+			news.append("%s!" % ranked(id, info.name))
+	return news
 
 
 func used(type: String) -> int:
@@ -257,19 +301,6 @@ func take(item: String, count: int) -> int:
 	if amount > 0:
 		loot[item] = have + amount
 	return amount
-
-
-# Tanggalin ang bag (kung walang laman) o ikabit ulit ang tinanggal.
-func toggle_bag(type: String) -> bool:
-	if bags[type] > 0:
-		if used(type) > 0:
-			return false
-		spare[type] = bags[type]
-		bags[type] = 0
-	else:
-		bags[type] = spare.get(type, 0)
-		spare.erase(type)
-	return true
 
 
 # Maliit na kasamang hayop na gawa sa basic shapes.

@@ -10,6 +10,8 @@ const Loot := preload("res://scripts/loot.gd")
 const StatData := preload("res://scripts/stat_data.gd")
 const Gear := preload("res://scripts/gear.gd")
 const GearSets := preload("res://scripts/gear_sets.gd")
+const BagPicker := preload("res://scripts/bag_picker.gd")
+const BagPortal := preload("res://scripts/bag_portal.gd")
 
 const BOARD := Vector2(1280, 720)
 const SLOT_COLOR := Color("2b3045")
@@ -333,13 +335,35 @@ func _fill_bag() -> void:
 		_bag_icon(card, type, Rect2(12, 18, 52, 52))
 		if used >= capacity:
 			card.add_theme_color_override("font_color", Color("ff6b5e"))
-		card.pressed.connect(func():
-			open_bag = type
-			bag_page = 0
-			_fill())
+		card.pressed.connect(_open_bag.bind(type))
 		column += 1
 	if open_bag:
 		_bag_window()
+
+
+# Kapag may Dimensional Bag ang uri, portal muna bago bumukas.
+func _open_bag(type: String) -> void:
+	var show_bag := func():
+		open_bag = type
+		bag_page = 0
+		_fill()
+	if not battle.bags[type].has(ItemData.DIMENSIONAL):
+		show_bag.call()
+		return
+	var portal := BagPortal.new()
+	portal.battle = battle
+	portal.done.connect(show_bag)
+	add_child(portal)
+
+
+# Change Bag window; slot -1 = bag ng pet.
+func _change_bag(type: String, slot: int) -> void:
+	var picker := BagPicker.new()
+	picker.battle = battle
+	picker.bag_type = type
+	picker.bag_slot = slot
+	picker.changed = _fill
+	add_child(picker)
 
 
 # Window sa ibabaw ng Items screen: mga bag na nakakabit, at lahat ng puwesto na naka-scroll.
@@ -378,7 +402,7 @@ func _bag_window() -> void:
 		var size: int = slots[n]
 		var slot := _button(window, "Bag %d\n%s" % [n + 1, size if size else "empty"], Rect2(32 + n * 94, 104, 88, 56), WORN_COLOR if size else SLOT_COLOR)
 		slot.add_theme_font_size_override("font_size", 15)
-		slot.disabled = true  # pang-display muna: wala pang ibang bag na makukuha
+		slot.pressed.connect(_change_bag.bind(open_bag, n))  # palit ng bag
 		_bag_icon(slot, open_bag if size else "empty", Rect2(4, 12, 28, 28))  # X kapag walang bag
 
 	var scroll := ScrollContainer.new()
@@ -526,6 +550,10 @@ func _wear(entry: Dictionary) -> void:
 		if not battle.worn.has(entry.slot):
 			battle.worn[entry.slot] = {}
 		battle.worn[entry.slot]["set"] = entry["set"]
+	if entry.has("dur"):  # hindi naaayos ng hubad-suot
+		if not battle.worn.has(entry.slot):
+			battle.worn[entry.slot] = {}
+		battle.worn[entry.slot]["dur"] = entry.dur
 	_changed()
 
 

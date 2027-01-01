@@ -4,6 +4,7 @@ const HeroSelect := preload("res://scripts/hero_select.gd")
 const Unit := preload("res://scripts/unit.gd")
 const HudPortrait := preload("res://scripts/hud_portrait.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Shop := preload("res://scripts/shop.gd")
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Minimap := preload("res://scripts/minimap.gd")
 const MobList := preload("res://scripts/mob_list.gd")
@@ -97,6 +98,11 @@ var chunks := {}  # Vector2i -> Node3D, palamuti na malapit lang sa hero
 var chunk_at := Vector2i.MAX
 var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
 var equip := {}  # slot -> pangalan ng gamit
+const WEAR_HITS := 50
+const DEATH_WEAR := 10  # bawas sa lahat ng suot kapag natumba
+var wear_count := [0, 0]  # [tama, atake]
+var passes := {}  # binili sa Diamond Shop: pangalan -> unix na tapos; 0 = permanent
+var blocked_note := 0.0  # para hindi sunod-sunod ang paalala ng Auto Hunt
 var worn := {}  # slot -> {"lv", "ref"} ng suot na gear; wala = Lv 1 +0
 var bag := []
 var loot := {}  # potions at materials mula sa chest: pangalan -> bilang
@@ -107,6 +113,7 @@ var added := {}  # stat points na nailagay: "STR" -> bilang
 var auto_stats := false  # Auto Add ng points
 var derived := {}  # pen, def, bilis, CDR (stat_data.gd)
 var gold := 0
+var bag_stock := {}  # laki -> ilang bag ang hindi nakakabit
 var diamonds := 0  # palabas lang muna: sa server ito manggagaling, hindi sa save file
 var gold_text: Label
 var diamond_text: Label
@@ -192,6 +199,7 @@ func _ready() -> void:
 	level = save.get_value(id, "level", 1)
 	xp = save.get_value(id, "xp", 0)
 	gold = save.get_value("player", "gold", 0)
+	passes = save.get_value("player", "passes", {}).duplicate()
 	world = clampi(save.get_value("player", "world", 0), 0, WorldData.WORLDS.size() - 1)
 	continent = clampi(save.get_value("player", "continent", 0), 0, WorldData.CONTINENTS - 1)
 	level = mini(level, WorldData.MAX_LEVEL)
@@ -238,7 +246,12 @@ func _ready() -> void:
 	_one_elemental()
 	loot = save.get_value(id, "loot", {}).duplicate()
 	bags = save.get_value(id, "bag_slots", ItemData.starting_bags()).duplicate(true)
-	bags.other[0] = maxi(bags.other[0], ItemData.OTHER_BAG)  # lumang save: palakihin
+	if not save.has_section_key(id, "bag_stock"):
+		bags.other[0] = maxi(bags.other[0], ItemData.OTHER_BAG)  # lumang save: palakihin
+	bag_stock = save.get_value(id, "bag_stock", {}).duplicate()
+	for size: int in pet.spare.values():  # tinanggal na bag ng pet: sa imbakan na
+		bag_stock[size] = bag_stock.get(size, 0) + 1
+	pet.spare = {}
 	# Tinanggal na ang Golden Aura; nililinis ito sa mga lumang save.
 	# Golden Aura lang ang burahin; nananatili ang mga Aura na galing sa boss.
 	if equip.get("aura", "") == "Golden Aura":
@@ -398,12 +411,12 @@ func _build_ui() -> void:
 	jobs.add_theme_constant_override("separation", 4)
 	box.add_child(jobs)
 	for spec in [["miner", Color("a8743a")], ["fisher", Color("2f7fb0")], ["farmer", Color("4a8a3a")]]:
-		var job_bar := _bar(jobs, spec[1], 18)
+		var job_bar := _bar(jobs, spec[1], 24)
 		job_bar.custom_minimum_size.x = (BAR_WIDTH - 8) / 3
 		var text := Label.new()
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		text.add_theme_font_size_override("font_size", 11)
+		text.add_theme_font_size_override("font_size", 13)
 		_outline(text)
 		job_bar.add_child(text)
 		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -440,6 +453,16 @@ func _build_ui() -> void:
 	settings.offset_bottom = settings.offset_top + 72
 	settings.pressed.connect(func():
 		var screen := Settings.new()
+		screen.battle = self
+		ui.add_child(screen))
+	var shop := _button(ui, "Shop", Vector2.ZERO)
+	_pin(shop, 312)
+	HudStyle.button(shop, "diamond", Color("3f6fa8"))
+	shop.add_theme_font_size_override("font_size", 14)
+	shop.offset_left = shop.offset_right - 80
+	shop.offset_bottom = shop.offset_top + 72
+	shop.pressed.connect(func():
+		var screen := Shop.new()
 		screen.battle = self
 		ui.add_child(screen))
 	var minimap := Minimap.new()
@@ -1099,6 +1122,61 @@ func _need_xp() -> int:
 # Kabuuang bonus ng isang enchant sa mga suot (0 kung wala).
 func bonus(key: String) -> float:
 	return derived.get("ench", {}).get(key, 0.0)
+
+
+func pass_active(title: String) -> bool:
+	var until: int = passes.get(title, -1)
+	return until == 0 or until > Time.get_unix_time_from_system()
+
+
+# Ilang level na mas mataas sa hero ang puwedeng i-Auto Hunt (0 = walang pass).
+func auto_reach() -> int:
+	var ranks := ["I", "II", "III", "IV", "V"]
+	for i in range(ranks.size(), 0, -1):
+		if pass_active("AUTO HUNT " + ranks[i - 1]):
+			return i
+	return 0
+
+
+func add_pass(title: String, days: int) -> void:
+	var from := maxi(passes.get(title, 0), int(Time.get_unix_time_from_system()))
+	passes[title] = 0 if days == 0 else from + days * 86400
+	_store()
+	_refresh()
+
+
+func pass_text(title: String) -> String:
+	if not pass_active(title):
+		return ""
+	var until: int = passes[title]
+	return "Owned: permanent" if until == 0 else "Owned: %d days left" % ceili((until - Time.get_unix_time_from_system()) / 86400.0)
+
+
+# Bawat WEAR_HITS na atake (sandata) o tama (ibang gear), bawas 1 durability.
+func wear_gear(weapon: bool) -> void:
+	var side := int(weapon)
+	wear_count[side] += 1
+	if wear_count[side] < WEAR_HITS:
+		return
+	wear_count[side] = 0
+	_wear_down(1, func(slot: String) -> bool: return Gear.is_weapon(slot, equip[slot]) == weapon)
+
+
+func _wear_down(points: int, hit: Callable) -> void:
+	var broke := false
+	for slot: String in equip:
+		if not slot in Gear.SLOTS or not hit.call(slot):
+			continue
+		var info: Dictionary = worn.get(slot, {})
+		var before := Gear.durability(info)
+		if before <= 0:
+			continue
+		info["dur"] = maxi(before - points, 0)
+		worn[slot] = info
+		broke = broke or info.dur == 0
+	if broke:
+		_popup(hero.position, "Gear broken! Repair it at the Forge", Color("ff6b5e"))
+		_stats_changed()
 
 
 func _apply_stats() -> void:
@@ -1844,13 +1922,42 @@ func room_for(item: String) -> int:
 	return maxi(bag_capacity(type) - bag_used(type), 0) * ItemData.STACK + posmod(-have, ItemData.STACK)
 
 
-# Magkabit o magpalit ng bag sa isang slot (0 = alisin). Hindi puwede kung hindi na kakasya ang laman.
-func equip_bag(type: String, slot: int, size: int) -> bool:
-	if bag_capacity(type) - bags[type][slot] + size < bag_used(type):
-		return false
+# Magkabit o magpalit ng bag sa isang slot (0 = alisin). Ibinabalik ang dahilan kapag hindi puwede.
+func equip_bag(type: String, slot: int, size: int) -> String:
+	var old: int = bags[type][slot]
+	if size == old:
+		return "Already equipped"
+	if size and bag_stock.get(size, 0) <= 0:
+		return "No spare bag"
+	if size == ItemData.DIMENSIONAL and bags[type].has(size):
+		return "Only one Dimensional Bag per bag type"
+	if bag_capacity(type) - old + size < bag_used(type):
+		return "Items will not fit. Free some slots first."
 	bags[type][slot] = size
+	_swap_stock(old, size)
+	return ""
+
+
+func equip_pet_bag(type: String, size: int) -> String:
+	var old: int = pet.bags[type]
+	if size == old:
+		return "Already equipped"
+	if size == ItemData.DIMENSIONAL or (size and bag_stock.get(size, 0) <= 0):
+		return "Not allowed"
+	if size < pet.used(type):
+		return "Items will not fit. Free some slots first."
+	pet.bags[type] = size
+	_swap_stock(old, size)
+	return ""
+
+
+# Ang hinubad ay babalik sa imbakan; ang ikinabit ay aalis doon.
+func _swap_stock(old: int, size: int) -> void:
+	if old:
+		bag_stock[old] = bag_stock.get(old, 0) + 1
+	if size:
+		bag_stock[size] -= 1
 	_store()
-	return true
 
 
 # Kunin agad ang mga drop bago umalis o ma-minimize, para walang mawala.
@@ -1875,7 +1982,9 @@ func _gain_xp(amount: int, mob_level: int) -> int:
 		var value := amount * (1.0 + gap * (XP_BONUS if gap > 0 else XP_CUT)) * (1.0 + bonus("wisdom"))
 		used = int(value) + int(randf() < fmod(value, 1.0))  # ang butal ay nagiging tsansa ng +1
 		xp += used
-		pet.gain_xp(used)  # kasabay na lumalakas ang pet
+		var enhanced: PackedStringArray = pet.gain_xp(used)  # kasabay na lumalakas ang pet
+		if enhanced and hero:
+			_popup(hero.position + Vector3(0, 1.0, 0), ", ".join(enhanced), Color("ffd84a"))
 	while level < WorldData.MAX_LEVEL and xp >= _need_xp():
 		xp -= _need_xp()
 		level += 1
@@ -1895,6 +2004,7 @@ func _gain_xp(amount: int, mob_level: int) -> int:
 
 func _fall() -> void:
 	hero.fx.clear()
+	_wear_down(DEATH_WEAR, func(_slot: String) -> bool: return true)
 	down_timer = 3.0
 	hero.fall()
 	move_to = Vector3.INF
@@ -1921,11 +2031,13 @@ func _store() -> void:
 	save.set_value(id, "added", added)
 	save.set_value(id, "auto_stats", auto_stats)
 	save.set_value("player", "gold", gold)
+	save.set_value("player", "passes", passes)
 	save.set_value(id, "equip", equip)
 	save.set_value(id, "worn", worn)
 	save.set_value(id, "bag", bag)
 	save.set_value(id, "loot", loot)
 	save.set_value(id, "bag_slots", bags)
+	save.set_value(id, "bag_stock", bag_stock)
 	save.set_value(id, "pet", pet.data())
 	save.set_value(id, "skills", skills.data())
 	mining.store(save)

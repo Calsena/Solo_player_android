@@ -59,6 +59,7 @@ static func hair(m: Node3D, style: int, color: Color) -> void:
 
 const ItemData := preload("res://scripts/item_data.gd")
 const MALE := preload("res://assets/models/hero_male.glb")
+const SwordFit := preload("res://scripts/sword_fit.gd")
 const FEMALE_PATH := "res://assets/models/hero_female.glb"  # basic shapes muna kung wala pa
 const CLIPS := {
 	"apprentice": ["cast", "spell"], "acolyte": ["cast", "spell"], "summoner": ["cast_1", "spell"],
@@ -197,7 +198,6 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 	var turn := Basis()
 	if id == "squire":
 		right_from = Vector3(0.45, 0.75, 0.1)
-		turn = Basis(Vector3.RIGHT, PI / 2)  # espada nakaturo sa harap
 	var left_from := Vector3(-0.5, 0.75, 0.1) if id == "squire" else Vector3(0.45, 0.8, 0.15)
 	var left_turn := Basis()
 	if id in ["acolyte", "thief", "fighter", "summoner"]:
@@ -206,8 +206,18 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 		if id == "thief":
 			turn = Basis(Vector3.RIGHT, PI / 2)
 			left_turn = turn
-	var right := attach(skeleton, "mixamorig_RightHand", right_from, hand_r, 0.75, turn)
-	var left := attach(skeleton, "mixamorig_LeftHand", left_from, hand_l, 0.75, left_turn)
+	var right_bone := "mixamorig_RightHand"
+	var left_bone := "mixamorig_LeftHand"
+	if id == "squire":  # espada sa kamao, shield sa bisig
+		var blade: Array = SwordFit.sword(skeleton)
+		var guard: Array = SwordFit.shield(skeleton)
+		hand_r = blade[0]
+		turn = blade[1]
+		hand_l = guard[0]
+		left_turn = guard[1]
+		left_bone = "mixamorig_LeftForeArm"
+	var right := attach(skeleton, right_bone, right_from, hand_r, 0.75, turn)
+	var left := attach(skeleton, left_bone, left_from, hand_l, 0.75, left_turn)
 	var back := attach(skeleton, "mixamorig_Spine2", Vector3(0, 1.0, -0.35), Vector3(0, 0.95, -0.22), 0.75)
 	m.set_meta("weapons", [right, left, back])  # itinatago habang may job
 	# Weapon lang ang suot sa panimula. Walang sumbrero hangga't walang helmet.
@@ -243,6 +253,9 @@ static func rigged(scene: PackedScene, id: String, look: Dictionary) -> Node3D:
 		if CLIPS.get(id, []).any(func(word): return n.to_lower().contains(word)):
 			attack = n
 			break
+	if id == "squire":
+		SwordFit.add_slash(anim, skeleton)
+		attack = SwordFit.SLASH
 	m.set_meta("attack", attack)
 	# Umaabante ang atake; pinapanatili sa pwesto dahil code ang nagpapagalaw.
 	var slash := anim.get_animation(attack)
