@@ -27,6 +27,7 @@ const Graveyard := preload("res://scripts/graveyard.gd")
 const MineData := preload("res://scripts/mine_data.gd")
 const Terrain := preload("res://scripts/map_terrain.gd")
 const WorldMap := preload("res://scripts/world_map.gd")
+const Decor := preload("res://scripts/decor.gd")
 const SCALE_MAX := 6.0  # pinakamalapit na pinch zoom
 const DRAG_START := 16.0  # pixel bago ituring na drag ang pindot
 const QUEST := {"name": "Spore Cleanup", "at": Vector2(0.2, 0.18), "area": 0}  # zone ng Mushroom: silangang bahagi ng gitna
@@ -40,6 +41,7 @@ const ROW_STEP := 34.0
 var cards: Array[Rect2] = [Rect2(1000, 84, 272, 158), Rect2(1000, 248, 272, 158), Rect2(1000, 412, 272, 158)]
 var quest_card := Rect2(16, 96, 240, 164)
 var scenery := []  # [pwesto, area], nakaayos mula likod papuntang harap
+var woods: Array[Vector2] = []  # puno ng Elder Forest (metro), nakaayos mula likod papuntang harap
 var time := 0.0
 var zoomed := false  # malapitan sa paligid ng hero
 var view_scale := 1.0  # pinch / wheel
@@ -93,6 +95,7 @@ func _ready() -> void:
 		if _clear(at):
 			scenery.append([at, MobData.area_of(at)])
 	scenery.sort_custom(func(a, b): return a[0].x + a[0].y < b[0].x + b[0].y)
+	_plant_woods()
 	reset_button = _nav("Reset", Vector2(920, 12), 96)
 	reset_button.pressed.connect(_reset_view)
 	# - + : zoom sa gitna ng mapa (bukod sa pinch at scroll wheel).
@@ -139,6 +142,8 @@ func _cover(on: bool) -> void:
 # Walang puno o bato sa daan, kastilyo, kawan, at quest zone.
 func _clear(at: Vector2) -> bool:
 	if absf(at.x) < 0.05 or absf(at.y) < 0.05 or (WorldData.has_castle(continent) and at.distance_to(_castle_icon()) < 0.14):
+		return false
+	if continent == 0 and Decor.FOREST.has_point(at * half):  # sariling guhit ang gubat
 		return false
 	if at.distance_to(QUEST.at) < 0.16 or at.distance_to(Vector2(grave.x, grave.z) / half) < 0.07:
 		return false
@@ -194,6 +199,7 @@ func _draw_ground() -> void:
 	zoomed = false
 	painter = land
 	_draw_land()
+	_draw_woods_ground()
 	for item in scenery:
 		_draw_scenery(item[0], item[1])
 	_draw_peaks()
@@ -296,6 +302,7 @@ func _draw_board() -> void:
 		_draw_panels()
 		_draw_status()
 		return
+	_draw_forest()
 	_draw_names()
 	_draw_exits()
 	_draw_quest_zone()
@@ -346,12 +353,14 @@ func _draw_zoom() -> void:
 	_patch(Rect2(0, -half.y, half.x, half.y * 2), _ground(2))
 	_patch(Rect2(-core, core * 2), _ground(0))
 	_draw_features()
+	_draw_woods_near()
 	_draw_zones()
 	for axis in 2:  # sumasabay sa lakad ang detalye ng daan
 		var along := here.x if axis == 0 else here.y
 		var across := here.y if axis == 0 else here.x
 		var limit := half.x if axis == 0 else half.y
-		Terrain.road(self, axis, -across / REACH, clampf((-limit - along) / REACH, -1, 1), clampf((limit - along) / REACH, -1, 1), 1.25 / REACH, 3.0 / REACH, -along / REACH)
+		var ends := _road_ends(axis)  # -1..1: saan lang may daan
+		Terrain.road(self, axis, -across / REACH, clampf((ends.x * limit - along) / REACH, -1, 1), clampf((ends.y * limit - along) / REACH, -1, 1), 1.25 / REACH, 3.0 / REACH, -along / REACH)
 	for i in range(-3, 4):  # guhit kada 100 m, sumasabay sa lakad
 		var x := (snappedf(here.x, 100) + i * 100 - here.x) / REACH
 		var z := (snappedf(here.y, 100) + i * 100 - here.y) / REACH
@@ -362,35 +371,10 @@ func _draw_zoom() -> void:
 	var edge := _tile(-Vector2.ONE, Vector2.ONE)
 	edge.append(edge[0])
 	board.draw_polyline(edge, GOLD, 4, true)
-	for height in range(0, 33, 4):  # pinatong na patong = pader ng kastilyo
-		_patch(battle.castle, Color("e8e4dc") if height == 32 else Color("8f8a82"), height)
 	var box: Rect2 = battle.castle
-	for corner in [box.position, Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), box.end]:
-		if box.has_area() and ((corner - here) / REACH).abs() <= Vector2.ONE:  # tore sa kanto
-			var base := _near(corner)
-			board.draw_rect(Rect2(base + Vector2(-11, -52), Vector2(11, 52)), Color("e8e4dc"))
-			board.draw_rect(Rect2(base + Vector2(0, -52), Vector2(11, 52)), Color("b9b4ab"))
-			board.draw_colored_polygon(PackedVector2Array([base + Vector2(-15, -52), base + Vector2(0, -74), base + Vector2(15, -52)]), Color("a8473f"))
 	var gate := Vector2(box.get_center().x, box.end.y)
-	if box.has_area() and ((gate - here) / REACH).abs() <= Vector2.ONE:
-		board.draw_rect(Rect2(_near(gate) + Vector2(-7, -20), Vector2(14, 20)), Color("5a3a1e"))
-
-	_draw_grave()
-	var near: Array = battle.mobs.filter(func(mob): return ((Vector2(mob.position.x, mob.position.z) - here) / REACH).abs() <= Vector2.ONE)
-	near.sort_custom(func(a, b): return a.position.x + a.position.z < b.position.x + b.position.z)
-	for mob in near:
-		var p := _near(Vector2(mob.position.x, mob.position.z))
-		board.draw_circle(p, 8, Color(0.85, 0.2, 0.2, 0.55))
-		_draw_mob_icon(mob.data.name, mob.get_meta("sprite"), mob.get_meta("tint"), Rect2(p + Vector2(-18, -32), Vector2(36, 36)))
-		if mob.data.name == battle.hunt.kind:
-			_mark_target(p)
-	_draw_peaks()
-	_draw_mines()
-	_draw_bosses()
-	_draw_route()
-	_draw_tp()
-	_draw_hero()
-	_write(Vector2(640, 626), "Mobs within %.0f m of you" % REACH, 18, MUTED)
+	if box.has_area() and ((gate - here) / REACH).abs() <= Vector2.ONE:  # portal ng castle
+		_portal_mark(board, _near(gate) + Vector2(0, -18), 16.0)
 
 
 func _draw_land() -> void:
@@ -415,7 +399,8 @@ func _draw_land() -> void:
 		painter.draw_line(_iso(Vector2(-1, t)), _iso(Vector2(1, t)), Color(1, 1, 1, 0.1), 1, true)
 	_draw_zones()
 	for axis in 2:
-		Terrain.road(self, axis, 0.0, -1.0, 1.0, 0.018, 0.07 / sqrt(view_scale), 0.0)
+		var ends := _road_ends(axis)
+		Terrain.road(self, axis, 0.0, ends.x, ends.y, 0.018, 0.07 / sqrt(view_scale), 0.0)
 	var safe := _tile(Vector2(-core, -core), Vector2(core, core))
 	safe.append(safe[0])
 	painter.draw_polyline(safe, Color.WHITE, 2, true)
@@ -484,14 +469,14 @@ func _castle_icon() -> Vector2:
 
 
 func _draw_castle() -> void:
-	var at := _iso(_castle_icon())  # pinalaki para makita; sa laro ay 22 x 14 m lang
-	for x in [-24.0, 24.0, 0.0]:
-		var height := 40.0 if x == 0.0 else 28.0
-		var base := at + Vector2(x, 0 if x == 0.0 else 6)
-		painter.draw_rect(Rect2(base + Vector2(-10, -height), Vector2(10, height)), Color("e8e4dc"))
-		painter.draw_rect(Rect2(base + Vector2(0, -height), Vector2(10, height)), Color("b9b4ab"))
-		painter.draw_colored_polygon(PackedVector2Array([base + Vector2(-13, -height), base + Vector2(0, -height - 18), base + Vector2(13, -height)]), Color("a8473f"))
-	painter.draw_rect(Rect2(at + Vector2(-5, -12), Vector2(10, 12)), Color("5a3a1e"))
+	_portal_mark(painter, _iso(_castle_icon()) + Vector2(0, -20), 20.0)
+
+
+func _portal_mark(canvas: CanvasItem, at: Vector2, radius: float) -> void:
+	canvas.draw_circle(at, radius, Color("2b1650"))
+	canvas.draw_circle(at, radius * 0.65, Color("8a4ae0"))
+	canvas.draw_circle(at, radius * 0.3, Color("e6c8ff"))
+	canvas.draw_arc(at, radius, 0, TAU, 32, GOLD, 3, true)
 
 
 func _draw_quest_zone() -> void:
@@ -530,6 +515,8 @@ func _place_packs() -> PackedVector2Array:
 		blocks.append([_iso(Vector2(site.at.x, site.at.z) / half) + Vector2(0, -10), 44.0])
 	if _here():
 		blocks.append([_spot(_hero_at()), 46.0])
+	if continent == 0:  # huwag takpan ng icon ng mob ang gubat
+		blocks.append([_iso(Decor.FOREST.get_center() / half), 14.0 + 22.0 * view_scale])
 	for spot in NAMES_AT:
 		for x in [-58.0, 0.0, 58.0]:  # mahaba ang pangalan
 			blocks.append([_iso(spot) + Vector2(x, 8), 44.0])
@@ -790,6 +777,73 @@ func _draw_hero() -> void:
 func _draw_names() -> void:
 	for i in NAMES_AT.size():
 		_write(_iso(NAMES_AT[i]) + Vector2(0, 12), (ZONES if continent == 0 else SIDES)[i], 20, Color(1, 1, 1, 0.8))
+
+
+# Dulo ng daan (-1..1): hanggang gilid lang kung may katabing kontinente.
+func _road_ends(axis: int) -> Vector2:
+	var near := WorldMap.neighbours(continent)
+	var ends := Vector2(-1.0 if near["W" if axis == 0 else "N"] >= 0 else -0.02, 1.0 if near["E" if axis == 0 else "S"] >= 0 else 0.02)
+	if axis == 1 and near.N < 0 and WorldData.has_castle(continent):
+		ends.x = -0.05  # maikling daan papunta sa pinto ng castle
+	return ends
+
+
+# Kaparehong mga puwesto ng puno sa laro (Decor.forest_spots), may hawan sa job site at graveyard.
+func _plant_woods() -> void:
+	if continent != 0:
+		return
+	var size: float = battle.CHUNK
+	var first := Vector2i((Decor.FOREST.position / size).floor())
+	var last := Vector2i((Decor.FOREST.end / size).ceil())
+	var clearings := _mine_sites()
+	for x in range(first.x, last.x):
+		for y in range(first.y, last.y):
+			for spot: Vector3 in Decor.forest_spots(Vector2i(x, y), size):
+				if spot.distance_to(grave) < Graveyard.CLEAR + 2.0:
+					continue
+				if clearings.any(func(site): return spot.distance_to(site.at) < site.radius + 2.0):
+					continue
+				woods.append(Vector2(spot.x, spot.z))
+	woods.sort_custom(func(a, b): return a.x + a.y < b.x + b.y)
+
+
+func _tree_icon(at: Vector2, tall: float, shade: bool) -> void:
+	var points := PackedVector2Array([at + Vector2(-0.4 * tall, 0), at + Vector2(0, -tall), at + Vector2(0.4 * tall, 0)])
+	painter.draw_colored_polygon(points, Color("2f8a3c") if shade else Color("1f6b2c"))
+
+
+# Buong mapa: ang eksaktong sakop ng gubat; mas dumarami ang puno habang nagzu-zoom.
+func _draw_woods_ground() -> void:
+	if woods.is_empty():
+		return
+	var area: Rect2 = Decor.FOREST
+	painter.draw_colored_polygon(_tile(area.position / half, area.end / half), Color(0.06, 0.28, 0.1, 0.85))
+	var step := maxi(1, int(8.0 / (view_scale * view_scale)))
+	for i in range(0, woods.size(), step):
+		_tree_icon(_iso(woods[i] / half), clampf(3.0 + 2.0 * view_scale, 5.0, 14.0), i % 3 == 0)
+
+
+# Naka-zoom: ang bahaging abot ng tanaw lang.
+func _draw_woods_near() -> void:
+	if woods.is_empty():
+		return
+	_patch(Decor.FOREST, Color(0.06, 0.28, 0.1, 0.85))
+	var here := _hero_at()
+	var seen: Array[Vector2] = []
+	for spot in woods:
+		var local := (spot - here) / REACH
+		if absf(local.x) <= 1.0 and absf(local.y) <= 1.0:
+			seen.append(local)
+	var step := maxi(1, seen.size() / 250)
+	var tall := clampf(4200.0 / REACH, 7.0, 22.0)
+	for i in range(0, seen.size(), step):
+		_tree_icon(_iso(seen[i]), tall, i % 3 == 0)
+
+
+func _draw_forest() -> void:
+	if woods.is_empty():
+		return
+	_write(_iso(Decor.FOREST.end / half) + Vector2(0, 16), "Elder Forest", 16, Color("b8f0a0"))
 
 
 # Saan papunta ang 4 na dulo ng daan.

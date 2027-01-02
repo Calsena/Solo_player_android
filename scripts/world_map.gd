@@ -16,7 +16,6 @@ const SPOTS := [  # gitna ng bawat isla sa earth.png
 const ROWS := [[0, 1, 2, 3, 4, 5, 6], [12, 11, 10, 9, 8, 7], [13, 14, 15, 16, 17, 18, 19], [25, 24, 23, 22, 21, 20], [26, 27, 28, 29, 30, 31, 32]]
 const SHIFT := [1, 0, 1, 0]  # aling isla sa mahabang hanay ang katapat (para tuloy ang 7-8, 20-21, atbp.)
 const WAYS := {"N": Vector2(0, -1), "S": Vector2(0, 1), "W": Vector2(-1, 0), "E": Vector2(1, 0)}
-const STUB := 46.0  # daan papunta sa dagat kapag walang katabi
 
 var battle: Node
 var picked := -1
@@ -117,15 +116,13 @@ static func neighbours(at: int) -> Dictionary:
 	return found
 
 
-# 4 na daan bawat isla, tugtong sa katabi (gaya ng 4-way na daan sa tactical map).
+# Daan lang sa pagitan ng magkatabing isla (gaya ng daan sa loob ng kontinente).
 func _draw_roads() -> void:
 	var lines := []
 	for i in SPOTS.size():
 		var near := neighbours(i)
 		for way: String in WAYS:
-			if near[way] < 0:
-				lines.append([SPOTS[i], SPOTS[i] + WAYS[way] * (STUB + 14)])
-			elif way in ["E", "S"]:
+			if near[way] >= 0 and way in ["E", "S"]:
 				lines.append([SPOTS[i], SPOTS[near[way]]])
 	for line in lines:  # gilid muna sa lahat, saka laman, para magkadugtong sa mga kanto
 		board.draw_line(line[0], line[1], Color("8a7048"), 9, true)

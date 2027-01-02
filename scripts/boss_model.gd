@@ -3,6 +3,7 @@
 extends RefCounted
 
 const HEIGHT := 1.1  # taas bago i-multiply sa tier.size
+const LONG_MAX := 1.8  # walang buto at pahaba (buwaya, butiki): hanggang ganitong beses lang ng taas ang haba
 const DIR := "res://assets/mobs/models/%s.glb"
 # Salitang hahanapin sa pangalan ng clip; kaya kahit anong bagong GLB ay gagana.
 const KEYS := {"idle": ["idle"], "run": ["running", "dog_run"], "attack": ["slash", "kick", "cast", "attack", "hook", "slam", "push"], "hit": ["reaction"], "death": ["dead", "death", "dying", "fall"]}
@@ -43,7 +44,7 @@ static func make(file: String) -> Node3D:
 	else:
 		var box: AABB = load("res://scripts/models.gd").bounds(body, body.transform)
 		low = box.position.y
-		high = box.end.y
+		high = maxf(box.end.y, low + maxf(box.size.x, box.size.z) / LONG_MAX)
 	var size := HEIGHT / maxf(high - low, 0.001)
 	var fit := Node3D.new()
 	fit.scale = Vector3.ONE * size

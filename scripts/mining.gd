@@ -14,6 +14,7 @@ const JobAnim := preload("res://scripts/job_anim.gd")
 const FishData := preload("res://scripts/fish_data.gd")
 const HerbData := preload("res://scripts/herb_data.gd")
 const CropData := preload("res://scripts/crop_data.gd")
+const ToolData := preload("res://scripts/tool_data.gd")
 
 const SHOW := 32.0  # metro: hanggang dito lang ginagawa ang mga node
 const BUILD_STEP := 8  # node na ginagawa bawat refresh (iwas hitch)
@@ -24,6 +25,7 @@ var stamina := Stamina.new()
 var act := JobAnim.new()
 var levels := {}  # job -> level
 var xps := {}  # job -> xp
+var tools := {"miner": 0, "fisher": 0}  # tier ng pinakamataas na pickaxe / rod
 var used := {}  # key ng node -> oras (unix) kung kailan babalik
 var grown := {}  # key ng taniman -> ilang beses nang naani (para mag-iba ang tubo)
 var nodes := {}  # key -> {"node", "tier", "kind", "stand"}
@@ -51,6 +53,8 @@ func load_state() -> void:
 		var prefix := "mine" if key == "miner" else key
 		levels[key] = battle.save.get_value(battle.id, prefix + "_level", 1)
 		xps[key] = battle.save.get_value(battle.id, prefix + "_xp", 0)
+	for key: String in tools:
+		tools[key] = battle.save.get_value(battle.id, key + "_tool", 0)
 	used = battle.save.get_value("mine", "used", {}).duplicate()
 	grown = battle.save.get_value("mine", "grown", {}).duplicate()
 	var now := _now()
@@ -65,6 +69,8 @@ func store(save: ConfigFile) -> void:
 		var prefix := "mine" if key == "miner" else key
 		save.set_value(battle.id, prefix + "_level", levels[key])
 		save.set_value(battle.id, prefix + "_xp", xps[key])
+	for key: String in tools:
+		save.set_value(battle.id, key + "_tool", tools[key])
 	save.set_value("mine", "used", used)
 	save.set_value("mine", "grown", grown)
 
@@ -119,6 +125,8 @@ func tap(at: Vector2) -> bool:
 	var need := MineData.need_level(spot.tier)
 	if spot.kind != MineData.FISH and levels[owner_job] < need:
 		battle._popup(spot.node.position, "Need %s Lv %d" % [info.verb, need], Color("ff9a3a"))
+	elif owner_job == "miner" and spot.tier > tools.miner:
+		battle._popup(spot.node.position, "Need %s" % ToolData.NAMES.miner[spot.tier], Color("ff9a3a"))
 	elif stamina_left() < MineData.STAMINA[spot.kind]:
 		_tired(spot.node.position)
 	elif battle.hero.hp > 0:
@@ -224,6 +232,7 @@ func _work(delta: float) -> void:
 	battle.move_to = Vector3.INF
 	battle.hero.face(at)
 	if not act.on:
+		act.tier = tools.miner
 		act.start(battle.hero, MineData.JOB_OF[spot.kind], at)
 	swing -= delta
 	if swing <= 0:
@@ -331,7 +340,7 @@ func has_skill(job: String, n: int) -> bool:
 func _catch_tier() -> int:
 	var open := 1
 	var most := mini(MineData.continent_tier(battle.continent) + 2, MineData.TIERS.size())
-	while open < most and MineData.need_level(open) <= levels.fisher:
+	while open < most and MineData.need_level(open) <= levels.fisher and open <= tools.fisher:
 		open += 1
 	var total := 0
 	for i in open:
@@ -387,7 +396,43 @@ func _open_dialog(who: String) -> void:
 		line.add_theme_color_override("font_color", Color("7dff8a") if open else Color("6d7488"))
 		window.add_child(line)
 		y += 30
-	_dialog_button(window, "Close", Rect2(165, 350, 230, 62), Color("a8473f")).pressed.connect(_close_dialog)
+	var close := Rect2(165, 350, 230, 62)
+	if ToolData.has_tool(who):
+		var next: int = tools[who] + 1
+		var held := Label.new()
+		held.text = "Tool: %s%s" % [ToolData.NAMES[who][tools[who]], "" if next < ToolData.NAMES[who].size() else " (best)"]
+		held.position = Vector2(24, y + 8)
+		held.size = Vector2(512, 28)
+		held.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		held.add_theme_font_size_override("font_size", 19)
+		held.add_theme_color_override("font_color", Color("ffd84a"))
+		window.add_child(held)
+		if next < ToolData.NAMES[who].size():
+			var need := MineData.need_level(next)
+			var price: int = ToolData.PRICES[next]
+			var text := "%s  %dg" % [ToolData.NAMES[who][next], price]
+			if levels[who] < need:
+				text = "%s  (Lv %d)" % [ToolData.NAMES[who][next], need]
+			var buy := _dialog_button(window, "Buy " + text, Rect2(24, 350, 372, 62), Color("3f7a4a"))
+			buy.add_theme_font_size_override("font_size", 19)
+			buy.disabled = levels[who] < need or battle.gold < price
+			buy.pressed.connect(_buy_tool.bind(who))
+			close = Rect2(410, 350, 126, 62)
+	_dialog_button(window, "Close", close, Color("a8473f")).pressed.connect(_close_dialog)
+
+
+# Bili ng susunod na pickaxe o rod sa NPC.
+func _buy_tool(who: String) -> void:
+	var next: int = tools[who] + 1
+	var price: int = ToolData.PRICES[next]
+	if levels[who] < MineData.need_level(next) or battle.gold < price:
+		return
+	battle.gold -= price
+	tools[who] = next
+	battle._store()
+	_clear_nodes()  # para ma-update ang mga label
+	wait = 0.0
+	_open_dialog(who)
 
 
 func _dialog_button(parent: Control, text: String, rect: Rect2, tint: Color) -> Button:
@@ -549,7 +594,11 @@ func _build(at: Vector3, tier: int, kind: int, herbs := false, crop := "") -> Di
 		var need := MineData.need_level(tier)
 		var owner_job: String = MineData.JOB_OF[kind]
 		var open: bool = levels[owner_job] >= need
-		var text := "%s%s" % ["Herbs (%s)" % MineData.TIERS[tier][0] if herbs else (crop if crop else info[0]), "" if open else "\n%s Lv %d" % [MineData.JOBS[owner_job].verb, need]]
+		var lock := "" if open else "\n%s Lv %d" % [MineData.JOBS[owner_job].verb, need]
+		if open and owner_job == "miner" and tier > tools.miner:
+			open = false
+			lock = "\nNeed %s" % ToolData.NAMES.miner[tier]
+		var text := "%s%s" % ["Herbs (%s)" % MineData.TIERS[tier][0] if herbs else (crop if crop else info[0]), lock]
 		var label := _text(root, text, 40, color if open else Color("8a8f9c"))
 		label.position = Vector3(0, 1.45, 0)
 	return {"node": root, "tier": tier, "kind": kind, "stand": at, "crop": crop}

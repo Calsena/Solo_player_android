@@ -3,6 +3,7 @@ extends Control
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Models := preload("res://scripts/models.gd")
 const HeroSelect := preload("res://scripts/hero_select.gd")
+const Loading := preload("res://scripts/loading.gd")
 
 var save := ConfigFile.new()
 var input: LineEdit
@@ -146,6 +147,6 @@ func _confirm() -> void:
 	save.set_value("player", "name", hero_name)
 	save.set_value("player", "look", look)
 	if save.save(HeroSelect.save_path()) == OK:
-		get_tree().change_scene_to_file("res://scenes/battle.tscn")
+		Loading.go(get_tree(), "res://scenes/battle.tscn")
 	else:
 		info.text = "Not saved. Please try again."

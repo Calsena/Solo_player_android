@@ -276,7 +276,7 @@ func _process(_delta: float) -> void:
 		_set_skills(mob)
 	watched = mob
 	skill_row.queue_redraw()  # gumagalaw ang cooldown
-	status_row.side = 22.0 if of_pet else 28.0
+	status_row.side = 28.0 if of_pet else 36.0
 	status_row.width = PET_WIDTH if of_pet else PLAYER_WIDTH
 	var states: Dictionary = mob.fx
 	status_row.source = func(): return StatusRow.from_fx(states)

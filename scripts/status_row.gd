@@ -12,6 +12,7 @@ var side := 28.0
 var width := 250.0  # pagkalampas nito ay bagong linya
 var source := Callable()  # nagbabalik ng [[id, pangalan, natitirang segundo, debuff], ...]
 var entries := []
+var totals := {}  # id -> buong tagal, para sa umiikot na CD
 
 
 func _init() -> void:
@@ -37,7 +38,12 @@ func _process(_delta: float) -> void:
 	var lines := ceili(entries.size() / float(across))
 	custom_minimum_size.y = lines * (side + GAP) - GAP
 	size = Vector2(width, custom_minimum_size.y)
-	if Engine.get_process_frames() % 6 == 0:
+	var now := {}
+	for entry: Array in entries:
+		var before: float = totals.get(entry[0], 0.0)
+		now[entry[0]] = maxf(before, entry[2])
+	totals = now
+	if Engine.get_process_frames() % 3 == 0:
 		queue_redraw()
 
 
@@ -59,7 +65,22 @@ func _draw() -> void:
 		else:  # wala pang PNG: maikling pangalan
 			draw_string(font, at + Vector2(0, side * 0.45), entry[1].left(4), HORIZONTAL_ALIGNMENT_CENTER, side, 10, Color.WHITE)
 		var seconds: float = entry[2]
+		_sweep(at, 1.0 - seconds / maxf(totals.get(entry[0], seconds), 0.01))
 		var left := "%dm" % ceili(seconds / 60.0) if seconds >= 60 else "%ds" % ceili(seconds)
 		var spot := at + Vector2(0, side - 2)
-		draw_string_outline(font, spot, left, HORIZONTAL_ALIGNMENT_CENTER, side, 11, 4, Color.BLACK)
-		draw_string(font, spot, left, HORIZONTAL_ALIGNMENT_CENTER, side, 11, Color("ffe9a0"))
+		var letters := maxi(int(side * 0.4), 11)
+		draw_string_outline(font, spot, left, HORIZONTAL_ALIGNMENT_CENTER, side, letters, 5, Color.BLACK)
+		draw_string(font, spot, left, HORIZONTAL_ALIGNMENT_CENTER, side, letters, Color("ffe9a0"))
+
+
+# CD: madilim na parte na lumalaki habang paubos ang effect (paikot mula sa itaas).
+func _sweep(at: Vector2, done: float) -> void:
+	if done <= 0.02:
+		return
+	var middle := at + Vector2.ONE * side / 2.0
+	var points := PackedVector2Array([middle])
+	var steps := 24
+	for i in steps + 1:
+		var way := Vector2.from_angle(-PI / 2 + TAU * minf(done, 0.99) * i / steps)
+		points.append(middle + way * (side / 2.0 - 1.0) / maxf(absf(way.x), absf(way.y)))
+	draw_colored_polygon(points, Color(0, 0, 0, 0.55))

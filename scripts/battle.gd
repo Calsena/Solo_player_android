@@ -5,6 +5,15 @@ const Unit := preload("res://scripts/unit.gd")
 const HudPortrait := preload("res://scripts/hud_portrait.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Shop := preload("res://scripts/shop.gd")
+const Decor := preload("res://scripts/decor.gd")
+const Loading := preload("res://scripts/loading.gd")
+const Portals := preload("res://scripts/portals.gd")
+const Obstacles := preload("res://scripts/obstacles.gd")
+const Lens := preload("res://scripts/lens.gd")
+var obstacles := Obstacles.new()  # banggaan at panakip
+var portals: Node3D
+var arrive_pos := []  # puwesto pagdating galing sa portal
+var exits := {}  # katabing kontinente sa N/S/W/E; walang laman = lahat ng daan
 const HudStyle := preload("res://scripts/hud_style.gd")
 const Minimap := preload("res://scripts/minimap.gd")
 const MobList := preload("res://scripts/mob_list.gd")
@@ -13,6 +22,7 @@ const StatusRow := preload("res://scripts/status_row.gd")
 const PlayerAttack := preload("res://scripts/player_attack.gd")
 const Mob := preload("res://scripts/mobs/mob.gd")
 const CASTLE_SCALE := 1.6
+const CASTLE_PORTAL := 9.0  # taas ng portal papasok sa castle
 const BIG_HALF := Vector2(2500, 2500)  # lahat ng kontinente: 5 km x 5 km (1 unit = 1 metro)
 const GROUND_VIEW := 200.0  # kalahati ng lupang iginuguhit sa malaking mapa
 const CHUNK := 40.0  # laki ng bawat piraso ng palamuti sa malaking mapa
@@ -96,7 +106,12 @@ var half := Vector2(22, 16)  # kalahati ng laki ng nalalakaran
 var castle := Rect2()  # x,z na hindi madadaanan; walang laman kung walang kastilyo
 var chunks := {}  # Vector2i -> Node3D, palamuti na malapit lang sa hero
 var chunk_at := Vector2i.MAX
+const CHUNKS_PER_FRAME := 2  # dami ng piraso na binubuo bawat frame (iwas-lag)
+var chunk_queue: Array[Vector2i] = []  # mga pirasong bubuuin pa, pinakamalapit muna
+var chunk_total := 1  # para sa loading bar
+var decor: RefCounted  # puno, bato, campsite, atbp. ng bawat piraso
 var floor_nodes: Array[Node3D] = []  # lupa, daan pahalang, daan pababa
+var road_span := Vector2.ZERO  # kalahating haba ng iginuguhit na daan
 var equip := {}  # slot -> pangalan ng gamit
 const WEAR_HITS := 50
 const DEATH_WEAR := 10  # bawas sa lahat ng suot kapag natumba
@@ -295,6 +310,11 @@ func _ready() -> void:
 		var span := half.min(Vector2(GROUND_VIEW, GROUND_VIEW))
 		ground.size = (span + Vector2(10, 8)) * 2
 		floor_nodes.append(Unit.Models.part(self, ground, Color(place.ground), Vector3.ZERO))
+		if world == 0:
+			Decor.tile(floor_nodes[0], continent)
+		if world == 0 and half == BIG_HALF:
+			exits = WorldMap.neighbours(continent)
+		road_span = span
 		for size in [Vector3(span.x * 2, 0.02, 2.5), Vector3(2.5, 0.03, span.y * 2)]:
 			floor_nodes.append(Unit.Models.part(self, Unit.Models.box(size), Color(place.path), Vector3.ZERO))
 		var rng := RandomNumberGenerator.new()
@@ -311,6 +331,14 @@ func _ready() -> void:
 		_flowers(self, flowers)
 	if castle.has_area():
 		_build_castle()
+	if world == 0 and not indoors and half == BIG_HALF:
+		portals = Portals.new()
+		portals.battle = self
+		add_child(portals)
+	if world == 0 and not indoors and half == BIG_HALF:
+		var lens := Lens.new()
+		lens.battle = self
+		add_child(lens)
 	if world == 0 and not indoors:
 		grave = Graveyard.spot(self)
 		Graveyard.build(self, grave)
@@ -506,7 +534,8 @@ func _build_ui() -> void:
 		hero_status.position = row.position + Vector2(8, row.size.y + 2)
 		return _hero_effects()
 	ui.add_child(hero_status)
-	pet_status.side = 24.0
+	hero_status.side = 40.0
+	pet_status.side = 32.0
 	pet_status.width = 200.0
 	pet_status.source = func():
 		pet_status.position = pet_frame.position + Vector2(8, pet_frame.size.y + 4)
@@ -625,9 +654,24 @@ func _update_chunks() -> void:
 		if not wanted.has(key):
 			chunks[key].queue_free()
 			chunks.erase(key)
-	for key in wanted:
-		if not chunks.has(key):
-			chunks[key] = _build_chunk(key)
+			obstacles.clear(key)
+	# Paunti-unti ang pagbuo para hindi mag-freeze; pinakamalapit sa hero ang una.
+	chunk_queue.assign(wanted.keys().filter(func(key): return not chunks.has(key)))
+	chunk_queue.sort_custom(func(a: Vector2i, c: Vector2i): return (a - here).length_squared() < (c - here).length_squared())
+	chunk_total = maxi(chunk_queue.size(), 1)
+
+
+func _build_queued() -> void:
+	for i in mini(CHUNKS_PER_FRAME, chunk_queue.size()):
+		var key: Vector2i = chunk_queue.pop_front()
+		chunks[key] = _build_chunk(key)
+
+
+# Ilang piraso pa ang hindi nabubuo (binabasa ng loading screen).
+func chunks_left() -> int:
+	if half != BIG_HALF:
+		return 0
+	return chunk_total if chunk_at == Vector2i.MAX else chunk_queue.size()
 
 
 func _build_chunk(key: Vector2i) -> Node3D:
@@ -647,6 +691,10 @@ func _build_chunk(key: Vector2i) -> Node3D:
 			trees += 1
 			_prop(place.prop, Color(place.leaf), spot, chunk)
 	_flowers(chunk, flowers)
+	if world == 0:
+		if decor == null:
+			decor = Decor.new(self)
+		decor.fill(chunk, key, CHUNK)
 	return chunk
 
 
@@ -656,7 +704,7 @@ func _castle_of(to_continent: int) -> Rect2:
 		return Rect2()
 	# Malapit sa simula para hindi na lalakarin ang 2.5 km papunta sa kastilyo.
 	var north := minf(16 + 9 * CASTLE_SCALE, BIG_HALF.y - 4)
-	return Rect2(-7 * CASTLE_SCALE, -north, 14 * CASTLE_SCALE, 9 * CASTLE_SCALE)
+	return Rect2(-5, -north + 9 * CASTLE_SCALE - 7, 10, 7)  # sukat ng portal; pareho pa rin ang harap
 
 
 # MultiMesh: isang draw lang bawat kulay ng bulaklak, at kaunti ang triangle ng bawat isa.
@@ -725,38 +773,26 @@ func _bounded(at: Vector3) -> Vector3:
 	return at
 
 
-# Kastilyo ng Continent 1: pader, 4 na tore, gitnang gusali, at gate na nakaharap sa daan.
+# Wala nang castle sa labas: malaking portal na lang ang papasok dito.
 func _build_castle() -> void:
-	var models := Unit.Models
-	var root := Node3D.new()
-	root.position = Vector3(0, 0, castle.get_center().y)
-	root.scale = Vector3.ONE * CASTLE_SCALE
-	add_child(root)
-	var stone := Color("b9b4ab")
-	var roof := Color("a8473f")
-	var wood := Color("5a3a1e")
-	for wall in [[Vector3(12, 3, 0.8), Vector3(0, 1.5, 3.4)], [Vector3(12, 3, 0.8), Vector3(0, 1.5, -3.4)], [Vector3(0.8, 3, 6.8), Vector3(-6, 1.5, 0)], [Vector3(0.8, 3, 6.8), Vector3(6, 1.5, 0)]]:
-		models.part(root, models.box(wall[0]), stone, wall[1])
-	for x in range(-5, 6, 2):  # ngipin ng pader
-		models.part(root, models.box(Vector3(0.8, 0.6, 0.8)), stone, Vector3(x, 3.3, 3.4))
-	for x in [-6.0, 6.0]:
-		for z in [-3.4, 3.4]:
-			models.part(root, models.tube(1.0, 1.1, 4.6), stone, Vector3(x, 2.3, z))
-			models.part(root, models.tube(0.0, 1.35, 1.8), roof, Vector3(x, 5.5, z))
-	models.part(root, models.box(Vector3(5, 5, 3.4)), stone.darkened(0.08), Vector3(0, 2.5, -1.2))
-	models.part(root, models.tube(0.0, 3.4, 2.6), roof, Vector3(0, 6.3, -1.2))
-	models.part(root, models.box(Vector3(2.2, 2.2, 0.2)), wood, Vector3(0, 1.1, 3.85))
+	var path: String = Portals.THEMED.get(continent % WorldData.THEMES.size(), Portals.PATH)
+	if not ResourceLoader.exists(path):
+		path = Portals.PATH
+	var middle := Vector3(0, 0, castle.end.y - 3.0)
+	if ResourceLoader.exists(path):
+		var door := Portals.fit(path, CASTLE_PORTAL)
+		door.position += middle
+		add_child(door)
+	obstacles.fixed.append([Vector2(middle.x, middle.z), 0.0, 4.0, CASTLE_PORTAL])
 	var sign_text := Label3D.new()
-	sign_text.text = "CASTLE\nTap the gate to enter"
+	sign_text.text = "CASTLE PORTAL\nTap to enter"
 	sign_text.font_size = 56
 	sign_text.outline_size = 14
 	sign_text.modulate = Color("ffd84a")
 	sign_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign_text.no_depth_test = true
-	sign_text.position = _gate() + Vector3(0, 3.0, -1.0)
+	sign_text.position = _gate() + Vector3(0, CASTLE_PORTAL + 0.5, -1.0)
 	add_child(sign_text)
-	models.part(root, models.tube(0.06, 0.06, 1.6), wood, Vector3(0, 8.3, -1.2))
-	models.part(root, models.box(Vector3(1.1, 0.6, 0.05)), Color("ffd84a"), Vector3(0.6, 8.7, -1.2))
 
 
 # Palamuti sa gilid ng map, depende sa mundo.
@@ -798,8 +834,8 @@ func _on_gate(at: Vector2) -> bool:
 	var front := castle.end.y
 	if camera.is_position_behind(Vector3(0, 0, front)):
 		return false
-	var area := Rect2(camera.unproject_position(Vector3(-2, 0, front)), Vector2.ZERO)
-	for corner in [Vector3(2, 0, front), Vector3(-2, 4, front), Vector3(2, 4, front)]:
+	var area := Rect2(camera.unproject_position(Vector3(-4, 0, front)), Vector2.ZERO)
+	for corner in [Vector3(4, 0, front), Vector3(-4, CASTLE_PORTAL, front), Vector3(4, CASTLE_PORTAL, front)]:
 		area = area.expand(camera.unproject_position(corner))
 	return area.grow(16).has_point(at)
 
@@ -820,7 +856,7 @@ func _check_gate() -> bool:
 		_store()
 		save.set_value("player", "indoors", true)
 		_store()
-		get_tree().reload_current_scene()
+		Loading.go(get_tree())
 		return true
 	elif gate_goal and move_to != _bounded(_gate()):  # gumalaw sa iba
 		gate_goal = false
@@ -832,7 +868,7 @@ func leave_castle() -> void:
 	# Ilang hakbang sa harap ng pinto, para hindi agad makapasok ulit sa isang pindot.
 	save.set_value("player", "pos", [world, continent, Vector3(0, 0, _castle_of(continent).end.y + 5.0)])
 	_store()
-	get_tree().reload_current_scene()
+	Loading.go(get_tree())
 
 
 # Teleport Scroll: hero at pet papunta sa tp_spot. False kung hindi puwede.
@@ -988,6 +1024,38 @@ func _free_slot() -> void:
 			return
 
 
+# May daan ba sa direksiyong ito? (may katabing kontinente)
+func road_open(way: String) -> bool:
+	return exits.is_empty() or exits[way] >= 0
+
+
+# Daan lang papunta sa may katabi; ang pahilaga ay hanggang pinto ng castle kapag wala.
+func _place_roads(x: float, z: float) -> void:
+	var west := -half.x if road_open("W") else -1.25
+	var east := half.x if road_open("E") else 1.25
+	var north := -half.y if road_open("N") else (castle.end.y if castle.has_area() else -1.25)
+	var south := half.y if road_open("S") else 1.25
+	_strip(floor_nodes[1], 0, x, road_span.x, west, east)
+	_strip(floor_nodes[2], 2, z, road_span.y, north, south)
+
+
+func _strip(road: Node3D, axis: int, middle: float, span: float, low: float, high: float) -> void:
+	var a := maxf(middle - span, low)
+	var c := minf(middle + span, high)
+	road.visible = c > a
+	if road.visible:
+		road.position[axis] = (a + c) / 2.0
+		road.scale[axis] = (c - a) / (span * 2.0)
+
+
+# Lumipat gamit ang portal: lalabas sa katabi ng portal na pabalik.
+func use_portal(to_continent: int) -> void:
+	var at: Vector3 = Portals.arrival(continent, to_continent, _castle_of(to_continent))
+	if at != Vector3.INF:
+		arrive_pos = [world, to_continent, at]  # isusulat ng _store
+	_travel(0, to_continent)
+
+
 func _travel(to_world: int, to_continent: int) -> void:
 	_flush_loot()
 	hunt.leaving(to_world, to_continent)
@@ -995,7 +1063,7 @@ func _travel(to_world: int, to_continent: int) -> void:
 	save.set_value("player", "continent", to_continent)
 	save.set_value("player", "indoors", false)  # sa labas ng castle ang dating
 	_store()
-	get_tree().reload_current_scene()
+	Loading.go(get_tree())
 
 
 func _look() -> Dictionary:
@@ -1397,6 +1465,10 @@ func _tap(at: Vector2) -> void:
 				_walk_to(floor_at)
 				pan = Vector3.ZERO
 		return
+	if portals:
+		portals.goal = ""
+		if portals.tap(at):
+			return
 	if _on_gate(at):  # mauna sa mob para hindi naaagaw ang pindot
 		_walk_to(_gate())
 		gate_goal = true
@@ -1553,6 +1625,16 @@ func _notification(what: int) -> void:
 		OfflineGain.apply(self, walked)
 
 
+# Hindi tumatagos ang hero at mga mob sa puno at bato.
+func _solid() -> void:
+	hero.position = obstacles.push_out(hero.position, 0.35)
+	if move_to != Vector3.INF:  # huwag pumuntirya sa loob ng bato
+		move_to = obstacles.push_out(move_to, 0.4)
+	for mob in mobs:
+		if mob.position.distance_squared_to(hero.position) < 900.0:
+			mob.position = obstacles.push_out(mob.position, 0.3)
+
+
 func _process(delta: float) -> void:
 	camera.position = camera.position.lerp(_camera_goal(), minf(delta * 6.0, 1.0))
 	marker.visible = move_to != Vector3.INF
@@ -1587,12 +1669,12 @@ func _process(delta: float) -> void:
 			return
 	if half == BIG_HALF:
 		_update_chunks()
+		_build_queued()
 		var limit := half - Vector2(GROUND_VIEW, GROUND_VIEW)
 		var x := clampf(hero.position.x, -limit.x, limit.x)
 		var z := clampf(hero.position.z, -limit.y, limit.y)
 		floor_nodes[0].position = Vector3(x, 0, z)
-		floor_nodes[1].position.x = x
-		floor_nodes[2].position.z = z
+		_place_roads(x, z)
 		for mob in mobs.duplicate():
 			if not mob.has_meta("tier") and mob.position.distance_to(hero.position) > view_radius and not mob.angry and mob != target and mob != tapped and mob != locked and mob != pet.locked and not is_same(mob, pet.prey):
 				mobs.erase(mob)
@@ -1604,6 +1686,9 @@ func _process(delta: float) -> void:
 	if indoors:
 		_hero_turn(delta)
 		hall.update()
+		return
+	_solid()
+	if portals and portals.check():
 		return
 	if _check_gate():  # papasok na: tigil na ang frame na ito
 		return
@@ -2024,6 +2109,8 @@ func _store() -> void:
 		save.set_value("player", "pos", null if new_area or not hero else [world, continent, hero.position])
 		if not hunt.jump.is_empty():  # teleport: sa tabi ng piniling mob lalabas
 			save.set_value("player", "pos", [0, hunt.jump[0], hunt.jump[1]])
+	if not arrive_pos.is_empty():  # lumipat gamit ang portal
+		save.set_value("player", "pos", arrive_pos)
 	save.set_value("player", "hunt", hunt.kind)
 	bosses.store(save)
 	save.set_value(id, "level", level)

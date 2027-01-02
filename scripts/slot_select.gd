@@ -3,6 +3,7 @@ extends Control
 
 const HudStyle := preload("res://scripts/hud_style.gd")
 const HeroSelect := preload("res://scripts/hero_select.gd")
+const Loading := preload("res://scripts/loading.gd")
 const Models := preload("res://scripts/models.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Pedestal := preload("res://scripts/pedestal.gd")
@@ -79,7 +80,10 @@ func _slot(i: int) -> void:
 
 	var open := func():
 		HeroSelect.slot = i
-		get_tree().change_scene_to_file("res://scenes/battle.tscn" if taken else "res://scenes/hero_select.tscn")
+		if taken:
+			Loading.go(get_tree(), "res://scenes/battle.tscn")
+		else:
+			get_tree().change_scene_to_file("res://scenes/hero_select.tscn")
 	card.pressed.connect(open)
 	_button(board, "Play" if taken else "New Character", Rect2(at.x, 556, CARD.x, 68), PLAY_COLOR).pressed.connect(open)
 
